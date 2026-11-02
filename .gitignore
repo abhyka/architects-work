@@ -1,0 +1,17 @@
+# TouchDesigner autosaves / backups
+Backup/
+*.toe.bak
+*.[0-9]*.toe
+CrashAutoSave*
+TDProjectBackup*
+
+# Logs and caches
+*.log
+__pycache__/
+*.pyc
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
