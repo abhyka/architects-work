@@ -1,6 +1,10 @@
 """GrowthExt.py - /growth/GrowthExt (extension on the growth COMP)
 
-Runs the SPACE COLONIZATION network (algo_colonize, on top of the shared network base)
+Runs a SPACE COLONIZATION network on top of the shared network base. Mode picks which:
+  colonize   algo_colonize  - dense core + explorers reaching for the edges (main direction)
+  keystones  algo_keystones - EXPERIMENT: four keystones connected by feathery veins
+  webcam     algo_webcam    - EXPERIMENT: the network grows into what the camera sees
+                              (reads null_density, a small 0..1 image, ~10x a second)
 and keeps its latest skeleton ready for drawing.
 
   Tick()     called every frame by execute_tick; steps the network at Steprate Hz
@@ -16,7 +20,7 @@ Canvasw, Canvash, and live: Coresize, Edgereach, Explore (canvas-relative:
 
 import time
 
-MAX_SEGMENTS = 4096
+MAX_SEGMENTS = 16384
 
 
 class GrowthExt:
@@ -36,8 +40,14 @@ class GrowthExt:
 
     def Reset(self):
         p = self.ownerComp.par
-        Algo = self.ownerComp.op('algo_colonize').module.Algo
-        self.net = Algo(p.Canvasw.eval(), p.Canvash.eval(), int(p.Maxnodes.eval()), int(p.Seed.eval()))
+        mode = p.Mode.eval()
+        dat = {'keystones': 'algo_keystones', 'webcam': 'algo_webcam'}.get(mode, 'algo_colonize')
+        Algo = self.ownerComp.op(dat).module.Algo
+        # the experiments are much finer, so they get a bigger node budget
+        maxn = int(p.Maxnodes.eval())
+        if mode in ('keystones', 'webcam'):
+            maxn = max(maxn, 12000)
+        self.net = Algo(p.Canvasw.eval(), p.Canvash.eval(), maxn, int(p.Seed.eval()))
         self._pushLive()
         self.acc = 0.0
         self._export()
@@ -47,6 +57,7 @@ class GrowthExt:
         if self.net is None or not p.Play.eval():
             return
         self._pushLive()
+        self._feedDensity()
         dt = 1.0 / max(float(p.Steprate.eval()), 1.0)
         self.acc += absTime.stepSeconds
         steps = 0
@@ -75,6 +86,19 @@ class GrowthExt:
         self.net.core_r = float(p.Coresize.eval())
         self.net.edge_r = max(float(p.Edgereach.eval()), self.net.core_r + 0.05)
         self.net.explore = float(p.Explore.eval())
+
+    def _feedDensity(self):
+        """Webcam mode: hand the small density image (null_density, row 0 = bottom) to the
+        algorithm about 10 times a second. Reading a GPU image back costs a little, so not
+        every frame, and the image is tiny (about 96 x 41)."""
+        if not hasattr(self.net, 'set_density'):
+            return
+        if absTime.frame % 6 != 0:
+            return
+        d = self.ownerComp.op('null_density')
+        if d is None:
+            return
+        self.net.set_density(d.numpyArray()[..., 0])
 
     def _export(self):
         self.segs = self.net.export(MAX_SEGMENTS)

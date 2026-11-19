@@ -22,6 +22,41 @@ import random
 import numpy as np
 
 
+def nearest_within(food, nodes, radius):
+    """For every food point: index of the nearest node within `radius` and the squared
+    distance (inf / -1 when none). Grid buckets of size `radius`: each food cell only
+    checks nodes in the 3 x 3 cells around it, so cost stays low with thousands of nodes."""
+    F = len(food)
+    best = np.full(F, np.inf, np.float32)
+    arg = np.full(F, -1, np.int64)
+    if F == 0 or len(nodes) == 0:
+        return arg, best
+    nc = np.floor(nodes / radius).astype(np.int64)
+    fc = np.floor(food / radius).astype(np.int64)
+    buckets = {}
+    for i, (cx, cy) in enumerate(map(tuple, nc)):
+        buckets.setdefault((cx, cy), []).append(i)
+    keys, inv = np.unique(fc[:, 0] * 100003 + fc[:, 1], return_inverse=True)
+    order = np.argsort(inv, kind='stable')
+    bounds = np.searchsorted(inv[order], np.arange(len(keys) + 1))
+    for u in range(len(keys)):
+        fidx = order[bounds[u]:bounds[u + 1]]
+        cx, cy = fc[fidx[0]]
+        cand = []
+        for gx in (cx - 1, cx, cx + 1):
+            for gy in (cy - 1, cy, cy + 1):
+                cand.extend(buckets.get((gx, gy), ()))
+        if not cand:
+            continue
+        cand = np.array(cand, np.int64)
+        d = food[fidx, None, :] - nodes[None, cand, :]
+        d2 = np.einsum('fnk,fnk->fn', d, d)
+        j = np.argmin(d2, axis=1)
+        best[fidx] = d2[np.arange(len(fidx)), j]
+        arg[fidx] = cand[j]
+    return arg, best
+
+
 class Network:
 
     # ---- tunables shared by all algorithms (metres / seconds) ----
