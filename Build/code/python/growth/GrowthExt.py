@@ -1,21 +1,20 @@
 """GrowthExt.py - /growth/GrowthExt (extension on the growth COMP)
 
-Runs one growth algorithm and hands its skeleton to the GPU.
+Runs the SPACE COLONIZATION network (algo_colonize, on top of the shared network base)
+and keeps its latest skeleton ready for drawing.
 
-  Tick()     called every frame by execute_tick; steps the algorithm at Steprate Hz
-  Reset()    rebuilds the network from scratch (Algorithm, Seed, Maxnodes, canvas size)
-  OnCook()   called by script_segments' onCook; copies the segment array into the texture
-  Stats      dict with node/tip/segment counts and the last step time in ms
+  Tick()     called every frame by execute_tick; steps the network at Steprate Hz
+  Reset()    rebuilds the network from scratch (Seed, Maxnodes, canvas size)
+  segs       latest skeleton as a (2, MAX_SEGMENTS, 4) float array (see network.export);
+             /lines reads it every frame to draw the branches
+  Stats      dict with node/tip/segment/food counts and the last step time in ms
 
-Custom parameters (page Growth): Algorithm, Play, Reset, Speed, Steprate, Maxnodes,
-Seed, Canvasw, Canvash, Reach (field), and live: Coresize, Edgereach, Explore
-(canvas-relative: 0 = centre, 1 = canvas edge).
-Output: null_out_field, the guide field the particles read (same format as the fake one).
+Custom parameters (page Growth): Play, Reset, Speed, Steprate, Maxnodes, Seed,
+Canvasw, Canvash, and live: Coresize, Edgereach, Explore (canvas-relative:
+0 = centre, 1 = canvas edge). Page Lines: the /lines look, bound.
 """
 
 import time
-
-import numpy as np
 
 MAX_SEGMENTS = 4096
 
@@ -28,9 +27,7 @@ class GrowthExt:
         self.segs = None
         self.acc = 0.0
         self.stepMs = 0.0
-        # Don't build the network here: Reset() cooks script_segments, whose callback
-        # calls back into this extension, and TD forbids using an extension while it is
-        # still initializing. onInitTD runs right after, once the extension is attached.
+        # The first network is built in onInitTD, once the extension is fully attached.
 
     def onInitTD(self):
         self.Reset()
@@ -39,10 +36,7 @@ class GrowthExt:
 
     def Reset(self):
         p = self.ownerComp.par
-        name = 'algo_hyphae' if p.Algorithm.eval() == 'hyphae' else 'algo_colonize'
-        algoDat = self.ownerComp.op(name)
-        algoDat.module          # make sure the latest code from disk is compiled
-        Algo = algoDat.module.Algo
+        Algo = self.ownerComp.op('algo_colonize').module.Algo
         self.net = Algo(p.Canvasw.eval(), p.Canvash.eval(), int(p.Maxnodes.eval()), int(p.Seed.eval()))
         self._pushLive()
         self.acc = 0.0
@@ -67,10 +61,6 @@ class GrowthExt:
         if self.acc > dt:                            # fell behind: drop the backlog
             self.acc = 0.0
 
-    def OnCook(self, scriptOp):
-        if self.segs is not None:
-            scriptOp.copyNumpyArray(self.segs)
-
     @property
     def Stats(self):
         s = self.net.stats() if self.net else {}
@@ -88,4 +78,3 @@ class GrowthExt:
 
     def _export(self):
         self.segs = self.net.export(MAX_SEGMENTS)
-        self.ownerComp.op('script_segments').cook(force=True)

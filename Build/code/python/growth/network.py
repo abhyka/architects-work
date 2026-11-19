@@ -7,13 +7,13 @@ A network is a set of NODES (points in metres, origin = bottom-left of the canva
 Every node except a root has one PARENT, so the nodes form trees. Extra FUSED edges
 join two nodes from different branches (hyphae that met and grew together).
 
-Algorithms (algo_hyphae, algo_colonize) subclass Network and only implement grow(dt).
+The algorithm (algo_colonize) subclasses Network and only implements grow(dt).
 Network handles:
   - adding / removing nodes, with a spatial grid for "who is near this point?"
   - die-back: old branches retract from their tips (leaves) toward the root;
     slowly in the core, quickly near the edge (canvas-relative, see rnorm)
   - thickness: a node carrying many descendants is thick (like a pipe feeding them)
-  - export: every edge as a line segment with a strength at each end, for the GPU
+  - export: every edge as a line segment with a strength at each end, for /lines to draw
 """
 
 import math
@@ -232,7 +232,7 @@ class Network:
         return s
 
     def export(self, max_segments):
-        """Segments for the field shader, as a (2, max_segments, 4) float32 array:
+        """Segments for drawing (/lines), as a (2, max_segments, 4) float32 array:
              row 0: x0, y0, x1, y1      (metres; flows from 0 -> 1, i.e. root -> tip)
              row 1: s0, s1, 0, 0        (strength at each end; s0 = -1 marks the end of the list)
         Growing tips also get a short segment from their last node to where the tip is now,

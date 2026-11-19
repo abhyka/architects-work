@@ -101,3 +101,11 @@
 - **Measured at start:** stable (no NaNs), median speed 0.08 px/frame, ~3.9 ms GPU (pressure 3.3 ms).
 - **First tuning:** at the start values the background stayed nearly empty (faint stirrer dye, 0.08 px/frame). Stirrer Push 0.004 → 0.012, Stirrer Dye 0.02 → 0.05, Dye Keep 0.994 → 0.997 (now the defaults). Result: deep-blue glossy fluid fills the canvas, the network sits on top with dark channels along the branches. Stable (p99 speed 0.47 px/frame), 60 fps, fluid ≈ 3 ms GPU.
 - **Open:** fluid motion is still gentle and smooth (no fine filaments like the reference); dye mostly gathers around the network; visitors / touches don't push the fluid yet.
+
+## 2026-11-19 — focus on space colonization; cleanup
+- **Decision (Halim):** focus on space colonization. The fluid background isn't good enough yet. Remove everything else.
+- **Snapshot first:** commit `7f9fc97` holds everything explored up to here (particles/sketch_flow, flow field, reaction-diffusion, hyphae, fluid), so any of it can be brought back.
+- **Removed:** `/project1/fluid`, `/project1/rd`, `/project1/sketch_flow` (particles, trails, look, field view, View menu, Sketch page), the hyphae algorithm, the flow-field shader and segment texture (`script_segments` → `glsl_field`). Their code files are deleted from `code/`.
+- **Kept:** `/project1/growth` = shared network base + `algo_colonize` (core + explorers, canvas-relative) and `/project1/lines` (instanced branch lines + bloom). `lines` reads `GrowthExt.segs` directly.
+- **One control panel:** the `growth` COMP. Page **Growth**: Play, Reset, Speed, Step Rate, Max Nodes, Seed, Canvas Width/Height, Core Size, Edge Reach, Explorers per Second. Page **Lines**: Trunk/Tip Width, Taper, Trunk/Tip Brightness, Glow, Glow Size (bound to `/lines`). The growth tile in `/project1` shows the lines output.
+- Parameter handling moved to disk: `code/python/growth/parexec_growth.py`.
