@@ -1,0 +1,128 @@
+# Decisions log
+
+## 2026-11-19 — Visual direction: growth drives a particle flow field
+- **Chose:** the hybrid approach (option 3). A growth skeleton (later space colonization, in metres) is turned into a *guide field* texture (vector to the nearest strand + strand direction). GPU particles move through a flow field made of curl noise (dust), a pull toward the strands, and a push along them.
+- **Why:** matches the reference clip (dense glowing ribbons inside loose dust). It also maps onto the experience: idle = dust, interaction = dust gathers into strands, leaving = strands break up into dust. The growth core only produces the skeleton, so inputs and venue versions stay swappable.
+- **First step:** a look test (`sketch_flow`) with hand-placed fake strands (`code/glsl/sketch_flow/glsl_guide_pixel.glsl`) and the particle shader (`code/glsl/sketch_flow/geo_particles/glsl_advect_compute.glsl`). Neither has been compiled in TD yet.
+- **Not yet decided:** POPs vs a TOP-based particle sim (starting with POPs), the particle count budget, and how the strands look when they grow and shrink.
+
+## 2026-11-19 — sketch_flow built in start.toe (POPs)
+- **Built:** `/project1/sketch_flow` — `glsl_guide` → `null_guide` (1280 × 549, 32-bit float); `geo_particles` = `seed_points` (200k random points on 7 × 3 m) → `feedback_particles` → `glsl_advect` → `null_particles`; ortho `cam_main` (width 7 m, centred at 3.5, 1.5) → `render_particles` (16-bit float) → `null_out`. Shader DATs sync from the files on disk.
+- **Measured:** 60 fps; advect ≈ 0.05 ms GPU. After ~10 s, 57 % of particles sit within 10 cm of a strand (13 % if spread randomly) and 37 % within 2 cm.
+- **Look problem found (fixed below):** the pull is too strong relative to the noise, so strands collapse into hard 1-px lines with very bright dots at the tips (up to ~400 particles per pixel), and the dust is very faint. Needs tuning (strand width/falloff, tip handling, tone mapping) before it reads as ribbons.
+
+## 2026-11-19 — sketch_flow look pass: from "moving lines" to a network
+- **Problem:** particles collapsed onto 3 thin lines, piled up at the tips, dust was barely visible. Read as "a couple of moving lines", not mycelium or a flow field.
+- **Changes:**
+  - *Guide* (`glsl_guide_pixel.glsl`): each main strand now grows 9 side branches, each with 3 short hairs (hash-generated, `uSeed` picks a layout). B/A store direction × strength (main 1, branch 0.7, hair 0.45), fading to 0 over the last 35 % of every strand so particles let go at tips.
+  - *Particles* (`glsl_advect_compute.glsl`): inside a strand's band particles flow along it and keep their sideways offset (parallel fibres); the band tapers with strength; pull only beyond the band edge. 60 % of respawns are dropped onto a nearby strand so strands stay full. Uses `TDIndex()/TDNumElements()`; noise clock from a Speed CHOP (`null_clock`) instead of frame/60. ASCII only.
+  - *Trails* (`glsl_trail_pixel.glsl`, feedback TOP, decay 0.94) make motion readable as streamlines.
+  - *Look* (`glsl_look_pixel.glsl`): tone map `1 - exp(-v·exposure)`; faint trails take the blue accent, dense cores go white.
+- **Rejected:** strong pull to the centre line (collapses to 1-px lines); capturing dust only (strands drain their surroundings and go dark).
+- **Open:** bright specks at some branch tips; strand density vs dust balance is a taste call for the visual pass with Irina; guide shader costs ~24 ms GPU per cook (fine while static, too slow to recompute every frame once growth is live).
+
+## 2026-11-19 — sketch_flow tuning: strands fill up, hot spots gone
+- **Measured before:** main-strand root band 5.6× brighter than mid-strand; hot spots (top 0.1 %) sat 2–10 cm from strands on weak branches/tips; strand cores only 1.2× brighter than dust, so strands read as dark channels with bright rims.
+- **Changes (`glsl_advect_compute.glsl`):**
+  - On-strand respawn tries up to 6 random spots and keeps the first within `uSnap` (0.12 m) of a strand with strength > 0.3. Spreads supply evenly along strands instead of funnelling empty areas onto strand ends.
+  - Pull toward a strand is scaled by strength, so fading hairs and tips no longer draw particles in to stall at the band edge.
+- **Measured after:** strands ≈ 6× dust (0.18 vs 0.03), root 2× mid, max pixel 18 (was 28), 60 fps.
+- **Open:** a few short hard white edges where branch bands meet; taste calls (fibre thickness, dust amount, trail length) for the visual pass.
+
+## 2026-11-19 — growth COMP: two idle prototypes (hyphal tips vs space colonization)
+- **Built:** `/project1/growth` (parent + global shortcut `Growth`). Python on disk in `code/python/growth/`:
+  `network.py` (shared nodes/parents/fusions, spatial grid, die-back from the tips, pipe-model thickness, segment export),
+  `algo_hyphae.py`, `algo_colonize.py`, `GrowthExt.py` (extension: steps at `Steprate` Hz, exports segments).
+  `script_segments` (4096 × 2 float texture) → `glsl_field` (`code/glsl/growth/glsl_field_pixel.glsl`, 448 × 192) → `null_out_field`,
+  same format as the fake guide. `sketch_flow` has a **Guide Field** menu (fake / grown) feeding `switch_guide`.
+  Custom pars on growth: Algorithm, Play, Reset, Speed, Steprate, Maxnodes, Seed, Canvasw, Canvash.
+- **Measured:** both run under ~2 ms Python per step (20 Hz), field shader < 1 ms GPU at ~1500 segments, 60 fps.
+  Both reach the 1500-node budget in 15–40 s and then keep cycling (die-back vs regrowth) without going blank.
+- **Bugs fixed on the way:** tips were keyed by node, so a fork overwrote the continuing tip (no real branching) → tips now have their own ids. Fresh side branches fused with their own sibling (tiny loops) → a branch must grow 4 pieces before it may fuse.
+- **Comparison** (`docs/2026-11-19_growth_compare.png`, top = hyphae, bottom = colonization, at 20/40/60 s):
+  - Hyphae: long winding rope-like lines filling the canvas, few visible branches, small curls. Doesn't read as branching yet.
+  - Colonization: clear dendritic structure (trunks thinning into side branches), patchy spread. Closer to "grow, split, turn". Some comb-like rows of parallel stubs next to food clusters.
+- **Open:** pick a direction; particle settings (`uWidth`, `uCapture`) were tuned for the sparse fake network and smear on the denser grown one; full-res field cost once segments go above a few thousand (jump flood).
+- **Fix (same day):** `script_segments_callbacks` threw "Cannot use an extension during its initialization" on every re-init (project load, code edit): the scriptTOP cooked while GrowthExt was still being created. First network is now built in `onInitTD`, and the callback (now on disk, `code/python/growth/script_segments_callbacks.py`) skips quietly while the extension re-initializes. Note: `get_errors` doesn't report Python script errors; check `op.scriptErrors()` too.
+- **UX (same day):** sketch_flow's **Sketch** page is now the one place to drive the test: Guide Field, plus Growth Algorithm / Play / Speed / Seed **bound** to the growth COMP (change either, both follow), and a Reset Growth button that also clears particles and trails (`code/python/sketch_flow/parexec_sketch.py`). The sketch_flow tile in /project1 shows the live output (`opviewer = ./null_out`).
+
+## 2026-11-19 — growth drives the flow field as vectors (not masks)
+- **Feedback (Halim):** keep both algorithms; both too wiggly; too many swirls (neither algorithm makes swirls); particles looked glued to / masked by the branches instead of the network driving a flow field.
+- **Changes:**
+  - *Calmer growth:* hyphae `WANDER` 0.55 → 0.18, `AVOID` 2.5 → 1.2; colonization `JITTER` 0.25 → 0.05 plus `MOMENTUM` 0.6 (blend with the branch's current direction, no zig-zag toward each food point).
+  - *Field* (`glsl_field_pixel.glsl`): every segment pushes the flow along its direction (root → tip); each pixel blends all pushes weighted by `thickness × exp(-distance / uReach) × length`. Output RG = flow vector (length ~1 near branches, fading far away), BA = vector to the nearest branch.
+  - *Particles* (`glsl_advect_compute.glsl`): follow the field (`uFlow`), gentle gather toward the nearest branch (`uGather`, `uGatherR`), faint large-scale drift (`uDrift` 0.03) instead of curl-noise swirls. Removed bands, capture, pull and on-strand respawn.
+  - *Fake guide retired:* its format no longer matches. `glsl_guide` and the Guide switch are removed from sketch_flow; the shader stays in git (`code/glsl/sketch_flow/glsl_guide_pixel.glsl`).
+- **Rejected:** capture bands around branches (reads as masking); strong curl noise (swirls the network doesn't have).
+- **Result:** both algorithms now read as a flow field shaped by the network (long smooth flow lines, no masking, almost no swirls), 60 fps. Branches show only as faint brighter seams, so the network itself reads weakly; balance to tune with Irina.
+- **Controls on sketch_flow's Sketch page:** Flow Speed, Gather to Branches, Gather Reach, Background Drift (drive `glsl_advect`), and Field Reach (bound to `growth.par.Reach` → `glsl_field` `uReach`).
+
+## 2026-11-19 — white look + field visualisation
+- **White:** `glsl_look`'s accent colour (`uAccent`) set to white, so faint trails and cores are both white. The accent mechanism stays for later.
+- **Field view:** new `glsl_view` (`code/glsl/sketch_flow/glsl_view_pixel.glsl`) is the last step before `null_out`. sketch_flow's **View** menu: Particles / Flow field / Field over particles. Field view = faint grey backdrop (flow strength), grid of short lines (direction, dot = head, longer/brighter = stronger), white lines = branches.
+- **First finding from the view:** the direction lines barely follow the branch next to them; they show broad averaged directions. Each pixel blends every segment within ~`uReach` (0.35 m, exponential falloff, weighted by length), so many segments outvote the closest one. Likely why branches read so faintly in the particles. Next: a sharper kernel (e.g. inverse-square or gaussian) and/or lower Field Reach.
+
+## 2026-11-19 — reaction-diffusion prototype (target look: teamLab-style RD reference)
+- **Why:** Halim shared a reference (white outlined labyrinth stripes breaking into ring-spots at patch edges, black voids) and said its placement, movement and style are what we want. Particles read as fur/smoke; the network barely showed.
+- **Built:** `/project1/rd` (shortcut `RD`): `constant_init` → `feedback_rd` → `glsl_rd_sim` (Gray-Scott, `Steps` passes per frame, 1280 × 549, 32-bit) → `null_rd_state` → `glsl_rd_draw` (outlines) → `null_out_rd`. Shaders in `code/glsl/rd/`.
+  - The growth field sets feed/kill per pixel: near branches → stripes, edge of `Spread` → spots, far → dies out. So the pattern spreads where the network grows and retreats where it dies back.
+  - Diffusion is anisotropic along the flow (`Aniso`, "Comb Along Flow") so stripes line up with the flow; `Drift` moves the pattern slowly along it. Sparse seeding where the pattern can live.
+  - Outlines: a constant-pixel-width line where B crosses `Level` → stripes become double-lined tubes, spots become rings.
+  - sketch_flow View menu: + Reaction-diffusion, + Field over reaction-diffusion. RD controls bound onto the Sketch page; Reset Growth also resets RD.
+- **Measured:** 12 steps/frame = 3.4 ms GPU, 60 fps, stable (no NaNs).
+- **First look:** very close to the reference (labyrinth core, spot fringe, voids). Artefact: solid grey bands along main branches at `Aniso` 0.6 (cross-flow diffusion too low there) → trying 0.3.
+- **Debugging the flat grey bands along trunks (same day):** not the anisotropy amount, not the core feed/kill (tried 0.0545/0.062 → 0.037/0.060), not the zone width. Cause: diffusion was sampled along/across the flow with **bilinear** reads, which blends the centre pixel in for diagonal directions and quietly weakens diffusion there; the pattern fell into a solid B-rich state. Fix: classic 3×3 Gray-Scott Laplacian with exact pixel reads, plus combing as a zero-sum correction built from the same reads (`0.25·a·(∂²along − ∂²across)`). Bands gone at Aniso 0 and 0.5.
+- Also: single-pixel seeds died out → seed ~3 px discs (A 0.5, B 0.25) on an 8 px grid. Zones: stripes above life 0.55, spots 0.12–0.35 → nothing.
+- **Current defaults:** Steps 12, Spread 0.35 m, Aniso 0.5, **Drift 0** (drift reads the state off-centre → bilinear blur again; needs a different method), Level 0.22, Width 1.3 px.
+- **Open:** combing is subtle (mostly free labyrinth); stripe direction vs flow not clearly confirmed; slow motion without drift; pattern covers most of the canvas while the network is dense.
+
+## 2026-11-19 — RD as movement reference only: core + explorers, canvas-relative
+- **Feedback (Halim):** don't implement reaction-diffusion; use its *movement* as reference. The mycelium network should live in the middle and constantly reach out toward the edges to "check", then pull back. Canvas isn't uniform: respect the aspect ratio.
+- **Changes (shared base `network.py`):** canvas-relative space `rnorm()` (an ellipse fitted to the canvas: 0 centre, 1 edge in every direction); `lifespan(r)`: still branch ends live `LIFE_CORE` 60 s in the core and `LIFE_EDGE` 2.5 s near the edge, so explorers touch the edge and retract; `edge_point()` picks goals evenly by length along the reach oval (more to the long top/bottom edges); `RETRACT_RATE` 80/s.
+  - *Colonization:* core food appears inside the core oval (`CORE_FOOD_RATE`), capped at `CORE_SHARE` 55 % of Max Nodes; explorer **trails** of food run from the core rim to an edge goal, widening and fanning into fingers at the end, and rot after 12 s.
+  - *Hyphae:* core tips wander inside the core and turn back at its rim; explorers start from the core node facing their goal, steer to it, fan into fingers further out, stop at the reach oval.
+  - *Live controls* on growth and the Sketch page: **Core Size**, **Edge Reach**, **Explorers per Second** (canvas-relative 0–1). GrowthExt pushes them every tick.
+- **Result (offline time-strips):** colonization does what was asked: dense middle, radial branches reaching the reach oval with fingers, outline changing every few seconds (95th-percentile reach breathes 0.87–0.93). Hyphae doesn't yet: explorers wander in long loops; stronger goal steering made straight spokes with hairpin loops (reverted). Hyphae needs a rethink of explorer branching.
+- **RD COMP:** kept in place for comparison, not developed further.
+
+## 2026-11-19 — branches drawn as lines
+- **Decision (Halim):** draw the network itself as lines (instead of only through the particle flow).
+- **Built:** `/project1/lines` (shortcut `Lines`): `script_lines` (Script CHOP, `code/python/lines/script_lines_callbacks.py`) turns GrowthExt's segment array into one instance per segment (centre, angle, length + width, width, brightness) → `null_lines` → `geo_lines` instances a unit rectangle (white constantMAT, instance colour = brightness) → ortho `cam_lines` matching the canvas → `render_lines` (1280 × 549, 8× anti-alias) → `null_out_lines`.
+  - Width and brightness follow branch strength: **Trunk Width** 0.022 m (~4 px) → **Tip Width** 0.004 m, **Taper** shapes the falloff, **Trunk/Tip Brightness** 1.0 / 0.45. Segments are drawn `width` longer than they are so joints overlap without gaps.
+  - sketch_flow View menu: + **Branches** (now the default) and **Field over branches**; line controls bound onto the Sketch page.
+- **Soft glow (same day):** chose glow over hollow tubes / growing-tip highlight / rounder joints. `bloom_glow` (Bloom TOP, output input + bloom) sits between `render_lines` (now 16-bit float) and `null_out_lines`. **Glow** → bloom intensity (0.6), **Glow Size** → max bloom radius (0.5, min radius tied to half of it), pre-black level 0.2 so thin grey tips glow too. Both bound on the Sketch page. Side effect: tips get almost as bright as trunks; lower Glow or Tip Brightness to bring the contrast back.
+
+## 2026-11-19 — fluid background (brief palette), network cuts through it
+- **Idea (Halim):** a fluid background with the network growing on top, cutting through it (reference: glossy, iridescent GPU fluid driven by body tracking). Chose the **brief palette first** (black, deep blue, white highlights); colourful version only with Irina/client sign-off.
+- **Built:** `/project1/fluid` (shortcut `Fluid`), shaders in `code/glsl/fluid/`. Stable-fluids solver at 640 × 275:
+  `feedback_vel` → `glsl_fl_vel` (advect, network push along branches = **Network Push**, 4 drifting **stirrers** = **Stirrer Push**, branches as walls) → `glsl_fl_div` → `glsl_fl_pressure` (Jacobi, **Pressure Passes** 30, warm-started from `feedback_pressure`) → `glsl_fl_project` (subtract pressure slope, walls, speed cap) → `null_vel`.
+  Dye at 1280 × 549: `glsl_fl_dye` (R body dye from stirrers, G wake dye along branches, carved to zero right at branches → dark channels, **Dye Keep** decay) → `glsl_fl_shade` (dye as a surface: deep-blue body, white specular, blue rim; **Surface Relief**, **Gloss**, **Base Colour**).
+  sketch_flow View: + **Fluid + branches** (lines added on top), **Fluid only**. Fluid controls + Fluid Reset bound on the Sketch page.
+- **Measured at start:** stable (no NaNs), median speed 0.08 px/frame, ~3.9 ms GPU (pressure 3.3 ms).
+- **First tuning:** at the start values the background stayed nearly empty (faint stirrer dye, 0.08 px/frame). Stirrer Push 0.004 → 0.012, Stirrer Dye 0.02 → 0.05, Dye Keep 0.994 → 0.997 (now the defaults). Result: deep-blue glossy fluid fills the canvas, the network sits on top with dark channels along the branches. Stable (p99 speed 0.47 px/frame), 60 fps, fluid ≈ 3 ms GPU.
+- **Open:** fluid motion is still gentle and smooth (no fine filaments like the reference); dye mostly gathers around the network; visitors / touches don't push the fluid yet.
+
+## 2026-11-19 — focus on space colonization; cleanup
+- **Decision (Halim):** focus on space colonization. The fluid background isn't good enough yet. Remove everything else.
+- **Snapshot first:** commit `7f9fc97` holds everything explored up to here (particles/sketch_flow, flow field, reaction-diffusion, hyphae, fluid), so any of it can be brought back.
+- **Removed:** `/project1/fluid`, `/project1/rd`, `/project1/sketch_flow` (particles, trails, look, field view, View menu, Sketch page), the hyphae algorithm, the flow-field shader and segment texture (`script_segments` → `glsl_field`). Their code files are deleted from `code/`.
+- **Kept:** `/project1/growth` = shared network base + `algo_colonize` (core + explorers, canvas-relative) and `/project1/lines` (instanced branch lines + bloom). `lines` reads `GrowthExt.segs` directly.
+- **One control panel:** the `growth` COMP. Page **Growth**: Play, Reset, Speed, Step Rate, Max Nodes, Seed, Canvas Width/Height, Core Size, Edge Reach, Explorers per Second. Page **Lines**: Trunk/Tip Width, Taper, Trunk/Tip Brightness, Glow, Glow Size (bound to `/lines`). The growth tile in `/project1` shows the lines output.
+- Parameter handling moved to disk: `code/python/growth/parexec_growth.py`.
+
+## 2026-11-19 — experiment: four keystones connected by feathery veins
+- **Ask (Halim):** small experiment, connections like a dense hierarchical mycelium reference (thick veins, fern-like fronds, fine rootlets), any algorithm, with 4 food locations standing in for keystones.
+- **Built:** `code/python/growth/algo_keystones.py` (space colonization with food placed on purpose), selectable with growth's new **Mode** menu (Core + explorers / Keystone connections). Keystones drawn as small rings.
+  - Each keystone is one root with a food halo; curved food **corridors** between neighbouring keystones (5 links); **fronds** = short lines of food leaning out from each corridor every ~7 cm (with tiny sub-fronds); sparse **rootlet** food everywhere. Branches from both ends meet and **fuse** (max 3 joins per pair).
+  - Finer than the main mode: 2 cm pieces, 16 cm reach; pipe-model thickness up to 500 descendants so only trunks get thick. Node budget at least 12 000; segment limit raised to 16 384. No die-back (the experiment is about connections).
+  - Nearest-food search uses a numpy grid (no scipy in TD): 210 ms → ~20 ms worst step.
+- **Iterations (offline renders):** v1 parallel bundles, 2/5 links; v2 one root per keystone + thicker trunks only → hierarchy, 4/5 links; v3 narrower corridors still bundles (continuous side food makes runners); v4 discrete fronds → single veins with pinnate side branches; v5 denser fronds + sub-fronds + bigger fuse radius → fans of bridge lines; v6 capped joins → clean.
+- **Open:** still sparser and coarser than the reference (1280 px wide canvas limits hair detail); one link (0–3) usually stays unconnected; growth stops when food runs out (no idle loop yet).
+- **In TD:** grows in ~5 s and then holds (5 071 nodes, 4 of 5 links connected, 60 fps; Python step ~20 ms worst while growing, ~0 once done). Lines retuned for fine hairs: Tip Width 0.0015 m, Taper 1.5, Glow 0.35 (shared with the main mode). Offline render: `docs/2026-11-19_keystones_v6.png`.
+
+## 2026-11-19 — experiment: the network grows into what the webcam sees
+- **Ask (Halim):** draw the webcam feed with the mycelium network instead of pixels (references: a figure made of tangled white lines). Chose "network grows into you" over live hatching lines.
+- **Built (on disk, TD connection was down):** `code/python/growth/algo_webcam.py`, growth Mode `webcam`. Space colonization fed by a small 0..1 **density image** (`set_density`, row 0 = bottom): food appears where the image is bright and rots after 2 s; only recent nodes compete; a new root sprouts where the image lights up far from any network; branch ends die fast on empty image (0.8 s) and slowly where you are (6 s); **any node on empty image > 1.2 s is cut, even mid-branch** (its children become roots), so no trails are left behind. 2.5 cm pieces, more wobble for a tangled look. `GrowthExt` reads `/growth/null_density` ~10× a second in this mode.
+  - The shared grid search moved into `network.py` (`nearest_within`), used by keystones and webcam.
+- **Offline test** (fake 96 × 41 silhouette walking in, raising an arm, leaving; `docs/2026-11-19_webcam_offline_v2.png`): v1 left long trails across empty space (die-back only removed branch ends); v2 with mid-branch cutting fills the figure (100 % of nodes inside while standing), picks up the arm, dissolves within a few seconds of leaving. Worst step 10 ms.
+- **Still to do in TD:** webcam → person/brightness mask (brightness, or difference from a captured empty-room frame; no built-in person cutout on Mac) → shrink to ~96 × 41 → `null_density`; add `algo_webcam` DAT and the Mode menu entry; test live.
