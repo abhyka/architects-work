@@ -2,8 +2,7 @@
 
 Prototype B: SPACE COLONIZATION (Runions et al. 2005) - the classic root / vein algorithm.
 
-Invisible ATTRACTOR points ("food") are scattered over the canvas.
-Each growth iteration:
+Invisible ATTRACTOR points ("food") lie on the canvas. Each growth iteration:
   1. every attractor looks for the closest node within INFLUENCE distance
   2. every node that was picked grows one piece toward the average direction
      of the attractors that picked it
@@ -11,9 +10,15 @@ Each growth iteration:
 Branching happens by itself: when one node's attractors pull in different directions,
 neighbouring nodes get picked by different groups and split apart.
 
-Idle loop: food appears in clusters every few seconds and rots after a while, new roots
-appear now and then, and old branches die back from their tips (Network.die_back).
-Later, touches/keystones become dense food clusters.
+Behaviour (reference: the advancing / retreating fronts of reaction-diffusion):
+  - CORE: food keeps appearing inside the core oval, so a dense network lives there.
+  - EXPLORERS: every so often a TRAIL of food is laid from the rim of the core out to a
+    goal near the canvas edge, fanning out toward the end. Branches follow it outward.
+    Trail food rots after a while, and branch ends near the edge only live a few seconds
+    (Network.lifespan), so the network reaches the edge, then pulls back again.
+  - Everything is canvas-relative (Network.rnorm): wide oval core on a wide canvas,
+    goals spread evenly along the edge.
+Later, touches/keystones become dense food the explorers grow toward.
 """
 
 import math
@@ -28,63 +33,91 @@ class Algo(Network):
     SPEED = 0.18            # growth front speed, m/s (sets iterations per second)
     INFLUENCE = 0.45        # how far food can "call" a node, m
     KILL = 0.06             # node this close eats the food, m
-    CLUSTER_EVERY = 1.2     # seconds between new food clusters
-    CLUSTER_SIZE = (20, 45) # food points per cluster
-    CLUSTER_R = (0.25, 0.6) # cluster radius, m
-    FOOD_LIFE = 18.0        # food rots after this many seconds
+    CORE_FOOD_RATE = 25.0   # food points per second appearing in the core
+    CORE_FOOD_LIFE = 10.0   # seconds before core food rots
+    TRAIL_SPACING = 0.12    # metres between food points along an explorer trail
+    TRAIL_WIDTH = (0.04, 0.22)   # sideways scatter of trail food: at the core rim .. at the edge
+    TRAIL_FAN = 12          # extra food points fanned out around the goal
+    TRAIL_LIFE = 12.0       # seconds before trail food rots
     JITTER = 0.05           # random wobble added to each step direction, rad
     MOMENTUM = 0.6          # 0 = turn straight to the food, 1 = never turn (smoothness)
-    NEW_ROOT_P = 0.06       # chance per cluster to also start a new root nearby
+    CORE_SHARE = 0.55       # the core may use at most this share of Max Nodes
     START_ROOTS = 3
-    MAX_FOOD = 900
+    MAX_FOOD = 1200
 
     def __init__(self, width, height, max_nodes, seed):
         super().__init__(width, height, max_nodes, seed)
         self.food = np.zeros((0, 2), np.float32)
-        self.food_birth = np.zeros(0, np.float64)
+        self.food_die = np.zeros(0, np.float64)       # time at which each food point rots
         self._iter_acc = 0.0
-        self._cluster_acc = self.CLUSTER_EVERY
+        self._core_acc = 0.0
+        self._explore_acc = 0.0
         for _ in range(self.START_ROOTS):
             self.new_root()
-        for _ in range(4):
-            self.add_cluster()
 
     # --------------------------------------------------------------------- food
 
-    def new_root(self, near=None):
-        r = self.rng
-        if near is None:
-            p = (r.uniform(0.5, self.width - 0.5), r.uniform(0.4, self.height - 0.4))
-        else:
-            p = (np.clip(near[0] + r.uniform(-0.5, 0.5), 0.1, self.width - 0.1),
-                 np.clip(near[1] + r.uniform(-0.5, 0.5), 0.1, self.height - 0.1))
-        self.add_node(p)
+    def new_root(self):
+        self.add_node(self.core_point(0.5))
 
-    def add_cluster(self):
-        r = self.rng
-        c = (r.uniform(0.3, self.width - 0.3), r.uniform(0.3, self.height - 0.3))
-        rad = r.uniform(*self.CLUSTER_R)
-        n = r.randint(*self.CLUSTER_SIZE)
-        ang = np.array([r.uniform(0, math.tau) for _ in range(n)])
-        dist = rad * np.sqrt(np.array([r.random() for _ in range(n)]))
-        pts = np.column_stack([c[0] + np.cos(ang) * dist, c[1] + np.sin(ang) * dist]).astype(np.float32)
+    def add_food(self, pts, life):
+        pts = np.asarray(pts, np.float32).reshape(-1, 2)
         pts[:, 0] = np.clip(pts[:, 0], 0.05, self.width - 0.05)
         pts[:, 1] = np.clip(pts[:, 1], 0.05, self.height - 0.05)
         self.food = np.concatenate([self.food, pts])[-self.MAX_FOOD:]
-        self.food_birth = np.concatenate([self.food_birth, np.full(n, self.time)])[-self.MAX_FOOD:]
-        if r.random() < self.NEW_ROOT_P:
-            self.new_root(near=c)
+        self.food_die = np.concatenate([self.food_die, np.full(len(pts), self.time + life)])[-self.MAX_FOOD:]
+
+    def core_node_count(self):
+        ids = self.alive_ids()
+        if len(ids) == 0:
+            return 0
+        p = self.pos[ids]
+        return int((np.hypot((p[:, 0] - self.cx) / self.hx, (p[:, 1] - self.cy) / self.hy) < self.core_r).sum())
+
+    def lay_trail(self):
+        """Food from the core rim out to a goal near the edge, widening as it goes."""
+        r = self.rng
+        gx, gy = self.edge_point()
+        # canvas-relative direction from the centre to the goal
+        ux, uy = (gx - self.cx) / self.hx, (gy - self.cy) / self.hy
+        ln = math.hypot(ux, uy)
+        ux, uy = ux / ln, uy / ln
+        sx, sy = self.cx + ux * self.core_r * self.hx, self.cy + uy * self.core_r * self.hy
+        dx, dy = gx - sx, gy - sy
+        length = math.hypot(dx, dy)
+        n = max(int(length / self.TRAIL_SPACING), 1)
+        nx, ny = -dy / length, dx / length
+        pts = []
+        for k in range(1, n + 1):
+            f = k / n
+            w = self.TRAIL_WIDTH[0] + (self.TRAIL_WIDTH[1] - self.TRAIL_WIDTH[0]) * f
+            o = r.uniform(-w, w)
+            pts.append((sx + dx * f + nx * o, sy + dy * f + ny * o))
+        for _ in range(self.TRAIL_FAN):                 # fingers at the end
+            o = r.uniform(-1.0, 1.0) * self.TRAIL_WIDTH[1] * 1.8
+            back = r.uniform(0.0, 0.35)
+            pts.append((gx - dx / length * back + nx * o, gy - dy / length * back + ny * o))
+        self.add_food(pts, self.TRAIL_LIFE)
 
     # --------------------------------------------------------------------- grow
 
     def grow(self, dt):
-        # food: new clusters, old food rots
-        self._cluster_acc += dt
-        while self._cluster_acc >= self.CLUSTER_EVERY:
-            self._cluster_acc -= self.CLUSTER_EVERY
-            self.add_cluster()
-        keep = (self.time - self.food_birth) < self.FOOD_LIFE
-        self.food, self.food_birth = self.food[keep], self.food_birth[keep]
+        # core food (only while the core is within its share of the node budget)
+        self._core_acc += dt * self.CORE_FOOD_RATE
+        n = int(self._core_acc)
+        if n:
+            self._core_acc -= n
+            if self.core_node_count() < self.max_nodes * self.CORE_SHARE:
+                self.add_food([self.core_point() for _ in range(n)], self.CORE_FOOD_LIFE)
+
+        # explorer trails
+        self._explore_acc += dt * self.explore
+        while self._explore_acc >= 1.0:
+            self._explore_acc -= 1.0
+            self.lay_trail()
+
+        keep = self.food_die > self.time
+        self.food, self.food_die = self.food[keep], self.food_die[keep]
 
         # never let the canvas go empty
         if self.count == 0:
@@ -125,7 +158,7 @@ class Algo(Network):
             np.add.at(pull, n_idx, v)
 
         self.food = self.food[~eaten]
-        self.food_birth = self.food_birth[~eaten]
+        self.food_die = self.food_die[~eaten]
 
         r = self.rng
         for k in np.nonzero(np.any(pull != 0, axis=1))[0]:

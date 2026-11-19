@@ -8,7 +8,8 @@ Runs one growth algorithm and hands its skeleton to the GPU.
   Stats      dict with node/tip/segment counts and the last step time in ms
 
 Custom parameters (page Growth): Algorithm, Play, Reset, Speed, Steprate, Maxnodes,
-Seed, Canvasw, Canvash.
+Seed, Canvasw, Canvash, Reach (field), and live: Coresize, Edgereach, Explore
+(canvas-relative: 0 = centre, 1 = canvas edge).
 Output: null_out_field, the guide field the particles read (same format as the fake one).
 """
 
@@ -43,6 +44,7 @@ class GrowthExt:
         algoDat.module          # make sure the latest code from disk is compiled
         Algo = algoDat.module.Algo
         self.net = Algo(p.Canvasw.eval(), p.Canvash.eval(), int(p.Maxnodes.eval()), int(p.Seed.eval()))
+        self._pushLive()
         self.acc = 0.0
         self._export()
 
@@ -50,6 +52,7 @@ class GrowthExt:
         p = self.ownerComp.par
         if self.net is None or not p.Play.eval():
             return
+        self._pushLive()
         dt = 1.0 / max(float(p.Steprate.eval()), 1.0)
         self.acc += absTime.stepSeconds
         steps = 0
@@ -75,6 +78,13 @@ class GrowthExt:
         return s
 
     # ------------------------------------------------------------ internal
+
+    def _pushLive(self):
+        """Settings that can change while it runs (no reset needed)."""
+        p = self.ownerComp.par
+        self.net.core_r = float(p.Coresize.eval())
+        self.net.edge_r = max(float(p.Edgereach.eval()), self.net.core_r + 0.05)
+        self.net.explore = float(p.Explore.eval())
 
     def _export(self):
         self.segs = self.net.export(MAX_SEGMENTS)

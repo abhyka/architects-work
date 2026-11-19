@@ -10,7 +10,8 @@ join two nodes from different branches (hyphae that met and grew together).
 Algorithms (algo_hyphae, algo_colonize) subclass Network and only implement grow(dt).
 Network handles:
   - adding / removing nodes, with a spatial grid for "who is near this point?"
-  - die-back: old branches retract from their tips (leaves) toward the root
+  - die-back: old branches retract from their tips (leaves) toward the root;
+    slowly in the core, quickly near the edge (canvas-relative, see rnorm)
   - thickness: a node carrying many descendants is thick (like a pipe feeding them)
   - export: every edge as a line segment with a strength at each end, for the GPU
 """
@@ -26,8 +27,9 @@ class Network:
     # ---- tunables shared by all algorithms (metres / seconds) ----
     SEG_LEN = 0.04          # length of one grown piece
     CELL = 0.12             # spatial grid cell size for neighbour lookups
-    LIFESPAN = 30.0         # a branch tip that stopped growing this long ago starts dying back
-    RETRACT_RATE = 40.0     # leaves removed per second while dying back
+    RETRACT_RATE = 80.0     # leaves removed per second while dying back (all branches together)
+    LIFE_CORE = 60.0        # in the core, a still branch end lives this long before dying back
+    LIFE_EDGE = 2.5         # near the edge only this long: explorers touch the edge, then pull back
     THICK_REF = 60.0        # descendants needed for full strength 1.0
 
     def __init__(self, width, height, max_nodes, seed):
@@ -51,6 +53,16 @@ class Network:
         self.tips = {}            # tip id -> {'n': node it grows from, ...algorithm state}
         self._next_tip = 0
         self._retract_acc = 0.0
+
+        # Canvas-relative space: an ellipse fitted to the canvas. rnorm() = 0 in the centre,
+        # 1 on the edge, in EVERY direction - so on a 7 x 3 m wall the core is a wide oval and
+        # "half way to the edge" means the same thing toward the sides and toward the top.
+        self.cx, self.cy = self.width * 0.5, self.height * 0.5
+        self.hx, self.hy = self.width * 0.5, self.height * 0.5
+        # live settings (GrowthExt pushes these from the growth COMP's parameters every tick)
+        self.core_r = 0.35      # core size, canvas-relative
+        self.edge_r = 0.95      # how close to the edge explorers reach, canvas-relative
+        self.explore = 1.5      # new explorer branches per second
 
     # ------------------------------------------------------------------ nodes
 
@@ -129,6 +141,33 @@ class Network:
                         out.append(i)
         return out
 
+    def rnorm(self, p):
+        """Canvas-relative distance from the centre: 0 centre, 1 on the canvas edge."""
+        return math.hypot((p[0] - self.cx) / self.hx, (p[1] - self.cy) / self.hy)
+
+    def core_point(self, frac=1.0):
+        """Random point inside the core oval (frac scales it)."""
+        a = self.rng.uniform(0.0, math.tau)
+        r = self.core_r * frac * math.sqrt(self.rng.random())
+        return (self.cx + math.cos(a) * r * self.hx, self.cy + math.sin(a) * r * self.hy)
+
+    def edge_point(self):
+        """Random goal on the reach oval, spread evenly by LENGTH along it, so the long
+        top/bottom edges get more explorers than the short sides (fair on a wide canvas)."""
+        while True:
+            a = self.rng.uniform(0.0, math.tau)
+            speed = math.hypot(self.hx * math.sin(a), self.hy * math.cos(a))
+            if self.rng.random() * max(self.hx, self.hy) <= speed:
+                break
+        return (self.cx + math.cos(a) * self.edge_r * self.hx,
+                self.cy + math.sin(a) * self.edge_r * self.hy)
+
+    def lifespan(self, r):
+        """How long a still branch end survives at canvas-relative radius r (numpy ok)."""
+        t = np.clip((r - self.core_r) / max(self.edge_r - self.core_r, 1e-3), 0.0, 1.0)
+        t = t * t * (3.0 - 2.0 * t)
+        return self.LIFE_CORE + (self.LIFE_EDGE - self.LIFE_CORE) * t
+
     def inside(self, p, margin=0.0):
         return margin <= p[0] <= self.width - margin and margin <= p[1] <= self.height - margin
 
@@ -166,8 +205,11 @@ class Network:
             leaves = np.array([i for i in leaves if i not in growing], dtype=np.int64)
             if len(leaves) == 0:
                 return
-            # only leaves that have been still for LIFESPAN
-            leaves = leaves[self.time - self.birth[leaves] > self.LIFESPAN]
+            # only leaves that have been still longer than their lifespan,
+            # which is long in the core and short near the edge
+            lp = self.pos[leaves]
+            r = np.hypot((lp[:, 0] - self.cx) / self.hx, (lp[:, 1] - self.cy) / self.hy)
+            leaves = leaves[self.time - self.birth[leaves] > self.lifespan(r)]
             if len(leaves) == 0:
                 return
         oldest = leaves[np.argsort(self.birth[leaves])][:n]

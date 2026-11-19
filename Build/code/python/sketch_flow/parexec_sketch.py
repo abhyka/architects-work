@@ -24,5 +24,10 @@ def onValueChange(par, prev):
 def onPulse(par):
     if par.name == 'Reset':
         op.Growth.par.Reset.pulse()
+        op.RD.par.Reset.pulse()
         clearParticles()
+    elif par.name == 'Rdreset':
+        op.RD.par.Reset.pulse()
+    elif par.name == 'Flreset':
+        op.Fluid.par.Reset.pulse()
     return

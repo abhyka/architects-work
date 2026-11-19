@@ -56,3 +56,48 @@
 - **Rejected:** capture bands around branches (reads as masking); strong curl noise (swirls the network doesn't have).
 - **Result:** both algorithms now read as a flow field shaped by the network (long smooth flow lines, no masking, almost no swirls), 60 fps. Branches show only as faint brighter seams, so the network itself reads weakly; balance to tune with Irina.
 - **Controls on sketch_flow's Sketch page:** Flow Speed, Gather to Branches, Gather Reach, Background Drift (drive `glsl_advect`), and Field Reach (bound to `growth.par.Reach` → `glsl_field` `uReach`).
+
+## 2026-11-19 — white look + field visualisation
+- **White:** `glsl_look`'s accent colour (`uAccent`) set to white, so faint trails and cores are both white. The accent mechanism stays for later.
+- **Field view:** new `glsl_view` (`code/glsl/sketch_flow/glsl_view_pixel.glsl`) is the last step before `null_out`. sketch_flow's **View** menu: Particles / Flow field / Field over particles. Field view = faint grey backdrop (flow strength), grid of short lines (direction, dot = head, longer/brighter = stronger), white lines = branches.
+- **First finding from the view:** the direction lines barely follow the branch next to them; they show broad averaged directions. Each pixel blends every segment within ~`uReach` (0.35 m, exponential falloff, weighted by length), so many segments outvote the closest one. Likely why branches read so faintly in the particles. Next: a sharper kernel (e.g. inverse-square or gaussian) and/or lower Field Reach.
+
+## 2026-11-19 — reaction-diffusion prototype (target look: teamLab-style RD reference)
+- **Why:** Halim shared a reference (white outlined labyrinth stripes breaking into ring-spots at patch edges, black voids) and said its placement, movement and style are what we want. Particles read as fur/smoke; the network barely showed.
+- **Built:** `/project1/rd` (shortcut `RD`): `constant_init` → `feedback_rd` → `glsl_rd_sim` (Gray-Scott, `Steps` passes per frame, 1280 × 549, 32-bit) → `null_rd_state` → `glsl_rd_draw` (outlines) → `null_out_rd`. Shaders in `code/glsl/rd/`.
+  - The growth field sets feed/kill per pixel: near branches → stripes, edge of `Spread` → spots, far → dies out. So the pattern spreads where the network grows and retreats where it dies back.
+  - Diffusion is anisotropic along the flow (`Aniso`, "Comb Along Flow") so stripes line up with the flow; `Drift` moves the pattern slowly along it. Sparse seeding where the pattern can live.
+  - Outlines: a constant-pixel-width line where B crosses `Level` → stripes become double-lined tubes, spots become rings.
+  - sketch_flow View menu: + Reaction-diffusion, + Field over reaction-diffusion. RD controls bound onto the Sketch page; Reset Growth also resets RD.
+- **Measured:** 12 steps/frame = 3.4 ms GPU, 60 fps, stable (no NaNs).
+- **First look:** very close to the reference (labyrinth core, spot fringe, voids). Artefact: solid grey bands along main branches at `Aniso` 0.6 (cross-flow diffusion too low there) → trying 0.3.
+- **Debugging the flat grey bands along trunks (same day):** not the anisotropy amount, not the core feed/kill (tried 0.0545/0.062 → 0.037/0.060), not the zone width. Cause: diffusion was sampled along/across the flow with **bilinear** reads, which blends the centre pixel in for diagonal directions and quietly weakens diffusion there; the pattern fell into a solid B-rich state. Fix: classic 3×3 Gray-Scott Laplacian with exact pixel reads, plus combing as a zero-sum correction built from the same reads (`0.25·a·(∂²along − ∂²across)`). Bands gone at Aniso 0 and 0.5.
+- Also: single-pixel seeds died out → seed ~3 px discs (A 0.5, B 0.25) on an 8 px grid. Zones: stripes above life 0.55, spots 0.12–0.35 → nothing.
+- **Current defaults:** Steps 12, Spread 0.35 m, Aniso 0.5, **Drift 0** (drift reads the state off-centre → bilinear blur again; needs a different method), Level 0.22, Width 1.3 px.
+- **Open:** combing is subtle (mostly free labyrinth); stripe direction vs flow not clearly confirmed; slow motion without drift; pattern covers most of the canvas while the network is dense.
+
+## 2026-11-19 — RD as movement reference only: core + explorers, canvas-relative
+- **Feedback (Halim):** don't implement reaction-diffusion; use its *movement* as reference. The mycelium network should live in the middle and constantly reach out toward the edges to "check", then pull back. Canvas isn't uniform: respect the aspect ratio.
+- **Changes (shared base `network.py`):** canvas-relative space `rnorm()` (an ellipse fitted to the canvas: 0 centre, 1 edge in every direction); `lifespan(r)`: still branch ends live `LIFE_CORE` 60 s in the core and `LIFE_EDGE` 2.5 s near the edge, so explorers touch the edge and retract; `edge_point()` picks goals evenly by length along the reach oval (more to the long top/bottom edges); `RETRACT_RATE` 80/s.
+  - *Colonization:* core food appears inside the core oval (`CORE_FOOD_RATE`), capped at `CORE_SHARE` 55 % of Max Nodes; explorer **trails** of food run from the core rim to an edge goal, widening and fanning into fingers at the end, and rot after 12 s.
+  - *Hyphae:* core tips wander inside the core and turn back at its rim; explorers start from the core node facing their goal, steer to it, fan into fingers further out, stop at the reach oval.
+  - *Live controls* on growth and the Sketch page: **Core Size**, **Edge Reach**, **Explorers per Second** (canvas-relative 0–1). GrowthExt pushes them every tick.
+- **Result (offline time-strips):** colonization does what was asked: dense middle, radial branches reaching the reach oval with fingers, outline changing every few seconds (95th-percentile reach breathes 0.87–0.93). Hyphae doesn't yet: explorers wander in long loops; stronger goal steering made straight spokes with hairpin loops (reverted). Hyphae needs a rethink of explorer branching.
+- **RD COMP:** kept in place for comparison, not developed further.
+
+## 2026-11-19 — branches drawn as lines
+- **Decision (Halim):** draw the network itself as lines (instead of only through the particle flow).
+- **Built:** `/project1/lines` (shortcut `Lines`): `script_lines` (Script CHOP, `code/python/lines/script_lines_callbacks.py`) turns GrowthExt's segment array into one instance per segment (centre, angle, length + width, width, brightness) → `null_lines` → `geo_lines` instances a unit rectangle (white constantMAT, instance colour = brightness) → ortho `cam_lines` matching the canvas → `render_lines` (1280 × 549, 8× anti-alias) → `null_out_lines`.
+  - Width and brightness follow branch strength: **Trunk Width** 0.022 m (~4 px) → **Tip Width** 0.004 m, **Taper** shapes the falloff, **Trunk/Tip Brightness** 1.0 / 0.45. Segments are drawn `width` longer than they are so joints overlap without gaps.
+  - sketch_flow View menu: + **Branches** (now the default) and **Field over branches**; line controls bound onto the Sketch page.
+- **Soft glow (same day):** chose glow over hollow tubes / growing-tip highlight / rounder joints. `bloom_glow` (Bloom TOP, output input + bloom) sits between `render_lines` (now 16-bit float) and `null_out_lines`. **Glow** → bloom intensity (0.6), **Glow Size** → max bloom radius (0.5, min radius tied to half of it), pre-black level 0.2 so thin grey tips glow too. Both bound on the Sketch page. Side effect: tips get almost as bright as trunks; lower Glow or Tip Brightness to bring the contrast back.
+
+## 2026-11-19 — fluid background (brief palette), network cuts through it
+- **Idea (Halim):** a fluid background with the network growing on top, cutting through it (reference: glossy, iridescent GPU fluid driven by body tracking). Chose the **brief palette first** (black, deep blue, white highlights); colourful version only with Irina/client sign-off.
+- **Built:** `/project1/fluid` (shortcut `Fluid`), shaders in `code/glsl/fluid/`. Stable-fluids solver at 640 × 275:
+  `feedback_vel` → `glsl_fl_vel` (advect, network push along branches = **Network Push**, 4 drifting **stirrers** = **Stirrer Push**, branches as walls) → `glsl_fl_div` → `glsl_fl_pressure` (Jacobi, **Pressure Passes** 30, warm-started from `feedback_pressure`) → `glsl_fl_project` (subtract pressure slope, walls, speed cap) → `null_vel`.
+  Dye at 1280 × 549: `glsl_fl_dye` (R body dye from stirrers, G wake dye along branches, carved to zero right at branches → dark channels, **Dye Keep** decay) → `glsl_fl_shade` (dye as a surface: deep-blue body, white specular, blue rim; **Surface Relief**, **Gloss**, **Base Colour**).
+  sketch_flow View: + **Fluid + branches** (lines added on top), **Fluid only**. Fluid controls + Fluid Reset bound on the Sketch page.
+- **Measured at start:** stable (no NaNs), median speed 0.08 px/frame, ~3.9 ms GPU (pressure 3.3 ms).
+- **First tuning:** at the start values the background stayed nearly empty (faint stirrer dye, 0.08 px/frame). Stirrer Push 0.004 → 0.012, Stirrer Dye 0.02 → 0.05, Dye Keep 0.994 → 0.997 (now the defaults). Result: deep-blue glossy fluid fills the canvas, the network sits on top with dark channels along the branches. Stable (p99 speed 0.47 px/frame), 60 fps, fluid ≈ 3 ms GPU.
+- **Open:** fluid motion is still gentle and smooth (no fine filaments like the reference); dye mostly gathers around the network; visitors / touches don't push the fluid yet.
