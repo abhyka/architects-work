@@ -1,0 +1,231 @@
+"""network.py - /growth/network
+
+Shared skeleton for every growth algorithm. Plain Python + numpy, no TD calls,
+so it can be read and tested on its own.
+
+A network is a set of NODES (points in metres, origin = bottom-left of the canvas).
+Every node except a root has one PARENT, so the nodes form trees. Extra FUSED edges
+join two nodes from different branches (hyphae that met and grew together).
+
+Algorithms (algo_hyphae, algo_colonize) subclass Network and only implement grow(dt).
+Network handles:
+  - adding / removing nodes, with a spatial grid for "who is near this point?"
+  - die-back: old branches retract from their tips (leaves) toward the root
+  - thickness: a node carrying many descendants is thick (like a pipe feeding them)
+  - export: every edge as a line segment with a strength at each end, for the GPU
+"""
+
+import math
+import random
+
+import numpy as np
+
+
+class Network:
+
+    # ---- tunables shared by all algorithms (metres / seconds) ----
+    SEG_LEN = 0.04          # length of one grown piece
+    CELL = 0.12             # spatial grid cell size for neighbour lookups
+    LIFESPAN = 30.0         # a branch tip that stopped growing this long ago starts dying back
+    RETRACT_RATE = 40.0     # leaves removed per second while dying back
+    THICK_REF = 60.0        # descendants needed for full strength 1.0
+
+    def __init__(self, width, height, max_nodes, seed):
+        self.width = float(width)
+        self.height = float(height)
+        self.max_nodes = int(max_nodes)
+        self.rng = random.Random(seed)
+        self.time = 0.0
+
+        cap = self.max_nodes + 512
+        self.pos = np.zeros((cap, 2), np.float32)
+        self.parent = np.full(cap, -1, np.int32)
+        self.nchild = np.zeros(cap, np.int32)
+        self.birth = np.zeros(cap, np.float64)
+        self.alive = np.zeros(cap, bool)
+        self.free = list(range(cap - 1, -1, -1))   # pop() hands out low indices first
+        self.count = 0
+
+        self.fused = set()        # {(a, b)} with a < b
+        self.grid = {}            # (cx, cy) -> set of node ids
+        self.tips = {}            # tip id -> {'n': node it grows from, ...algorithm state}
+        self._next_tip = 0
+        self._retract_acc = 0.0
+
+    # ------------------------------------------------------------------ nodes
+
+    def add_node(self, p, parent=-1):
+        """Add a node at p (x, y) under parent (-1 = new root). Returns id or -1 if full."""
+        if not self.free or self.count >= self.max_nodes + 256:
+            return -1
+        i = self.free.pop()
+        self.pos[i] = p
+        self.parent[i] = parent
+        self.nchild[i] = 0
+        self.birth[i] = self.time
+        self.alive[i] = True
+        self.count += 1
+        if parent >= 0:
+            self.nchild[parent] += 1
+        self.grid.setdefault(self._cell(p), set()).add(i)
+        return i
+
+    def remove_leaf(self, i):
+        """Remove node i. Only allowed for leaves (no children)."""
+        if not self.alive[i] or self.nchild[i] > 0:
+            return False
+        par = self.parent[i]
+        if par >= 0:
+            self.nchild[par] -= 1
+        self.alive[i] = False
+        self.count -= 1
+        self.grid.get(self._cell(self.pos[i]), set()).discard(i)
+        for k in [k for k, t in self.tips.items() if t['n'] == i]:
+            del self.tips[k]
+        self.fused = {e for e in self.fused if i not in e}
+        self.free.append(i)
+        return True
+
+    def add_tip(self, node, **state):
+        """Start a growing tip at node. Several tips may share a node (a fork)."""
+        state['n'] = node
+        self.tips[self._next_tip] = state
+        self._next_tip += 1
+        return self._next_tip - 1
+
+    def tip_nodes(self):
+        return {t['n'] for t in self.tips.values()}
+
+    def fuse(self, a, b):
+        if a != b:
+            self.fused.add((min(a, b), max(a, b)))
+
+    def ancestors(self, i, depth):
+        """Set of i and up to `depth` nodes above it (used to ignore your own branch)."""
+        out = {i}
+        while depth > 0 and self.parent[i] >= 0:
+            i = self.parent[i]
+            out.add(i)
+            depth -= 1
+        return out
+
+    # --------------------------------------------------------------- queries
+
+    def _cell(self, p):
+        return (int(p[0] // self.CELL), int(p[1] // self.CELL))
+
+    def near(self, p, radius):
+        """Ids of live nodes within radius of p."""
+        r = int(math.ceil(radius / self.CELL))
+        cx, cy = self._cell(p)
+        out = []
+        r2 = radius * radius
+        for gx in range(cx - r, cx + r + 1):
+            for gy in range(cy - r, cy + r + 1):
+                for i in self.grid.get((gx, gy), ()):
+                    dx = self.pos[i, 0] - p[0]
+                    dy = self.pos[i, 1] - p[1]
+                    if dx * dx + dy * dy <= r2:
+                        out.append(i)
+        return out
+
+    def inside(self, p, margin=0.0):
+        return margin <= p[0] <= self.width - margin and margin <= p[1] <= self.height - margin
+
+    def alive_ids(self):
+        return np.nonzero(self.alive)[0]
+
+    # ------------------------------------------------------------- lifecycle
+
+    def step(self, dt):
+        self.time += dt
+        self.grow(dt)
+        self.die_back(dt)
+
+    def grow(self, dt):
+        raise NotImplementedError
+
+    def die_back(self, dt):
+        """Retract old branches from their tips. Faster when the network is over budget."""
+        rate = self.RETRACT_RATE
+        if self.count > self.max_nodes:
+            rate *= 4.0
+        self._retract_acc += rate * dt
+        n = int(self._retract_acc)
+        if n <= 0:
+            return
+        self._retract_acc -= n
+
+        ids = self.alive_ids()
+        leaves = ids[(self.nchild[ids] == 0)]
+        if len(leaves) == 0:
+            return
+        # growing tips are protected unless we're over budget
+        if self.count <= self.max_nodes:
+            growing = self.tip_nodes()
+            leaves = np.array([i for i in leaves if i not in growing], dtype=np.int64)
+            if len(leaves) == 0:
+                return
+            # only leaves that have been still for LIFESPAN
+            leaves = leaves[self.time - self.birth[leaves] > self.LIFESPAN]
+            if len(leaves) == 0:
+                return
+        oldest = leaves[np.argsort(self.birth[leaves])][:n]
+        for i in oldest:
+            self.remove_leaf(int(i))
+
+    # ---------------------------------------------------------------- export
+
+    def strengths(self):
+        """Per-node strength 0..1 from how many nodes it carries. Leaves are 0 (tips fade)."""
+        ids = self.alive_ids()
+        desc = np.zeros(len(self.pos), np.float32)
+        # children are always born after their parent: walk youngest -> oldest
+        for i in ids[np.argsort(-self.birth[ids], kind='stable')]:
+            p = self.parent[i]
+            if p >= 0:
+                desc[p] += desc[i] + 1.0
+        s = np.clip(np.sqrt(desc + 1.0) / math.sqrt(self.THICK_REF), 0.25, 1.0)
+        s[self.nchild == 0] = 0.0
+        return s
+
+    def export(self, max_segments):
+        """Segments for the field shader, as a (2, max_segments, 4) float32 array:
+             row 0: x0, y0, x1, y1      (metres; flows from 0 -> 1, i.e. root -> tip)
+             row 1: s0, s1, 0, 0        (strength at each end; s0 = -1 marks the end of the list)
+        Growing tips also get a short segment from their last node to where the tip is now,
+        so growth looks continuous instead of jumping one SEG_LEN at a time."""
+        out = np.zeros((2, max_segments, 4), np.float32)
+        out[1, :, 0] = -1.0
+        s = self.strengths()
+        ids = self.alive_ids()
+        child = ids[self.parent[ids] >= 0]
+        par = self.parent[child]
+
+        segs = [np.column_stack([self.pos[par], self.pos[child]])]
+        w = [np.column_stack([s[par], s[child]])]
+
+        if self.fused:
+            f = np.array(sorted(self.fused), np.int64)
+            segs.append(np.column_stack([self.pos[f[:, 0]], self.pos[f[:, 1]]]))
+            sm = np.minimum(s[f[:, 0]], s[f[:, 1]])
+            w.append(np.column_stack([sm, sm]))
+
+        tip_segs = [(self.pos[t['n']], t['p']) for t in self.tips.values() if 'p' in t]
+        if tip_segs:
+            a = np.array([t[0] for t in tip_segs], np.float32)
+            b = np.array([t[1] for t in tip_segs], np.float32)
+            segs.append(np.column_stack([a, b]))
+            w.append(np.zeros((len(a), 2), np.float32))
+
+        segs = np.concatenate(segs)[:max_segments]
+        w = np.concatenate(w)[:max_segments]
+        n = len(segs)
+        out[0, :n] = segs
+        out[1, :n, :2] = w
+        self.n_segments = n
+        return out
+
+    def stats(self):
+        return {'nodes': int(self.count), 'tips': len(self.tips), 'fused': len(self.fused),
+                'segments': int(getattr(self, 'n_segments', 0)), 'time': round(self.time, 1)}
