@@ -11,7 +11,7 @@
 
 A generative, rule-based **branching network** (organic, mycelium-like: grow, split, turn, connect) that reacts to people:
 - Visitors approaching → branches grow from their position toward the main canvas.
-- Touching a keystone (or the canvas, in Barebones) → ripple + LEDs pulse; network grows halfway toward the nearest keystone.
+- Touching a keystone (or the canvas, in Barebones) → ripple + LEDs pulse; network grows halfway toward every other keystone (when nobody else is touching).
 - Two or more touch points active → branches connect between them.
 - Visitors leave → network **shrinks** back to idle.
 

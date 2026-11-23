@@ -3,8 +3,9 @@
 F4 networking: turns keystone touches (op.Touch) into connections. ALL rules live here,
 so the projection and the LEDs read one result. First rule set (adjust with the pars):
 
-  1. ONE keystone touched   -> a "reach" grows from it toward the NEAREST other keystone
-                               and stops at Single Reach (0.5 = halfway).
+  1. ONE keystone touched   -> "reaches" grow from it toward EVERY other keystone and stop
+                               at Single Reach (0.5 = halfway). Reach To = Nearest: only
+                               toward the nearest one (the first rule set).
   2. TWO OR MORE touched    -> every touched pair connects ("pair"); it grows from both
                                stones until they meet (strength 1 = joined).
      Pairs: all touched pairs, or only each stone's Neighbours nearest stones.
@@ -61,9 +62,13 @@ class NetworkExt:
         # what SHOULD be growing right now, and how far it may grow
         targets = {}
         if len(touched) == 1:
+            # nobody else touching: reach out toward every other stone (or only the nearest)
             a = touched[0]
-            b = self._nearest(a, keys)
-            if b is not None:
+            if p.Reachto.eval() == 'all':
+                others = [k for k in keys if k != a]
+            else:
+                others = [b for b in (self._nearest(a, keys),) if b is not None]
+            for b in others:
                 targets[(a, b, 'reach')] = reach
         elif len(touched) >= 2:
             for a, b in self._pairs(touched, keys):
