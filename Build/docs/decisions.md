@@ -178,9 +178,10 @@
 
 ## 2026-11-23 — step 5: F4 networking (first rule set)
 - **Built:** `/project1/network` (shortcut `Network`). `NetworkExt` (`code/python/network/NetworkExt.py`) holds ALL connection rules and writes `null_out_connections` (`a, b, kind, strength, age`; contract extended with `kind` = pair | reach). `glsl_network` (`code/glsl/network/glsl_network_pixel.glsl`) draws a stub visual on the main canvas (`null_out_network`, 1280 × 1280, transparent): keystone rings (filled while touched), connection lines growing out of their stones. The real look (growth) comes later.
-- **First rule set (all are pars on the Network page, to be confirmed with Halim):**
+- **First rule set (all are pars on the Network page):**
   1. One keystone touched → a **reach** toward the nearest keystone, stopping at **Single Reach** (0.5 = halfway).
   2. Two or more touched → every touched **pair** connects, growing from both stones until they meet (strength 1). **Pairs**: all touched pairs, or each stone's **Neighbours** nearest.
   3. Growth at **Grow Speed** (0.6 /s → ~1.7 s to join), so a tap only starts a small reach.
   4. Release → shrinks at **Shrink Speed** (0.33 /s → ~3 s), removed at 0; touching again regrows from where it is.
 - **Verified (scripted OSC scenario, 18 s):** K1 alone → reach K1→K2 (nearest) up to 0.50 in ~1 s, holds; + K3 → pair K1–K3 grows to 1.00 in ~2 s while the reach shrinks away; release K1 → pair shrinks 0.99 → 0 over ~3 s and K3 alone reaches toward K4 (its nearest) to 0.50; release K3 → reach gone ~1.5 s later. Stub visual checked (pair drawn between the touched stones). No errors.
+- **2026-11-23, confirmed by Halim:** the rule set matches what was designed before (single touch reaches halfway to the nearest keystone, touched pairs connect, release shrinks back). Closes the feature list's open decision "F4: connection rules".
