@@ -71,7 +71,7 @@ bestcase / hall5), **Reload**.
 | Output | Columns / what |
 | --- | --- |
 | `null_out_connections` (table) | `a, b, kind, strength, age` — one row per active connection between keystones `a` and `b`; `kind` = `pair` (both touched, grows from both stones) or `reach` (only one stone touched: grows from `a` toward `b` only, one reach toward every other keystone, or only the nearest with Reach To = Nearest); `strength` 0–1 = how far it has grown (1 = joined; shrinks after release); `age` in s |
-| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background |
+| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background: the reactive growth (`op.Growth` Mode reactive, drawn by `op.Lines`, brightness → alpha) + keystone rings; Visual = Stub Lines shows the simple line stub instead |
 
 Connection rules live in one place (a Python extension in this COMP) and are written down in `docs/decisions.md`.
 

@@ -1,7 +1,9 @@
 """GrowthExt.py - /growth/GrowthExt (extension on the growth COMP)
 
 Runs a SPACE COLONIZATION network on top of the shared network base. Mode picks which:
-  colonize   algo_colonize  - dense core + explorers reaching for the edges (main direction)
+  reactive   algo_reactive  - the idle network of colonize PLUS growth that follows the F4
+                              keystone connections (op.Network): grows, joins, retracts
+  colonize   algo_colonize  - dense core + explorers reaching for the edges (idle only)
   keystones  algo_keystones - EXPERIMENT: four keystones connected by feathery veins
   webcam     algo_webcam    - EXPERIMENT: the network grows into what the camera sees
                               (reads null_density, a small 0..1 image, ~10x a second)
@@ -41,7 +43,8 @@ class GrowthExt:
     def Reset(self):
         p = self.ownerComp.par
         mode = p.Mode.eval()
-        dat = {'keystones': 'algo_keystones', 'webcam': 'algo_webcam'}.get(mode, 'algo_colonize')
+        dat = {'keystones': 'algo_keystones', 'webcam': 'algo_webcam',
+               'reactive': 'algo_reactive'}.get(mode, 'algo_colonize')
         Algo = self.ownerComp.op(dat).module.Algo
         # the experiments are much finer, so they get a bigger node budget
         maxn = int(p.Maxnodes.eval())
@@ -58,6 +61,7 @@ class GrowthExt:
             return
         self._pushLive()
         self._feedDensity()
+        self._feedLinks()
         dt = 1.0 / max(float(p.Steprate.eval()), 1.0)
         self.acc += absTime.stepSeconds
         steps = 0
@@ -99,6 +103,26 @@ class GrowthExt:
         if d is None:
             return
         self.net.set_density(d.numpyArray()[..., 0])
+
+    def _feedLinks(self):
+        """Reactive mode: hand F4's connections to the algorithm, in growth metres
+        (origin bottom-left of the canvas, y up; floor y runs from the back wall down)."""
+        if not hasattr(self.net, 'set_links'):
+            return
+        surf = op.Config.Surface('main_canvas')
+        sx, sy, sh = surf['x'], surf['y'], surf['h']
+        keys = {}
+        t = op.Config.op('null_out_keystones')
+        for i in range(1, t.numRows):
+            keys[t[i, 'id'].val] = (float(t[i, 'x'].val) - sx, sh - (float(t[i, 'y'].val) - sy))
+        links = []
+        c = op.Network.op('null_out_connections')
+        for i in range(1, c.numRows):
+            a, b, kind = c[i, 'a'].val, c[i, 'b'].val, c[i, 'kind'].val
+            if a in keys and b in keys:
+                links.append({'key': (a, b, kind), 'A': keys[a], 'B': keys[b], 'kind': kind,
+                              'strength': float(c[i, 'strength'].val)})
+        self.net.set_links(links)
 
     def _export(self):
         self.segs = self.net.export(MAX_SEGMENTS)

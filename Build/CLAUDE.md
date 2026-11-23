@@ -75,14 +75,14 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
-| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie) | stub built | `null_out_loop` (TOP) |
+| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie; noise until the looped video exists) | stub built | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track; depth later) | stub built, webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
-| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt, stub line visual) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
+| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = the reactive growth (Visual menu, stub lines as fallback) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
-| `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
+| `growth` (`op.Growth`) | space colonization: Mode **reactive** (idle core + growth following F4 connections), colonize, keystone / webcam experiments | built | `GrowthExt.segs` |
 | `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
 | `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
