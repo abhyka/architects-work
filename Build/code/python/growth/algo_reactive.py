@@ -4,7 +4,9 @@ REACTIVE growth: the idle network of algo_colonize (dense core + explorers reach
 the edges, always alive) PLUS growth that follows the keystone connections of F4.
 
 GrowthExt hands over the connections every frame (set_links), already in growth metres:
-  key (a, b, kind), A, B (stone positions), kind = pair | reach, strength 0..1.
+  key (a, b, kind), A, B (stone positions), kind = pair | reach | visit, strength 0..1.
+  visit = a VISITOR branch: from the canvas edge in front of a tracked person toward the
+  core; grows like a reach and FUSES into the idle network when it gets there.
 
 Each connection is a CORRIDOR: a gently bent path from stone A to stone B.
   - A root node is planted on the stone(s) it grows from (pair: both, reach: A only).
@@ -357,7 +359,17 @@ class Algo(Colonize):
 
     def _try_join(self, new, g):
         c = self.corr.get(g)
-        if c is None or c['kind'] != 'pair' or c['joined']:
+        if c is None or c['joined']:
+            return
+        if c['kind'] == 'visit':
+            # a visitor branch that reaches the living network joins it
+            for j in self.near(self.pos[new], self.FUSE_R):
+                if int(self.tag[j]) < 0:
+                    self.fuse(new, j)
+                    c['joined'] = True
+                    return
+            return
+        if c['kind'] != 'pair':
             return
         for j in self.near(self.pos[new], self.FUSE_R):
             if int(self.tag[j]) == g and self.side[j] != self.side[new]:

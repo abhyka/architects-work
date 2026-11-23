@@ -2,7 +2,10 @@
 
 Runs a SPACE COLONIZATION network on top of the shared network base. Mode picks which:
   reactive   algo_reactive  - the idle network of colonize PLUS growth that follows the F4
-                              keystone connections (op.Network): grows, joins, retracts
+                              keystone connections (op.Network): grows, joins, retracts,
+                              PLUS a visitor branch per tracked person (op.Tracking): from
+                              the canvas edge in front of them toward the core, growing while
+                              they stay (Visitors page), retracting when they leave
   colonize   algo_colonize  - dense core + explorers reaching for the edges (idle only)
   keystones  algo_keystones - EXPERIMENT: four keystones connected by feathery veins
   webcam     algo_webcam    - EXPERIMENT: the network grows into what the camera sees
@@ -33,6 +36,9 @@ class GrowthExt:
         self.segs = None
         self.acc = 0.0
         self.stepMs = 0.0
+        self.visitors = {}      # person id -> {'x': edge x (growth m), 'gen': n, 'strength': s}
+        self.retiring = []      # visitor branches whose person left / moved on: [key, x, strength]
+        self._gen = 0
         # The first network is built in onInitTD, once the extension is fully attached.
 
     def onInitTD(self):
@@ -51,6 +57,7 @@ class GrowthExt:
         if mode in ('keystones', 'webcam'):
             maxn = max(maxn, 12000)
         self.net = Algo(p.Canvasw.eval(), p.Canvash.eval(), maxn, int(p.Seed.eval()))
+        self.visitors, self.retiring = {}, []
         self._pushLive()
         self.acc = 0.0
         self._export()
@@ -122,7 +129,53 @@ class GrowthExt:
             if a in keys and b in keys:
                 links.append({'key': (a, b, kind), 'A': keys[a], 'B': keys[b], 'kind': kind,
                               'strength': float(c[i, 'strength'].val)})
+        links += self._visitorLinks(surf)
         self.net.set_links(links)
+
+    def _visitorLinks(self, surf):
+        """One 'visit' link per tracked person: from the canvas edge in front of them (growth
+        y = 0 is the corridor side of the canvas) toward the canvas centre. Strength grows by
+        Visitor Grow per second up to Visitor Reach while they stay; walking more than Follow
+        sideways starts a new branch in front of them and lets the old one retract; when they
+        leave, their branch shrinks at Visitor Shrink."""
+        p = self.ownerComp.par
+        dt = max(absTime.stepSeconds, 1e-4)
+        w, h = float(p.Canvasw.eval()), float(p.Canvash.eval())
+        on = bool(p.Visitors.eval())
+        grow, shrink = float(p.Visitorgrow.eval()), float(p.Visitorshrink.eval())
+        cap, follow = float(p.Visitorreach.eval()), float(p.Visitorfollow.eval())
+        people = {}
+        t = op.Tracking.op('null_out_people')
+        if on and t is not None:
+            for i in range(1, t.numRows):
+                x = float(t[i, 'x'].val) - surf['x']
+                people[t[i, 'id'].val] = min(max(x, 0.1), w - 0.1)
+        # people who left, or walked on: their branch retires and retracts
+        for pid in list(self.visitors):
+            v = self.visitors[pid]
+            if pid not in people or abs(people[pid] - v['x']) > follow:
+                self.retiring.append([('P%s' % pid, 'core', 'v%d' % v['gen']), v['x'], v['strength']])
+                del self.visitors[pid]
+        for pid, x in people.items():
+            v = self.visitors.get(pid)
+            if v is None:
+                self._gen += 1
+                v = self.visitors[pid] = {'x': x, 'gen': self._gen, 'strength': 0.0}
+            v['strength'] = min(cap, v['strength'] + grow * dt)
+        for r in self.retiring:
+            r[2] -= shrink * dt
+        self.retiring = [r for r in self.retiring if r[2] > 0.0]
+        centre = (w * 0.5, h * 0.5)
+        links = [{'key': ('P%s' % pid, 'core', 'v%d' % v['gen']), 'A': (v['x'], 0.1), 'B': centre,
+                  'kind': 'visit', 'strength': v['strength']} for pid, v in self.visitors.items()]
+        links += [{'key': key, 'A': (x, 0.1), 'B': centre, 'kind': 'visit', 'strength': s}
+                  for key, x, s in self.retiring]
+        return links
+
+    @property
+    def Visitors(self):
+        """Current visitor branches: person id -> strength (for checks and the test view)."""
+        return {pid: round(v['strength'], 2) for pid, v in self.visitors.items()}
 
     def _export(self):
         self.segs = self.net.export(MAX_SEGMENTS)
