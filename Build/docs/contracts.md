@@ -85,7 +85,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 | Mode | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
 
 - Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. They show a band of the main canvas near its corridor edge, stretched along the whole corridor.
-- Keystone / hanging-stone LEDs: a ring around each stone, sampling the canvas under it.
+- Keystone / hanging-stone LEDs: a ring around each stone, sampling the canvas under it. **Skipped for now** (Layout switches Keystone LEDs / Hanging LEDs, off): the map is corridor only.
 
 ## F6 Loop projection — `op.Loop`
 

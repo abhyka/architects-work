@@ -8,8 +8,8 @@ LED map (built from op.Config, rebuilt when the venue changes):
   corridor   two strips along the corridor edge (y = space depth), either side of the
              emergency-exit gap in the middle: led_corridor_each_side_m each, Leds Per
              Metre. Indicative layout until the blueprint fixes the strip route.
-  keystone   a ring of Ring Leds around every keystone (Keystone Radius)
-  hanging    a ring of Ring Leds around every hanging stone (Hanging Radius)
+  keystone   a ring of Ring Leds around every keystone (Keystone Radius) - Keystone LEDs switch, off for now
+  hanging    a ring of Ring Leds around every hanging stone (Hanging Radius) - Hanging LEDs switch, off for now
 Corridor LEDs sit outside the projection, so they sample a band near the canvas edge
 closest to the corridor, stretched along the whole corridor (u = position along it).
 
@@ -117,10 +117,11 @@ class LedsExt:
             t = cfg.op(name)
             return [(t[i, 'id'].val, float(t[i, 'x'].val), float(t[i, 'y'].val)) for i in range(1, t.numRows)]
 
-        if num('led_keystones', 1) > 0:
+        # stone rings: only when the venue has them AND the Layout switch is on (off for now)
+        if num('led_keystones', 1) > 0 and p.Keystoneleds.eval():
             for sid, x, y in stones('null_out_keystones'):
                 ring(x, y, float(p.Keystoneradius.eval()), 1, sid)
-        if num('led_hanging_stones', 1) > 0:
+        if num('led_hanging_stones', 1) > 0 and p.Hangingleds.eval():
             for sid, x, y in stones('null_out_hanging'):
                 ring(x, y, float(p.Hangingradius.eval()), 2, '')
 
@@ -244,6 +245,7 @@ class LedsExt:
         p = self.ownerComp.par
         return (cfg.op('null_out_venue').text, cfg.op('null_out_keystones').text, cfg.op('null_out_hanging').text,
                 cfg.op('null_out_surfaces').text, p.Ledspermetre.eval(), p.Ringleds.eval(),
+                p.Keystoneleds.eval(), p.Hangingleds.eval(),
                 p.Keystoneradius.eval(), p.Hangingradius.eval(), p.Corridorband.eval())
 
     def _write_map(self):
