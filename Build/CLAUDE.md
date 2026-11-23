@@ -1,7 +1,7 @@
 # Organic Connections — TouchDesigner build brief (CLAUDE.md)
 
 > Put this file in the root of the TouchDesigner project folder (next to the `.toe`). Claude Code reads it at the start of every session.
-> Last updated: 19 Nov 2026. Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`.
+> Last updated: 23 Nov 2026. Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
 
 ---
 
@@ -11,7 +11,7 @@
 
 A generative, rule-based **branching network** (organic, mycelium-like: grow, split, turn, connect) that reacts to people:
 - Visitors approaching → branches grow from their position toward the main canvas.
-- Touching a keystone (or the canvas, in Barebones) → ripple + LEDs pulse; network grows halfway toward the nearest keystone.
+- Touching a keystone (or the canvas, in Barebones) → ripple + LEDs pulse; network grows halfway toward every other keystone (when nobody else is touching).
 - Two or more touch points active → branches connect between them.
 - Visitors leave → network **shrinks** back to idle.
 
@@ -28,8 +28,8 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 | Version | Hall 4 | Hall 5 | Inputs |
 |---|---|---|---|
 | **Barebones** | Vertical canvas, max 7 × 3 m, rear projection to explore | Twin of Hall 4 (same interaction) | Touch on the canvas |
-| **Baseline** | Floor projection + keystones | Vertical canvas | Overhead tracking + keystone touch |
-| **Best Case** | Floor + keystones + hanging stones + corridor LEDs | Vertical canvas(es) | Tracking, keystones, LEDs |
+| **Baseline** | Floor: main canvas 7 × 7 m (keystones, hanging stones) + tracked area 3 × 7 m (feet); 25 m corridor LEDs | Vertical canvas 7 × 2 m | Overhead tracking + keystone touch |
+| **Best Case** | **Functionally the same as Baseline**; differs in materials and hardware (camera/tracker count); 42 m corridor LEDs | Vertical canvas(es) | Same as Baseline |
 
 **Rule:** the core growth system must not care which version it runs in. Inputs and outputs are swappable modules around one shared core.
 
@@ -43,6 +43,8 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 - **Close every loop by looking:** `get_errors`, then `inspect_values` / `get_dat_content`. Never claim "it works" without sampling the output.
 - `get_help(optype)` before setting parameters; `get_docs` before unfamiliar Python API calls.
 - Explain in plain English; Halim's background is UX, animation, games and project management, not TD internals.
+- **Functionality before visuals** (from 23 Nov): build the features step by step, stub first. **Commit each major step, never push** unless Halim asks. Work happens on `feature/functionality` (no upstream set on purpose).
+- `get_errors` doesn't report Python script errors: also check `op.scriptErrors()` on DATs. Parameter callbacks run after an `execute_code` call returns, so read results in a separate call.
 
 ---
 
@@ -52,15 +54,15 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 ```
 / (project root)
 ├── CLAUDE.md
-├── OrganicConnections.toe
+├── functionality.toe                    # working file (start.toe = earlier look tests)
 ├── code/
 │   ├── glsl/<comp-path>/<dat>.glsl      # shaders, mirrored on the op hierarchy
-│   ├── python/<comp-path>/<dat>.py      # extensions, callbacks
-│   └── data/                            # json/tsv config (venue layout, keystones, presets)
+│   └── python/<comp-path>/<dat>.py      # extensions, callbacks
 ├── config/
-│   ├── venue_barebones.json
-│   ├── venue_baseline.json
-│   └── venue_bestcase.json
+│   ├── venue_barebones.json             # Hall 4 wall 7 x 3 m, touch on canvas
+│   ├── venue_baseline.json              # Hall 4 floor: main canvas 7x7 + tracked area 3x7, K1-K4, H1-H5, 25 m LEDs
+│   ├── venue_bestcase.json              # functionally the same as baseline; 42 m LEDs (more/other hardware)
+│   └── hall5.json                       # Hall 5 canvases 7 x 2 m, 1 m up
 ├── firmware/keystone_esp32/             # MPR121 + ESP32 → OSC sketch
 ├── media/                               # test footage, recordings for the thesis
 └── docs/                                # decisions log, wiring diagrams, test notes
@@ -68,40 +70,36 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 Always pass an explicit `file_path` when saving a DAT to disk (`code/<lang>/<comp-path>/<datname>.<ext>`). Set the DAT `language` yourself.
 
 ### Component architecture (inside the `.toe`)
-One root baseCOMP `/OrganicConnections` with parent shortcut **`Project`**. Child COMPs, each with a clear in/out contract:
+Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each with a global shortcut and `null_out_*` outputs. **The formats are fixed in `docs/contracts.md`**; read it before touching a feature.
 
-| COMP | Job | Outputs (via `null_out*`) |
-|---|---|---|
-| `config` | Loads the active venue JSON (version, canvas size in metres, keystone positions, output resolutions) | DAT tables + custom pars on `Project` |
-| `input_sim` | Fake visitors and fake touches (mouse, LFO-driven walkers, key presses) so everything works without hardware | Same format as real inputs |
-| `input_touch` | Touchscreen / canvas touch (Barebones) | Touch points table |
-| `input_keystones` | OSC In from ESP32 keystones | Keystone states table/CHOP |
-| `input_tracking` | Overhead depth cameras → blobs (Baseline/Best Case, later) | Visitors table |
-| `inputs` | Merges whichever inputs are active into **one** stream | `visitors`, `touches` |
-| `state` | Experience state machine (Python extension) | Current state + per-touch/per-visitor data |
-| `growth` | The branching system (the heart of the project) | Branch texture(s) |
-| `render` | Composite, ripple, accent colour, idle look | `null_out_canvas` |
-| `out_projection` | Window COMPs, warping/blending per projector, Hall 5 mirror | Projector windows |
-| `out_leds` | 1-px-high texture → Art-Net for keystones, hanging stones, corridor | DMX/Art-Net |
+| COMP (shortcut) | Feature | Status | Outputs |
+|---|---|---|---|
+| `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
+| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie) | stub built | `null_out_loop` (TOP) |
+| `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track; depth later) | stub built, webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
+| `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
+| `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
+| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt, stub line visual) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
+| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
+| `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
+| `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
+| `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
+| `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
-### Shared contracts
-- **Coordinates:** everything in **metres** in installation space, origin at the canvas/floor corner. Conversion to pixels happens only in `render`/`out_*`. This lets the same core run on a 7 × 3 m wall or a 7 × 7 m floor.
-- **Visitors table:** `id, x, y, vx, vy, age`
-- **Touches table:** `id, source (touch|keystone|sim), x, y, active, duration`
+### Shared contracts (summary; details in `docs/contracts.md`)
+- **Coordinates:** metres. Floor space: `x` across the 7 m width, `y` depth from the back wall (0) toward the corridor. Two projected zones: **main canvas** `y` 0–7 (keystones, hanging stones, loop + network) and **tracked area** `y` 7–10 (people tracked, visuals at their feet). Canvas space for walls: `x` along, `y` up. Pixels only in output COMPs.
+- **People (F1):** `id, x, y, vx, vy, age`. **Touch (F3):** `id, touched, held` (positions come from config, joined on `id`). **Connections (F4):** `a, b, kind, strength, age` (kind = pair | reach).
 - **Keystone OSC:** `/keystone/<id>/touch` (0/1), `/keystone/<id>/value` (0–1, raw capacitive level). ESP32-PoE on the separate show network, static IPs.
-- **State values:** `idle`, `approaching`, `interacting`, `network`, `leaving`.
+- **States:** `null_out_state` with `state` ∈ idle / approaching / interacting / network / leaving.
+- **Layers per surface:** main canvas = loop (F6) → network (F4); tracked area = feet (F2).
 
 ---
 
-## 4. The growth system — options to decide together
+## 4. The growth system — decided: space colonization
 
-Decide with Halim before building; prototype small, compare, then commit.
+Chosen after comparing particles, reaction-diffusion, hyphal tips and a fluid background (all parked in git `7f9fc97`; see `docs/decisions.md`). `growth` runs space colonization in Python/numpy (`code/python/growth/`): a dense core in the middle, explorer branches that reach for the canvas edges and retract (canvas-relative). Experiments in the same COMP (Mode menu): **keystone connections** (four food sources joined by feathery veins) and **webcam** (grows into a camera density image; TD input chain prepared in `build_webcam.py`, not yet run). Reaction-diffusion is a *movement* reference only.
 
-1. **GPU agents in a feedback loop** (GLSL compute or POPs): agents walk from seeds toward attractors (touch points, keystones), leave a trail in a feedback TOP that slowly decays. Fast, organic, scales to many branches. Hard to get crisp, deliberate "connections".
-2. **Space colonization** (attractor points + growing nodes): classic for roots/trees; gives clean branching and natural connections between two touch points. Can run on CPU (Python/numpy in a Script TOP/SOP) for a few thousand nodes, or GPU later.
-3. **Hybrid:** space colonization for the "skeleton" (the network between touches), GPU trail/feedback for the living texture and idle shimmer.
-
-Requirements whatever we choose:
+Requirements:
 - Branches must **grow toward targets** (nearest keystone/touch), **connect** between active points, and **shrink back** (reverse growth or decay) on release.
 - Idle mode loops forever without drifting into mush or going blank.
 - Resolution-independent; runs at 60 fps on one show machine.
@@ -109,18 +107,19 @@ Requirements whatever we choose:
 
 ---
 
-## 5. Milestones toward the December PoC
+## 5. Build steps (A@W Feature List)
 
-- [ ] **M0 — Setup:** folder structure, root COMP + `Project` shortcut, `config` loading `venue_barebones.json`, `/` grid preview of the canvas in metres.
-- [ ] **M1 — Fake input:** `input_sim` with mouse touches + 2–3 simulated walkers, feeding the merged `inputs` tables.
-- [ ] **M2 — First growth:** one branch grows from a seed to a target and shrinks back. Compare option 1 vs 2 in small prototypes.
-- [ ] **M3 — Network:** two active touches → branches connect; solo touch → grows halfway to the nearest target.
-- [ ] **M4 — States:** state machine extension driving idle / approaching / interacting / network / leaving, with timings as custom pars.
-- [ ] **M5 — Look:** ripple on touch, accent colour, idle animation, fades. Visual pass with Irina.
-- [ ] **M6 — Real touch:** touchscreen / canvas touch in `input_touch` (Barebones path).
-- [ ] **M7 — Keystone prototype:** ESP32 + MPR121 → OSC → one keystone lights and triggers growth.
-- [ ] **M8 — Outputs:** Hall 5 twin/mirror output, Art-Net test on an LED strip from the 1-px texture.
-- [ ] **M9 — Demo:** record a clean run for the thesis, client and blog; write up performance numbers.
+Each feature goes **stub → prototype → show** behind its fixed contract. One commit per step.
+
+- [x] **Step 0 — Config + contracts:** `config` COMP, venue JSONs from the placement blueprint, `docs/contracts.md`.
+- [x] **Step 1 — F6 loop (stub):** `loop` COMP with one output TOP; growth as the placeholder.
+- [x] **Step 2 — F1 tracking (stub):** `tracking` COMP with a source switch (mouse + random walkers / webcam + Blob Track) → `null_out_people`.
+- [x] **Step 3 — F2 feet (stub):** one fading visual per person, instanced from the people table.
+- [x] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
+- [x] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
+- [x] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
+- [x] **Step 7 — F5 LEDs:** LED map from config (corridor only for now), corridor = white with running dark signals, Art-Net out (6 universes on Baseline, GRB). Tested on localhost; real node/strip still to test.
+- Each feature's tests and "done when" live in the feature list.
 
 Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, what we rejected).
 
@@ -138,7 +137,6 @@ Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, 
 
 ## 7. Open questions that affect the code
 
-- Final growth approach (section 4).
 - How Hall 4 and Hall 5 sync: each runs its own sim with shared input over the network, or Hall 4 streams state (Touch Out/In, OSC) to Hall 5?
 - Rear projection on the vertical canvas: how does touch get detected through/on it (IR frame, depth camera behind, capacitive film)?
 - Performance budget on the chosen show PC.

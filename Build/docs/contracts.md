@@ -1,0 +1,124 @@
+# Data contracts
+
+The fixed interfaces between features (see the A@W feature list, F1–F6). Every input
+source (stub, prototype, show) writes exactly these formats, so nothing downstream
+changes when the input does. Each feature is one COMP; its outputs are `null_out_*`
+operators inside it, reached through the COMP's global shortcut (`op.Tracking`, ...).
+
+## Space and units
+
+- All positions in **metres**, never pixels. Pixels only appear inside output COMPs.
+- **Floor space** (Hall 4 Baseline / Best Case — functionally identical): `x` across the
+  7 m width, parallel to the back wall; `y` depth from the back wall (0) toward the
+  corridor. Origin = the back-left corner of the main canvas. Two projected zones:
+  - **main canvas** `y` 0–7: keystones and hanging stones live here; loop + network.
+  - **tracked area** `y` 7–10: people are tracked here; visuals at their feet.
+- **Canvas space** (Barebones wall, Hall 5): `x` along the canvas, `y` up from its
+  bottom edge.
+- Time in seconds.
+
+```
+  back wall (stands / green zone)
+  y=0  +-----------------------------+   x ->  0 .. 7
+       |  K1   H1   main canvas      |   projected: loop + network
+       |        K2     (floor 7x7)   |   keystones K1-K4, hanging stones H1-H5
+       |   K4        K3              |
+  y=7  +-----------------------------+
+       |  tracked area (3 x 7)       |   projected: feet visuals
+  y=10 +-----------------------------+   people tracked here
+          corridor (visitors arrive)
+```
+
+## Config (step 0) — `/project1/config`, `op.Config`
+
+Loads `config/venue_<version>.json`. Custom par **Version** (barebones / baseline /
+bestcase / hall5), **Reload**.
+
+| Output | Columns |
+| --- | --- |
+| `null_out_venue` (table) | `key, value` — version, hall, space_width, space_depth, rig_height, `led_*` (corridor_m, corridor_each_side_m, corridor_exit_gap_m, keystones, hanging_stones) |
+| `null_out_surfaces` (table) | `name, kind, x, y, w, h, output_w, output_h, projectors, layers` — floor versions: `main_canvas` (loop, network) and `tracked_area` (feet) |
+| `null_out_keystones` (table) | `id, x, y, height, label` — static keystone positions |
+| `null_out_hanging` (table) | `id, x, y, drop` |
+| `null_out_tracked` (table) | `x, y, w, h` — the tracked area |
+
+## F1 Overhead tracking — `op.Tracking`
+
+| Output | Columns |
+| --- | --- |
+| `null_out_people` (table) | `id, x, y, vx, vy, age` — one row per person, floor metres, velocity in m/s, age in s since first seen |
+
+- `id` stays stable while a person is tracked; a new id after a loss.
+- Source switch (stub / webcam / depth) inside the COMP; the table never changes shape.
+
+## F2 Projection at feet — `op.Feet`
+
+| Output | What |
+| --- | --- |
+| `null_out_feet` (TOP) | feet visuals layer for the **tracked_area** surface (its output resolution), transparent background |
+
+## F3 Touch detection — `op.Touch`
+
+| Output | Columns |
+| --- | --- |
+| `null_out_touch` (table) | `id, touched, held` — one row per keystone in config order; `touched` 0/1; `held` = seconds since the current touch started (0 when not touched) |
+
+- Keystone positions are NOT in this table: they come from `op.Config` (`null_out_keystones`), joined on `id`.
+- Show input: ESP32 OSC `/keystone/<id>/touch` (0/1) and `/keystone/<id>/value` (0–1 raw level).
+
+## F4 Networking — `op.Network`
+
+| Output | Columns / what |
+| --- | --- |
+| `null_out_connections` (table) | `a, b, kind, strength, age` — one row per active connection between keystones `a` and `b`; `kind` = `pair` (both touched, grows from both stones) or `reach` (only one stone touched: grows from `a` toward `b` only, one reach toward every other keystone, or only the nearest with Reach To = Nearest); `strength` 0–1 = how far it has grown (1 = joined; shrinks after release); `age` in s |
+| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background |
+
+Connection rules live in one place (a Python extension in this COMP) and are written down in `docs/decisions.md`.
+
+## F5 Addressable LEDs — `op.Leds`
+
+| Input / output | Columns / what |
+| --- | --- |
+| `led_map` (table) | `id, group, index, x, y` — every LED with its position in floor metres; `group` = `corridor` / `keystone` / `hanging`, `index` counts within the group. Built from the venue config (`led_*` keys, keystones, hanging stones) + the Layout pars |
+| `null_out_pixels` (CHOP) | `r, g, b` channels 0–1, one sample per LED in `led_map` order |
+| `dmxout_artnet` (Art-Net) | `null_out_pixels` packed as one channel per universe (`null_dmx`: `u<universe>`, 510 slots = 170 RGB LEDs, 0–255, Colour Order), Packet Per Channel; `dmx_routing` (`channel, net, subnet, universe`). Blocks never share a universe, in order: corridor left, corridor right (each from the gap outward), keystone rings, hanging rings. Universes count up from Start Universe; Node IP, Rate (≤ 44 Hz), Max Level on the Art-Net page |
+| `null_preview` (TOP) | testing only: corridor-only map → a strip view (corridor left to right, exit gap in the middle, one band per LED); with stone rings on → a top-down floor view |
+| Corridor | `signal` (default) = White Level, with a dark signal now and then (every Signal Min–Max s or Signal Now) running along both strips, mirrored, inward toward the gap or outward; `canvas` = a band of the main canvas (the first stub) |
+| Mode (canvas-sampled LEDs) | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
+
+- Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. Baseline at 30 LEDs/m: 2 × 375 LEDs = 6 universes (170 + 170 + 35 per side).
+- Keystone / hanging-stone LEDs: a ring around each stone, sampling the canvas under it. **Skipped for now** (Layout switches Keystone LEDs / Hanging LEDs, off): the map is corridor only.
+
+## F6 Loop projection — `op.Loop`
+
+| Output | What |
+| --- | --- |
+| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque |
+
+## Experience states — `op.State`
+
+The installation's mood, read by visuals and LEDs. Computed from people (F1), touch (F3)
+and connections (F4); rules and timings live in one Python extension with custom pars.
+
+| Output | Columns |
+| --- | --- |
+| `null_out_state` (table) | `key, value` — `state` (one of `idle`, `approaching`, `interacting`, `network`, `leaving`), `index` (0–4 in that order, handy for Switch ops), `previous`, `since` (s in this state), `people`, `touched`, `connections` |
+
+Rules (checked in order, first match wins; a new state must hold for **Debounce** s):
+`network` a pair has joined (strength ≥ **Join Level**) → `interacting` any keystone touched →
+`leaving` connections still shrinking, or quiet for less than **Idle Delay** s after activity →
+`approaching` people in the tracked area → `idle`.
+
+## Layers per surface (bottom → top)
+
+- **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)
+- **tracked_area:** `null_out_feet` (F2)
+
+Composited in the output COMP (`/project1/output`, `op.Output`), one output TOP per surface.
+The loop stays darker / lower in contrast so the network reads.
+
+| Output | What |
+| --- | --- |
+| `null_out_main_canvas` (TOP) | projector image for the main canvas: `null_out_network` over `null_out_loop` |
+| `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` on black |
+| `null_out_test` (TOP, 1280 × 1280) | test / demo view: every surface to scale where it sits on the floor, the corridor LED strip (`op.Leds` preview) along the bottom, and a panel with the live state, counts, touched keystones, connections and LED / Art-Net status. Not for projection |

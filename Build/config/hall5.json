@@ -1,0 +1,35 @@
+{
+  "version": "hall5",
+  "hall": "Hall 5",
+  "source": "Hall 4/5 Placement Blueprint, latest (drawings 01-07 incl. 05B), approximate - to confirm with client",
+  "units": "metres",
+  "coordinates": "canvas space: x along the panels 0..7, y height above the canvas bottom edge 0..2",
+  "space": {
+    "width": 7.0,
+    "depth": 6.0
+  },
+  "surfaces": [
+    {
+      "name": "canvas",
+      "kind": "wall",
+      "x": 0.0,
+      "y": 0.0,
+      "w": 7.0,
+      "h": 2.0,
+      "elevation": 1.0,
+      "output_w": 1280,
+      "output_h": 366,
+      "projectors": 1,
+      "note": "panels up to 7 x 2 m, bottom edge 1 m above the floor; projector ~6 m away near the entrance"
+    }
+  ],
+  "tracked_area": null,
+  "keystones": [],
+  "hanging_stones": [],
+  "leds": {
+    "corridor_m": 0.0,
+    "keystones": false,
+    "hanging_stones": false
+  },
+  "canvas_variants": "drawing 05: several panels (count/widths open); drawing 05B: one continuous 7 m panel. Same 7 x 2 m area, 1 m up"
+}
