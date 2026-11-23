@@ -140,3 +140,10 @@
 - **Latest blueprint changes:** corridor LEDs now start either side of a ~3 m emergency exit in the middle: 5 / 12.5 / 21 m per side (Barebones / Baseline / Best Case = 10 / 25 / 42 m). Hall 5 gets a single-canvas variant (05B), same 7 × 2 m area.
 - **Config:** floor versions now have two surfaces, `main_canvas` (layers: loop, network) and `tracked_area` (layers: feet); Baseline gets hanging stones H1–H5; LED fields `corridor_each_side_m` and `corridor_exit_gap_m` added; `ConfigExt` passes every LED field through as `led_*` and adds a `layers` column to surfaces.
 - **Contracts:** layers per surface (main canvas: loop → network; tracked area: feet); new `op.State` contract (`null_out_state`: state, previous, since, people, touched, connections). States become build step 6, LEDs step 7.
+
+## 2026-11-23 — step 1: F6 loop stub
+- **Built:** `/project1/loop` (shortcut `Loop`) with one output, `null_out_loop`, sized from config (`op.Config.Surface(par Surface)`, default `main_canvas`: 1280 × 1280 on the floor versions). Custom pars: **Source** (Noise stub / Growth lines / Movie file), **Movie File**, **Loop Length** (s), **Brightness** (0.6, keeps the loop darker), **Surface**.
+  - Noise stub loops seamlessly: simplex 4D noise moved on a circle through z and w, one turn per Loop Length, so the end frame equals the start frame.
+  - Chain: sources → `switch_source` → `fit_loop` (fit outside, config resolution) → `level_loop` → `null_out_loop`. Movie source defaults to a TD sample image until a file is set.
+- **Config helper:** `op.Config.Surface(name)` returns one surface as a dict (falls back to the first surface, e.g. Barebones `canvas`).
+- **Growth follows the config:** `growth` Canvas Width/Height and the `lines` render resolution now come from `main_canvas` (7 × 7 m, 1280 × 1280 on Baseline) instead of a fixed 7 × 3 m. Growth Mode set back to Core + explorers for the loop.

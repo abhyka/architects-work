@@ -11,7 +11,8 @@ Version and fills the tables every feature reads (see docs/contracts.md):
   null_out_tracked    x, y, w, h                         (the tracked / interaction area)
 
 Custom parameters: Version (barebones / baseline / bestcase / hall5), Reload.
-Promoted: Reload(), Data (the whole JSON as a dict), Get(key, default).
+Promoted: Reload(), Data (the whole JSON as a dict), Get(key, default),
+Surface(name) -> dict for one surface (falls back to the first one).
 All positions in metres; see docs/contracts.md for the coordinate system.
 """
 
@@ -41,6 +42,26 @@ class ConfigExt:
 
     def Get(self, key, default=None):
         return self._data.get(key, default)
+
+    def Surface(self, name):
+        """One surface as a dict (x, y, w, h in metres, output_w/h in pixels...).
+        Falls back to the first surface (e.g. Barebones has only 'canvas'), then to a
+        7 x 7 m, 1280 x 1280 default. Reads the table, so expressions using it recook
+        when the venue changes."""
+        t = self.ownerComp.op('null_out_surfaces')
+        rows = [r for r in t.rows()[1:]] if t.numRows > 1 else []
+        hit = next((r for r in rows if r[0].val == name), rows[0] if rows else None)
+        if hit is None:
+            return {'name': name, 'x': 0.0, 'y': 0.0, 'w': 7.0, 'h': 7.0, 'output_w': 1280, 'output_h': 1280}
+        head = [c.val for c in t.row(0)]
+        out = {}
+        for k, cell in zip(head, hit):
+            v = cell.val
+            try:
+                out[k] = int(v) if k in ('output_w', 'output_h', 'projectors') else float(v)
+            except ValueError:
+                out[k] = v
+        return out
 
     def Reload(self):
         version = self.ownerComp.par.Version.eval()

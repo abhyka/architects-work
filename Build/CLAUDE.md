@@ -75,7 +75,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
-| `loop` (`op.Loop`) | F6 loop projection | to do (growth = placeholder) | `null_out_loop` (TOP) |
+| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie) | stub built | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (stub / webcam / depth) | to do | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet | to do | `null_out_feet` (TOP) |
 | `touch` (`op.Touch`) | F3 touch detection (keyboard stub → ESP32 OSC) | to do | `null_out_touch` `id, touched, held` |
@@ -111,7 +111,7 @@ Requirements:
 Each feature goes **stub → prototype → show** behind its fixed contract. One commit per step.
 
 - [x] **Step 0 — Config + contracts:** `config` COMP, venue JSONs from the placement blueprint, `docs/contracts.md`.
-- [ ] **Step 1 — F6 loop (stub):** `loop` COMP with one output TOP; growth as the placeholder.
+- [x] **Step 1 — F6 loop (stub):** `loop` COMP with one output TOP; growth as the placeholder.
 - [ ] **Step 2 — F1 tracking (stub):** `tracking` COMP with a source switch (mouse + random walkers / webcam + Blob Track) → `null_out_people`.
 - [ ] **Step 3 — F2 feet (stub):** one fading visual per person, instanced from the people table.
 - [ ] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
