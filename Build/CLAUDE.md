@@ -80,7 +80,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
 | `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt, stub line visual) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
-| `leds` (`op.Leds`) | F5 addressable LEDs (pixel preview → Art-Net) | to do | `null_out_pixels` |
+| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config, canvas sampled per LED, Mode loop / reactive; Art-Net later) | stub built | `led_map`, `null_out_pixels` (CHOP r,g,b), `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
 | `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
 | `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
@@ -117,7 +117,7 @@ Each feature goes **stub → prototype → show** behind its fixed contract. One
 - [x] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
 - [x] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
 - [x] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
-- [ ] **Step 7 — F5 LEDs (stub):** pixel preview in TD sampling the same visuals; Art-Net later.
+- [x] **Step 7 — F5 LEDs (stub):** pixel preview in TD sampling the same visuals; Art-Net later.
 - Each feature's tests and "done when" live in the feature list.
 
 Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, what we rejected).

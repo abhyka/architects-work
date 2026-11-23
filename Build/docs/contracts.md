@@ -79,9 +79,13 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 
 | Input / output | Columns / what |
 | --- | --- |
-| `led_map` (table, from config later) | `id, group, index, x, y` — every LED with its position (floor or corridor metres) |
-| `null_out_pixels` (CHOP) | `r, g, b` channels, one sample per LED in `led_map` order → DMX/Art-Net |
-| Mode | loop / reactive (reactive layers F3/F4 on top of the loop) |
+| `led_map` (table) | `id, group, index, x, y` — every LED with its position in floor metres; `group` = `corridor` / `keystone` / `hanging`, `index` counts within the group. Built from the venue config (`led_*` keys, keystones, hanging stones) + the Layout pars |
+| `null_out_pixels` (CHOP) | `r, g, b` channels 0–1, one sample per LED in `led_map` order → DMX/Art-Net later |
+| `null_preview` (TOP) | top-down view of every LED in its colour (testing only) |
+| Mode | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
+
+- Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. They show a band of the main canvas near its corridor edge, stretched along the whole corridor.
+- Keystone / hanging-stone LEDs: a ring around each stone, sampling the canvas under it.
 
 ## F6 Loop projection — `op.Loop`
 
