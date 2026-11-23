@@ -114,5 +114,11 @@ Rules (checked in order, first match wins; a new state must hold for **Debounce*
 - **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)
 - **tracked_area:** `null_out_feet` (F2)
 
-Composited in the output COMP, one output TOP per surface. The loop stays darker / lower
-in contrast so the network reads.
+Composited in the output COMP (`/project1/output`, `op.Output`), one output TOP per surface.
+The loop stays darker / lower in contrast so the network reads.
+
+| Output | What |
+| --- | --- |
+| `null_out_main_canvas` (TOP) | projector image for the main canvas: `null_out_network` over `null_out_loop` |
+| `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` on black |
+| `null_out_test` (TOP, 1280 × 1280) | test / demo view: every surface to scale where it sits on the floor, the corridor LED strip (`op.Leds` preview) along the bottom, and a panel with the live state, counts, touched keystones, connections and LED / Art-Net status. Not for projection |

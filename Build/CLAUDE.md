@@ -84,6 +84,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
 | `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
 | `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
+| `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
 ### Shared contracts (summary; details in `docs/contracts.md`)
 - **Coordinates:** metres. Floor space: `x` across the 7 m width, `y` depth from the back wall (0) toward the corridor. Two projected zones: **main canvas** `y` 0–7 (keystones, hanging stones, loop + network) and **tracked area** `y` 7–10 (people tracked, visuals at their feet). Canvas space for walls: `x` along, `y` up. Pixels only in output COMPs.
