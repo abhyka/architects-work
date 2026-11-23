@@ -80,7 +80,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
 | `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt, stub line visual) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
-| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now, stone rings switched off; canvas sampled per LED, Mode loop / reactive; Art-Net later) | stub built | `led_map`, `null_out_pixels` (CHOP r,g,b), `null_preview` |
+| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
 | `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
 | `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |

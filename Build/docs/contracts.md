@@ -80,11 +80,13 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 | Input / output | Columns / what |
 | --- | --- |
 | `led_map` (table) | `id, group, index, x, y` — every LED with its position in floor metres; `group` = `corridor` / `keystone` / `hanging`, `index` counts within the group. Built from the venue config (`led_*` keys, keystones, hanging stones) + the Layout pars |
-| `null_out_pixels` (CHOP) | `r, g, b` channels 0–1, one sample per LED in `led_map` order → DMX/Art-Net later |
+| `null_out_pixels` (CHOP) | `r, g, b` channels 0–1, one sample per LED in `led_map` order |
+| `dmxout_artnet` (Art-Net) | `null_out_pixels` packed as one channel per universe (`null_dmx`: `u<universe>`, 510 slots = 170 RGB LEDs, 0–255, Colour Order), Packet Per Channel; `dmx_routing` (`channel, net, subnet, universe`). Blocks never share a universe, in order: corridor left, corridor right (each from the gap outward), keystone rings, hanging rings. Universes count up from Start Universe; Node IP, Rate (≤ 44 Hz), Max Level on the Art-Net page |
 | `null_preview` (TOP) | testing only: corridor-only map → a strip view (corridor left to right, exit gap in the middle, one band per LED); with stone rings on → a top-down floor view |
-| Mode | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
+| Corridor | `signal` (default) = White Level, with a dark signal now and then (every Signal Min–Max s or Signal Now) running along both strips, mirrored, inward toward the gap or outward; `canvas` = a band of the main canvas (the first stub) |
+| Mode (canvas-sampled LEDs) | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
 
-- Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. They show a band of the main canvas near its corridor edge, stretched along the whole corridor.
+- Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. Baseline at 30 LEDs/m: 2 × 375 LEDs = 6 universes (170 + 170 + 35 per side).
 - Keystone / hanging-stone LEDs: a ring around each stone, sampling the canvas under it. **Skipped for now** (Layout switches Keystone LEDs / Hanging LEDs, off): the map is corridor only.
 
 ## F6 Loop projection — `op.Loop`

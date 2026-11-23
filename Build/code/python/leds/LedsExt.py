@@ -1,8 +1,8 @@
 """LedsExt.py - /leds/LedsExt (extension on the leds COMP, op.Leds)
 
-F5 addressable LEDs (stub). Every LED gets a position in floor metres; the LED colour is
-the main canvas (loop + network) sampled at that position, so the LEDs and the projection
-always tell the same story. Art-Net comes later and only reads null_out_pixels.
+F5 addressable LEDs. Every LED gets a position in floor metres. Stone LEDs take the main
+canvas (loop + network) sampled at their position; the corridor is its own look (below).
+Art-Net reads only null_out_pixels.
 
 LED map (built from op.Config, rebuilt when the venue changes):
   corridor   two strips along the corridor edge (y = space depth), either side of the
@@ -10,25 +10,36 @@ LED map (built from op.Config, rebuilt when the venue changes):
              Metre. Indicative layout until the blueprint fixes the strip route.
   keystone   a ring of Ring Leds around every keystone (Keystone Radius) - Keystone LEDs switch, off for now
   hanging    a ring of Ring Leds around every hanging stone (Hanging Radius) - Hanging LEDs switch, off for now
-Corridor LEDs sit outside the projection, so they sample a band near the canvas edge
-closest to the corridor, stretched along the whole corridor (u = position along it).
+Corridor (Corridor par):
+  signal     mostly White, and now and then (every Signal Min..Max s, or the Signal Now
+             pulse) a dark signal runs along both strips at Signal Speed, Signal Width
+             long, Signal Depth dark (1 = fully off). Signal Direction: inward = from the
+             far ends toward the exit gap / installation, outward = the other way.
+  canvas     sample a band near the canvas edge closest to the corridor, stretched along
+             the whole corridor (u = position along it) - the first stub's look.
 
-Modes (Mode par):
+Modes (Mode par), for the canvas-sampled LEDs:
   loop       just the sampled canvas
   reactive   + touched keystones pulse in the accent colour (Pulse Rate)
              + brightness follows op.State: Idle Brightness when idle, 1 otherwise (smoothed)
 
 Outputs: led_map (table) id, group, index, x, y  |  null_out_pixels (CHOP) r, g, b,
-one sample per LED in led_map order  |  null_preview (TOP) top-down view.
+one sample per LED in led_map order  |  null_preview (TOP) strip / top-down view  |
+dmxout_artnet (Art-Net, Packet Per Channel): one CHOP channel per universe, 170 RGB LEDs
+per universe, blocks in order corridor left, corridor right (each from the gap outward),
+keystone rings, hanging rings; universes count up from Start Universe (dmx_routing).
 
-The LED data image (script_leddata, W x rows, float): r = u, g = v, b = pulse 0-1,
-a = 1 for a real LED (0 = padding). W <= 1024 keeps it under the Non-Commercial limit.
+The LED data image (script_leddata, W x rows, float): r = u, g = v, b = pulse 0-1 or the
+direct white level, a = 1 sample the canvas / 2 use b as a white level / 0 padding.
+W <= 1024 keeps it under the Non-Commercial limit.
 """
 
 import math
+import random
 import numpy as np
 
 ROW = 1024
+PER_UNIVERSE = 170                                   # RGB LEDs in one DMX universe (510 slots)
 GROUPS = ['corridor', 'keystone', 'hanging']
 
 
@@ -43,6 +54,12 @@ class LedsExt:
         self.pulse = np.zeros(0, np.float32)
         self.gain = 1.0
         self.phase = 0.0
+        self.dist = np.zeros(0, np.float32)          # corridor: metres from the centre (-1 = not corridor)
+        self.side = np.zeros(0, np.int32)            # corridor: -1 left, 1 right, 0 not corridor
+        self.level = np.zeros(0, np.float32)         # corridor white level 0-1 (signal look)
+        self.signals = []                            # running dark signals: position in metres from the centre
+        self.next_signal = 2.0
+        self._dist_range = (0.0, 0.0)
         self._key = None
         self.Rebuild()
 
@@ -82,7 +99,7 @@ class LedsExt:
         per_m = max(1.0, float(p.Ledspermetre.eval()))
         ring_n = int(p.Ringleds.eval())
 
-        pos, uv, grp, own = [], [], [], []
+        pos, uv, grp, own, dist, side_of = [], [], [], [], [], []
 
         def canvas_uv(x, y):
             # GLSL uv: u left -> right, v bottom -> top; image top = back wall (y = 0)
@@ -103,6 +120,9 @@ class LedsExt:
                     uv.append(((x - xmin) / (xmax - xmin), band))
                     grp.append(0)
                     own.append('')
+                    dist.append(d)
+                    side_of.append(side)
+            self._dist_range = (gap / 2, gap / 2 + each)
 
         def ring(cx, cy, rad, g, oid):
             for i in range(ring_n):
@@ -112,6 +132,8 @@ class LedsExt:
                 uv.append(canvas_uv(x, y))
                 grp.append(g)
                 own.append(oid)
+                dist.append(-1.0)
+                side_of.append(0)
 
         def stones(name):
             t = cfg.op(name)
@@ -130,7 +152,11 @@ class LedsExt:
         self.group = np.array(grp, np.int32)
         self.owner = own
         self.pulse = np.zeros(len(pos), np.float32)
+        self.dist = np.array(dist, np.float32)
+        self.side = np.array(side_of, np.int32)
+        self.level = np.ones(len(pos), np.float32)
         self._write_map()
+        self._write_routing()
 
     def Tick(self):
         """Every frame: rebuild if the venue/pars changed, update pulses and gain."""
@@ -158,10 +184,13 @@ class LedsExt:
             goal = float(p.Idlebrightness.eval())
         self.gain += (goal - self.gain) * min(1.0, dt * 2.0)
 
+        self._corridor(dt)
+
         # the shader samples this frame; pixels/preview read the GPU result one frame late
         oc = self.ownerComp
         oc.op('script_leddata').cook(force=True)
         oc.op('script_pixels').cook(force=True)
+        oc.op('script_dmx').cook(force=True)
         if p.Preview.eval():
             oc.op('script_preview').cook(force=True)
 
@@ -175,6 +204,10 @@ class LedsExt:
             flat[:n, 0:2] = self.uv
             flat[:n, 2] = self.pulse
             flat[:n, 3] = 1.0
+            if self.ownerComp.par.Corridor.eval() == 'signal':
+                cor = self.group == 0
+                flat[:n][cor, 2] = self.level[cor]
+                flat[:n][cor, 3] = 2.0
         scriptOp.copyNumpyArray(np.ascontiguousarray(img, dtype=np.float32))
 
     def OnCookPixels(self, scriptOp):
@@ -273,6 +306,99 @@ class LedsExt:
         # image row 0 = bottom in TD, so flip: top of the preview = back wall (y = 0)
         scriptOp.copyNumpyArray(np.ascontiguousarray(np.flipud(img), dtype=np.float32))
 
+    # ------------------------------------------------------------ corridor signals
+
+    def SignalNow(self):
+        """Start a dark signal right away (also what the random timer does)."""
+        near, far = self._dist_range
+        w = float(self.ownerComp.par.Signalwidth.eval())
+        inward = self.ownerComp.par.Signaldirection.eval() == 'inward'
+        self.signals.append(far + w if inward else near - w)
+
+    def _corridor(self, dt):
+        """Mostly white; running dark signals carve a soft dip into both strips."""
+        p = self.ownerComp.par
+        cor = self.group == 0
+        if not cor.any():
+            return
+        white = float(p.White.eval())
+        if p.Corridor.eval() != 'signal':
+            self.signals = []
+            return
+        # timer: a new signal every Signal Min..Max seconds
+        self.next_signal -= dt
+        if self.next_signal <= 0:
+            self.SignalNow()
+            lo, hi = float(p.Signalmin.eval()), float(p.Signalmax.eval())
+            self.next_signal = random.uniform(lo, max(lo, hi))
+        near, far = self._dist_range
+        w = max(0.05, float(p.Signalwidth.eval()))
+        step = float(p.Signalspeed.eval()) * dt
+        inward = p.Signaldirection.eval() == 'inward'
+        self.signals = [s - step if inward else s + step for s in self.signals]
+        self.signals = [s for s in self.signals if near - w <= s <= far + w]
+        dark = np.zeros(cor.sum(), np.float32)
+        d = self.dist[cor]
+        for s in self.signals:
+            x = np.clip((d - s) / w, -1.0, 1.0)
+            dark = np.maximum(dark, 0.5 + 0.5 * np.cos(math.pi * x))   # 1 at the centre, 0 at +-w
+        lvl = white * (1.0 - float(p.Signaldepth.eval()) * dark)
+        self.level[cor] = lvl
+
+    # ------------------------------------------------------------ Art-Net
+
+    def _blocks(self):
+        """LED index lists in output order: corridor left, corridor right, keystone, hanging.
+        Corridor LEDs are already stored from the gap outward."""
+        idx = np.arange(self.Count)
+        return [b for b in (idx[(self.group == 0) & (self.side == -1)], idx[(self.group == 0) & (self.side == 1)],
+                            idx[self.group == 1], idx[self.group == 2]) if len(b)]
+
+    def _universes(self):
+        """[(universe number, LED indices)], 170 LEDs per universe, a block never shares one."""
+        out = []
+        u = int(self.ownerComp.par.Startuniverse.eval())
+        for b in self._blocks():
+            for k in range(0, len(b), PER_UNIVERSE):
+                out.append((u, b[k:k + PER_UNIVERSE]))
+                u += 1
+        return out
+
+    @property
+    def Universes(self):
+        return len(self._universes())
+
+    def OnCookDmx(self, scriptOp):
+        """script_dmx (Script CHOP): one channel per universe, 510 samples (R G B per LED,
+        0-255, in Colour Order), from null_out_pixels so DMX always matches the contract."""
+        p = self.ownerComp.par
+        scriptOp.clear()
+        scriptOp.numSamples = PER_UNIVERSE * 3
+        unis = self._universes()
+        pix = self.ownerComp.op('null_out_pixels')
+        n = self.Count
+        rgb = np.zeros((n, 3), np.float32)
+        if pix.numChans >= 3 and pix.numSamples == n:
+            rgb = np.stack([pix['r'].numpyArray(), pix['g'].numpyArray(), pix['b'].numpyArray()], axis=1)
+        order = {'rgb': [0, 1, 2], 'grb': [1, 0, 2], 'brg': [2, 0, 1]}[p.Colourorder.eval()]
+        vals = np.clip(rgb[:, order] * float(p.Maxlevel.eval()), 0.0, 1.0) * 255.0
+        vals = np.round(vals)
+        for u, leds in unis:
+            ch = scriptOp.appendChan('u%d' % u)
+            data = np.zeros(PER_UNIVERSE * 3, np.float32)
+            data[:len(leds) * 3] = vals[leds].reshape(-1)
+            ch.vals = data.tolist()
+
+    def _write_routing(self):
+        """dmx_routing: channel, net, subnet, universe for every universe channel."""
+        t = self.ownerComp.op('dmx_routing')
+        if t is None:
+            return
+        t.clear()
+        t.appendRow(['channel', 'net', 'subnet', 'universe'])
+        for u, _ in self._universes():
+            t.appendRow(['u%d' % u, (u >> 8) & 127, (u >> 4) & 15, u & 15])
+
     # ------------------------------------------------------------ helpers
 
     def _venue_key(self):
@@ -281,7 +407,8 @@ class LedsExt:
         return (cfg.op('null_out_venue').text, cfg.op('null_out_keystones').text, cfg.op('null_out_hanging').text,
                 cfg.op('null_out_surfaces').text, p.Ledspermetre.eval(), p.Ringleds.eval(),
                 p.Keystoneleds.eval(), p.Hangingleds.eval(),
-                p.Keystoneradius.eval(), p.Hangingradius.eval(), p.Corridorband.eval())
+                p.Keystoneradius.eval(), p.Hangingradius.eval(), p.Corridorband.eval(),
+                p.Startuniverse.eval())
 
     def _write_map(self):
         t = self.ownerComp.op('led_map')
