@@ -78,7 +78,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie) | stub built | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track; depth later) | stub built, webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
-| `touch` (`op.Touch`) | F3 touch detection (keyboard stub → ESP32 OSC) | to do | `null_out_touch` `id, touched, held` |
+| `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
 | `network` (`op.Network`) | F4 connections between keystones | to do | `null_out_connections` `a, b, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (pixel preview → Art-Net) | to do | `null_out_pixels` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving | to do | `null_out_state` `key, value` |
@@ -114,7 +114,7 @@ Each feature goes **stub → prototype → show** behind its fixed contract. One
 - [x] **Step 1 — F6 loop (stub):** `loop` COMP with one output TOP; growth as the placeholder.
 - [x] **Step 2 — F1 tracking (stub):** `tracking` COMP with a source switch (mouse + random walkers / webcam + Blob Track) → `null_out_people`.
 - [x] **Step 3 — F2 feet (stub):** one fading visual per person, instanced from the people table.
-- [ ] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
+- [x] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
 - [ ] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
 - [ ] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
 - [ ] **Step 7 — F5 LEDs (stub):** pixel preview in TD sampling the same visuals; Art-Net later.

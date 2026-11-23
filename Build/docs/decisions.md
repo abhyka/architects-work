@@ -166,3 +166,12 @@
 - **Verified:** rings land on the people (alpha 1 on the ring at radius, 0 at centre, background 0).
 - **Not decided yet (feature list):** what happens when people stand close together (merge / link / separate); shadow offset for a 5 m overhead projector.
 - **Verified over 20 s:** fade-in 0.40–0.42 s (setting 0.4); lost people faded out as ghosts in ~0.8 s (setting 0.8); largest fade change between samples 0.084 = the smooth rate (no pops); heading held while standing still in 563 of 566 samples (the 3 changes are at the Min Speed threshold). 60 fps.
+
+## 2026-11-23 — step 4: F3 touch stub
+- **Built:** `/project1/touch` (shortcut `Touch`), output `null_out_touch` (`id, touched, held`), one row per keystone in config order. `TouchExt` (`code/python/touch/TouchExt.py`) combines three sources, any of them counts:
+  - **Keyboard** (keys in **Keys**, default `1 2 3 4` = K1–K4, mapped by position). Listens to the whole TD app: typing a number in a parameter field also counts as a touch.
+  - **Random** (off by default): **Random Touches / min**, **Random Hold** s — for testing F4 combinations without anyone.
+  - **OSC** from the ESP32s on **OSC Port** 7000: any channel ending in `<id>/touch` > 0.5 (contract `/keystone/<id>/touch`).
+- **Test tool:** `code/tools/osc_send.py` fakes an ESP32 keystone from the terminal (`python3 code/tools/osc_send.py /keystone/K2/touch 1`).
+- **Tracking preview:** touched keystones now light up white.
+- **Verified:** real OSC messages from the terminal: K2 touched with held counting, release back to 0, K1 + K4 together; a touch shows in the table within ~2–3 frames. Random over 30 s: 6 touches, 2+ keystones together in 184 samples, `held` within 0.05 s of real elapsed time in all 806 touched samples. 60 fps, preview 1.6 ms.

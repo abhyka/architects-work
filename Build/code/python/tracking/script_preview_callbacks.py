@@ -5,7 +5,8 @@ cooks while something looks at it). Drawn to scale from the config, in floor met
 
   back wall at the TOP, corridor at the BOTTOM (y = depth grows downward)
   main canvas  - dark blue tint      tracked area - dark grey tint      1 m grid dots
-  keystones    - small squares       hanging stones - rings
+  keystones    - small squares (white and bigger while touched, from op.Touch)
+  hanging stones - rings
   people       - white dot (0.5 m, about a body from above), a line showing where they
                  are heading (velocity x 1 s), and a fading trail of the last few seconds
 
@@ -92,6 +93,17 @@ def onCook(scriptOp):
             return
         m = np.hypot(mx[r0:r1, c0:c1] - x, my[r0:r1, c0:c1] - y) <= rad
         img[r0:r1, c0:c1, :3][m] = col
+
+    # touched keystones (F3) light up white, a bit bigger than the blue square
+    touch = op.Touch.op('null_out_touch') if op.Touch is not None else None
+    if touch is not None and touch.numRows > 1:
+        on = {r[0].val for r in touch.rows()[1:] if r[1].val == '1'}
+        for r in op.Config.op('null_out_keystones').rows()[1:]:
+            if r[0].val in on:
+                x, y = float(r[1].val), float(r[2].val)
+                c0, c1 = max(int((x - 0.26) * PX_PER_M), 0), min(int((x + 0.26) * PX_PER_M) + 1, W)
+                r0, r1 = max(int((y - 0.26) * PX_PER_M), 0), min(int((y + 0.26) * PX_PER_M) + 1, H)
+                img[r0:r1, c0:c1, :3] = (1.0, 1.0, 1.0)
 
     # people: trail, heading line, body
     rows = op.Tracking.op('null_out_people').rows()[1:]
