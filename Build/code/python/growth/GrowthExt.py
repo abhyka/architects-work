@@ -97,6 +97,10 @@ class GrowthExt:
         self.net.core_r = float(p.Coresize.eval())
         self.net.edge_r = max(float(p.Edgereach.eval()), self.net.core_r + 0.05)
         self.net.explore = float(p.Explore.eval())
+        # reactive: how feathery the connection / visitor branches are (Visitors page)
+        if hasattr(p, 'Fronddensity'):
+            self.net.frond_density = float(p.Fronddensity.eval())
+            self.net.frond_len = float(p.Frondlength.eval())
 
     def _feedDensity(self):
         """Webcam mode: hand the small density image (null_density, row 0 = bottom) to the
