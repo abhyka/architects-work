@@ -96,7 +96,12 @@ and connections (F4); rules and timings live in one Python extension with custom
 
 | Output | Columns |
 | --- | --- |
-| `null_out_state` (table) | `key, value` — `state` (one of `idle`, `approaching`, `interacting`, `network`, `leaving`), `previous`, `since` (s in this state), `people`, `touched`, `connections` |
+| `null_out_state` (table) | `key, value` — `state` (one of `idle`, `approaching`, `interacting`, `network`, `leaving`), `index` (0–4 in that order, handy for Switch ops), `previous`, `since` (s in this state), `people`, `touched`, `connections` |
+
+Rules (checked in order, first match wins; a new state must hold for **Debounce** s):
+`network` a pair has joined (strength ≥ **Join Level**) → `interacting` any keystone touched →
+`leaving` connections still shrinking, or quiet for less than **Idle Delay** s after activity →
+`approaching` people in the tracked area → `idle`.
 
 ## Layers per surface (bottom → top)
 
