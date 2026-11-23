@@ -134,3 +134,9 @@
 - **Contracts:** `docs/contracts.md` fixes the floor coordinate system (x across 7 m, y depth from the back wall) and every feature's output format: people `id, x, y, vx, vy, age`; touch `id, touched, held` (positions from config, joined on id); connections `a, b, strength, age`; layer TOPs; LED map + pixels. Layer order loop → network → feet.
 - **Open (flagged):** drawing 03 has the tracked area beside the projected floor, but F2 needs projection at the feet; experience states and Hall 5 sync aren't in the feature list.
 - CLAUDE.md updated to match (component table, contracts summary, build steps, open questions). Removed the unused duplicate Script CHOP callbacks DAT in `lines`.
+
+## 2026-11-23 — venue clarified (latest blueprint), states stay
+- **Halim:** Baseline and Best Case are **functionally the same** (both have keystones and hanging stones); they differ in type/amount of materials and hardware. The **tracked area** is where people are tracked *and* visuals are projected at their feet; the **main canvas** is where the keystones live and also gets the looped visual. Experience states are still wanted.
+- **Latest blueprint changes:** corridor LEDs now start either side of a ~3 m emergency exit in the middle: 5 / 12.5 / 21 m per side (Barebones / Baseline / Best Case = 10 / 25 / 42 m). Hall 5 gets a single-canvas variant (05B), same 7 × 2 m area.
+- **Config:** floor versions now have two surfaces, `main_canvas` (layers: loop, network) and `tracked_area` (layers: feet); Baseline gets hanging stones H1–H5; LED fields `corridor_each_side_m` and `corridor_exit_gap_m` added; `ConfigExt` passes every LED field through as `led_*` and adds a `layers` column to surfaces.
+- **Contracts:** layers per surface (main canvas: loop → network; tracked area: feet); new `op.State` contract (`null_out_state`: state, previous, since, people, touched, connections). States become build step 6, LEDs step 7.

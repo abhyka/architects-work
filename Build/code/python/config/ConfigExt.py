@@ -3,8 +3,9 @@
 Step 0: one place that knows the venue. Loads config/<file>.json for the chosen
 Version and fills the tables every feature reads (see docs/contracts.md):
 
-  null_out_venue      key, value                       (flat facts: sizes, hall, LEDs...)
-  null_out_surfaces   name, kind, x, y, w, h, output_w, output_h, projectors
+  null_out_venue      key, value                       (flat facts: sizes, hall, led_* ...)
+  null_out_surfaces   name, kind, x, y, w, h, output_w, output_h, projectors, layers
+                      (floor versions: main_canvas = loop + network, tracked_area = feet)
   null_out_keystones  id, x, y, height, label           (static keystone positions)
   null_out_hanging    id, x, y, drop
   null_out_tracked    x, y, w, h                         (the tracked / interaction area)
@@ -74,13 +75,13 @@ class ConfigExt:
             ['space_width', space.get('width', 0)],
             ['space_depth', space.get('depth', 0)],
             ['rig_height', d.get('rig_height', '')],
-            ['led_corridor_m', leds.get('corridor_m', 0)],
-            ['led_keystones', int(bool(leds.get('keystones', False)))],
-            ['led_hanging', int(bool(leds.get('hanging_stones', False)))],
             ['coordinates', d.get('coordinates', '')],
         ]
+        # every LED setting as led_<name> (booleans as 0/1), so new fields need no code change
+        for k, v in leds.items():
+            venue.append(['led_' + k, int(v) if isinstance(v, bool) else v])
         self._table('table_venue', ['key', 'value'], venue)
-        self._table('table_surfaces', ['name', 'kind', 'x', 'y', 'w', 'h', 'output_w', 'output_h', 'projectors'],
+        self._table('table_surfaces', ['name', 'kind', 'x', 'y', 'w', 'h', 'output_w', 'output_h', 'projectors', 'layers'],
                     d.get('surfaces') or [])
         self._table('table_keystones', ['id', 'x', 'y', 'height', 'label'], d.get('keystones') or [])
         self._table('table_hanging', ['id', 'x', 'y', 'drop'], d.get('hanging_stones') or [])

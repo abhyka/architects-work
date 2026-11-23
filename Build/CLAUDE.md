@@ -28,8 +28,8 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 | Version | Hall 4 | Hall 5 | Inputs |
 |---|---|---|---|
 | **Barebones** | Vertical canvas, max 7 × 3 m, rear projection to explore | Twin of Hall 4 (same interaction) | Touch on the canvas |
-| **Baseline** | Floor projection + keystones | Vertical canvas | Overhead tracking + keystone touch |
-| **Best Case** | Floor + keystones + hanging stones + corridor LEDs | Vertical canvas(es) | Tracking, keystones, LEDs |
+| **Baseline** | Floor: main canvas 7 × 7 m (keystones, hanging stones) + tracked area 3 × 7 m (feet); 25 m corridor LEDs | Vertical canvas 7 × 2 m | Overhead tracking + keystone touch |
+| **Best Case** | **Functionally the same as Baseline**; differs in materials and hardware (camera/tracker count); 42 m corridor LEDs | Vertical canvas(es) | Same as Baseline |
 
 **Rule:** the core growth system must not care which version it runs in. Inputs and outputs are swappable modules around one shared core.
 
@@ -60,8 +60,8 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 │   └── python/<comp-path>/<dat>.py      # extensions, callbacks
 ├── config/
 │   ├── venue_barebones.json             # Hall 4 wall 7 x 3 m, touch on canvas
-│   ├── venue_baseline.json              # Hall 4 floor 7 x 7 m + keystones K1-K4
-│   ├── venue_bestcase.json              # + hanging stones, 45 m corridor LEDs
+│   ├── venue_baseline.json              # Hall 4 floor: main canvas 7x7 + tracked area 3x7, K1-K4, H1-H5, 25 m LEDs
+│   ├── venue_bestcase.json              # functionally the same as baseline; 42 m LEDs (more/other hardware)
 │   └── hall5.json                       # Hall 5 canvases 7 x 2 m, 1 m up
 ├── firmware/keystone_esp32/             # MPR121 + ESP32 → OSC sketch
 ├── media/                               # test footage, recordings for the thesis
@@ -81,14 +81,16 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `touch` (`op.Touch`) | F3 touch detection (keyboard stub → ESP32 OSC) | to do | `null_out_touch` `id, touched, held` |
 | `network` (`op.Network`) | F4 connections between keystones | to do | `null_out_connections` `a, b, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (pixel preview → Art-Net) | to do | `null_out_pixels` |
+| `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving | to do | `null_out_state` `key, value` |
 | `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
 | `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
 
 ### Shared contracts (summary; details in `docs/contracts.md`)
-- **Coordinates:** metres. Floor space: `x` across the 7 m width, `y` depth from the back wall (0) toward the corridor; projected floor `y` 0–7, tracked area `y` 7–10 (drawing 03). Canvas space for walls: `x` along, `y` up. Pixels only in output COMPs.
+- **Coordinates:** metres. Floor space: `x` across the 7 m width, `y` depth from the back wall (0) toward the corridor. Two projected zones: **main canvas** `y` 0–7 (keystones, hanging stones, loop + network) and **tracked area** `y` 7–10 (people tracked, visuals at their feet). Canvas space for walls: `x` along, `y` up. Pixels only in output COMPs.
 - **People (F1):** `id, x, y, vx, vy, age`. **Touch (F3):** `id, touched, held` (positions come from config, joined on `id`). **Connections (F4):** `a, b, strength, age`.
 - **Keystone OSC:** `/keystone/<id>/touch` (0/1), `/keystone/<id>/value` (0–1, raw capacitive level). ESP32-PoE on the separate show network, static IPs.
-- **Layer order:** loop (F6) → network (F4) → feet (F2).
+- **States:** `null_out_state` with `state` ∈ idle / approaching / interacting / network / leaving.
+- **Layers per surface:** main canvas = loop (F6) → network (F4); tracked area = feet (F2).
 
 ---
 
@@ -114,7 +116,8 @@ Each feature goes **stub → prototype → show** behind its fixed contract. One
 - [ ] **Step 3 — F2 feet (stub):** one fading visual per person, instanced from the people table.
 - [ ] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
 - [ ] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
-- [ ] **Step 6 — F5 LEDs (stub):** pixel preview in TD sampling the same visuals; Art-Net later.
+- [ ] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
+- [ ] **Step 7 — F5 LEDs (stub):** pixel preview in TD sampling the same visuals; Art-Net later.
 - Each feature's tests and "done when" live in the feature list.
 
 Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, what we rejected).
@@ -133,8 +136,6 @@ Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, 
 
 ## 7. Open questions that affect the code
 
-- Drawing 03 puts the 3 × 7 m tracked area *next to* the 7 × 7 m projected floor; F2 (projection at feet) needs projection where people stand. Confirm with the client.
-- Experience states (idle / approaching / interacting / network / leaving) and Hall 5 sync are not in the feature list yet: still wanted?
 - How Hall 4 and Hall 5 sync: each runs its own sim with shared input over the network, or Hall 4 streams state (Touch Out/In, OSC) to Hall 5?
 - Rear projection on the vertical canvas: how does touch get detected through/on it (IR frame, depth camera behind, capacitive film)?
 - Performance budget on the chosen show PC.

@@ -8,10 +8,11 @@ operators inside it, reached through the COMP's global shortcut (`op.Tracking`, 
 ## Space and units
 
 - All positions in **metres**, never pixels. Pixels only appear inside output COMPs.
-- **Floor space** (Hall 4 Baseline / Best Case): `x` across the 7 m width, parallel to
-  the back wall; `y` depth from the back wall (0) toward the corridor. Origin = the
-  back-left corner of the main canvas. The projected floor is `y` 0–7, the tracked
-  area in drawing 03 is `y` 7–10 (see `config/venue_baseline.json`).
+- **Floor space** (Hall 4 Baseline / Best Case — functionally identical): `x` across the
+  7 m width, parallel to the back wall; `y` depth from the back wall (0) toward the
+  corridor. Origin = the back-left corner of the main canvas. Two projected zones:
+  - **main canvas** `y` 0–7: keystones and hanging stones live here; loop + network.
+  - **tracked area** `y` 7–10: people are tracked here; visuals at their feet.
 - **Canvas space** (Barebones wall, Hall 5): `x` along the canvas, `y` up from its
   bottom edge.
 - Time in seconds.
@@ -19,12 +20,12 @@ operators inside it, reached through the COMP's global shortcut (`op.Tracking`, 
 ```
   back wall (stands / green zone)
   y=0  +-----------------------------+   x ->  0 .. 7
-       |  K1      main canvas        |
-       |        K2     (floor 7x7)   |
+       |  K1   H1   main canvas      |   projected: loop + network
+       |        K2     (floor 7x7)   |   keystones K1-K4, hanging stones H1-H5
        |   K4        K3              |
   y=7  +-----------------------------+
-       |  tracked area (3 x 7)       |
-  y=10 +-----------------------------+
+       |  tracked area (3 x 7)       |   projected: feet visuals
+  y=10 +-----------------------------+   people tracked here
           corridor (visitors arrive)
 ```
 
@@ -35,8 +36,8 @@ bestcase / hall5), **Reload**.
 
 | Output | Columns |
 | --- | --- |
-| `null_out_venue` (table) | `key, value` — version, hall, space_width, space_depth, rig_height, led_corridor_m, ... |
-| `null_out_surfaces` (table) | `name, kind, x, y, w, h, output_w, output_h, projectors` |
+| `null_out_venue` (table) | `key, value` — version, hall, space_width, space_depth, rig_height, `led_*` (corridor_m, corridor_each_side_m, corridor_exit_gap_m, keystones, hanging_stones) |
+| `null_out_surfaces` (table) | `name, kind, x, y, w, h, output_w, output_h, projectors, layers` — floor versions: `main_canvas` (loop, network) and `tracked_area` (feet) |
 | `null_out_keystones` (table) | `id, x, y, height, label` — static keystone positions |
 | `null_out_hanging` (table) | `id, x, y, drop` |
 | `null_out_tracked` (table) | `x, y, w, h` — the tracked area |
@@ -54,7 +55,7 @@ bestcase / hall5), **Reload**.
 
 | Output | What |
 | --- | --- |
-| `null_out_feet` (TOP) | feet visuals layer, floor surface resolution, transparent background |
+| `null_out_feet` (TOP) | feet visuals layer for the **tracked_area** surface (its output resolution), transparent background |
 
 ## F3 Touch detection — `op.Touch`
 
@@ -70,7 +71,7 @@ bestcase / hall5), **Reload**.
 | Output | Columns / what |
 | --- | --- |
 | `null_out_connections` (table) | `a, b, strength, age` — one row per active connection between keystones `a` and `b`; `strength` 0–1 (fades after release); `age` in s |
-| `null_out_network` (TOP) | connection visual layer, floor surface resolution, transparent background |
+| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background |
 
 Connection rules live in one place (a Python extension in this COMP) and are written down in `docs/decisions.md`.
 
@@ -86,9 +87,21 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 
 | Output | What |
 | --- | --- |
-| `null_out_loop` (TOP) | background layer, floor surface resolution, opaque |
+| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque |
 
-## Layer order (bottom → top)
+## Experience states — `op.State`
 
-`null_out_loop` (F6) → `null_out_network` (F4) → `null_out_feet` (F2), composited in the output COMP.
-The loop stays darker / lower in contrast so the interactive layers read.
+The installation's mood, read by visuals and LEDs. Computed from people (F1), touch (F3)
+and connections (F4); rules and timings live in one Python extension with custom pars.
+
+| Output | Columns |
+| --- | --- |
+| `null_out_state` (table) | `key, value` — `state` (one of `idle`, `approaching`, `interacting`, `network`, `leaving`), `previous`, `since` (s in this state), `people`, `touched`, `connections` |
+
+## Layers per surface (bottom → top)
+
+- **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)
+- **tracked_area:** `null_out_feet` (F2)
+
+Composited in the output COMP, one output TOP per surface. The loop stays darker / lower
+in contrast so the network reads.
