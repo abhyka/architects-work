@@ -147,3 +147,10 @@
   - Chain: sources → `switch_source` → `fit_loop` (fit outside, config resolution) → `level_loop` → `null_out_loop`. Movie source defaults to a TD sample image until a file is set.
 - **Config helper:** `op.Config.Surface(name)` returns one surface as a dict (falls back to the first surface, e.g. Barebones `canvas`).
 - **Growth follows the config:** `growth` Canvas Width/Height and the `lines` render resolution now come from `main_canvas` (7 × 7 m, 1280 × 1280 on Baseline) instead of a fixed 7 × 3 m. Growth Mode set back to Core + explorers for the loop.
+
+## 2026-11-23 — step 2: F1 tracking stub
+- **Built:** `/project1/tracking` (shortcut `Tracking`), output `null_out_people` (`id, x, y, vx, vy, age`, floor metres in the config's tracked area). Logic in `code/python/tracking/TrackingExt.py`, stepped every frame by `execute_tick`.
+  - **Source = Stub:** random walkers (count = **Walkers**) enter at the corridor edge of the tracked area, wander to 1–4 spots, pause, and walk back out; new ones keep arriving. **Mouse Person**: off / while left button held / always (mouse In CHOP, whole screen mapped onto the tracked area).
+  - **Source = Webcam:** `videodevicein_cam` (only active in this mode) → `blobtrack_people` with background subtraction against `null_bg` (a locked null; **Capture Background** grabs the empty floor) → `info_blobs` → mapped onto the tracked area (**Flip X / Flip Y / Swap X/Y**, **Blob Threshold**, **Min Blob Size**). Not tested with a camera yet. **TD Non-Commercial tracks max 2 blobs** — another reason for the licence decision.
+  - Same treatment for every source: stable id per source key, position **Smoothing** (s), velocity from the smoothed movement, **Lost Grace** (s) before a lost person is removed, so ids don't pop.
+- **Verified (stub, 40 s):** 10 people came and went, 2–3 present at a time (Walkers = 3), lifetimes 5–17 s; nobody outside the tracked area; no id reappeared after vanishing; speeds up to 1.19 m/s (avg 0.55 incl. pauses). Mouse person maps the screen centre to the area centre (3.5, 8.5); following real mouse movement not checked by me.
