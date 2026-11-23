@@ -194,8 +194,43 @@ class LedsExt:
             ch.vals = flat[:, i].tolist()
 
     def OnCookPreview(self, scriptOp):
-        """script_preview: top-down view, every LED as a dot in its colour. The fixed
-        background (canvas + tracked area outlines) is cached per LED map."""
+        """script_preview: corridor only -> strip view; with stone rings -> top-down view."""
+        if self.Count and not (self.group != 0).any():
+            self._preview_strip(scriptOp)
+        else:
+            self._preview_floor(scriptOp)
+
+    def _preview_strip(self, scriptOp):
+        """The corridor as one strip, left to right, exit gap in the middle: every image
+        column shows the LED under it (unlit LEDs dim grey, the gap black)."""
+        n = self.Count
+        key = ('strip', self._key, n)
+        if getattr(self, '_strip', None) is None or self._strip[0] != key:
+            W, H = 1240, 64
+            xs = self.leds[:, 0]
+            x0, x1 = xs.min() - 0.3, xs.max() + 0.3
+            cx = x0 + (np.arange(W) + 0.5) * (x1 - x0) / W        # column centres in metres
+            order = np.argsort(xs)
+            pos = np.clip(np.searchsorted(xs[order], cx), 1, n - 1)
+            left, right = order[pos - 1], order[pos]
+            near = np.where(np.abs(xs[left] - cx) <= np.abs(xs[right] - cx), left, right)
+            spacing = 1.0 / max(1.0, float(self.ownerComp.par.Ledspermetre.eval()))
+            near = np.where(np.abs(xs[near] - cx) <= spacing, near, -1)  # -1 = no LED (gap, ends)
+            self._strip = (key, W, H, near)
+        _, W, H, near = self._strip
+        img = np.zeros((H, W, 4), np.float32)
+        img[..., 3] = 1.0
+        on = near >= 0
+        col = np.full((n, 3), 0.08, np.float32)
+        arr = self.ownerComp.op('null_ledcolors').numpyArray(delayed=True)
+        if arr is not None:
+            col = np.maximum(arr.reshape(-1, 4)[:n, :3], 0.08)  # unlit LEDs stay visible
+        img[12:H - 12, on, :3] = col[near[on]][None, :, :]
+        scriptOp.copyNumpyArray(np.ascontiguousarray(img, dtype=np.float32))
+
+    def _preview_floor(self, scriptOp):
+        """Top-down view, every LED as a dot in its colour. The fixed background
+        (canvas + tracked area outlines) is cached per LED map."""
         n = self.Count
         key = (self._key, n)
         if getattr(self, '_bg', None) is None or self._bg[0] != key:

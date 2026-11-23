@@ -81,7 +81,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 | --- | --- |
 | `led_map` (table) | `id, group, index, x, y` — every LED with its position in floor metres; `group` = `corridor` / `keystone` / `hanging`, `index` counts within the group. Built from the venue config (`led_*` keys, keystones, hanging stones) + the Layout pars |
 | `null_out_pixels` (CHOP) | `r, g, b` channels 0–1, one sample per LED in `led_map` order → DMX/Art-Net later |
-| `null_preview` (TOP) | top-down view of every LED in its colour (testing only) |
+| `null_preview` (TOP) | testing only: corridor-only map → a strip view (corridor left to right, exit gap in the middle, one band per LED); with stone rings on → a top-down floor view |
 | Mode | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
 
 - Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. They show a band of the main canvas near its corridor edge, stretched along the whole corridor.
