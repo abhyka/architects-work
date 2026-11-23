@@ -23,6 +23,7 @@ Canvasw, Canvash, and live: Coresize, Edgereach, Explore (canvas-relative:
 0 = centre, 1 = canvas edge). Page Lines: the /lines look, bound.
 """
 
+import math
 import time
 
 MAX_SEGMENTS = 16384
@@ -97,7 +98,11 @@ class GrowthExt:
         self.net.core_r = float(p.Coresize.eval())
         self.net.edge_r = max(float(p.Edgereach.eval()), self.net.core_r + 0.05)
         self.net.explore = float(p.Explore.eval())
-        # reactive: how feathery the connection / visitor branches are (Visitors page)
+        # reactive: how fast and feathery the connection / visitor branches are (Visitors page),
+        # and how far below the canvas they may grow (the tracked area in front of it)
+        if hasattr(p, 'Branchspeed'):
+            self.net.branch_speed = float(p.Branchspeed.eval())
+            self.net.ymin = -self._trackedDepth()
         if hasattr(p, 'Fronddensity'):
             self.net.frond_density = float(p.Fronddensity.eval())
             self.net.frond_len = float(p.Frondlength.eval())
@@ -137,44 +142,60 @@ class GrowthExt:
         self.net.set_links(links)
 
     def _visitorLinks(self, surf):
-        """One 'visit' link per tracked person: from the canvas edge in front of them (growth
-        y = 0 is the corridor side of the canvas) toward the canvas centre. Strength grows by
+        """One 'visit' link per tracked person: from their FEET (the tracked area lies below the
+        canvas in growth coordinates, y < 0) toward the canvas centre. Strength grows by
         Visitor Grow per second up to Visitor Reach while they stay; walking more than Follow
-        sideways starts a new branch in front of them and lets the old one retract; when they
-        leave, their branch shrinks at Visitor Shrink."""
+        away starts a new branch at their feet and lets the old one retract; when they leave,
+        their branch shrinks at Visitor Shrink."""
         p = self.ownerComp.par
         dt = max(absTime.stepSeconds, 1e-4)
         w, h = float(p.Canvasw.eval()), float(p.Canvash.eval())
         on = bool(p.Visitors.eval())
         grow, shrink = float(p.Visitorgrow.eval()), float(p.Visitorshrink.eval())
         cap, follow = float(p.Visitorreach.eval()), float(p.Visitorfollow.eval())
+        ymin = -self._trackedDepth()
         people = {}
         t = op.Tracking.op('null_out_people')
         if on and t is not None:
             for i in range(1, t.numRows):
                 x = float(t[i, 'x'].val) - surf['x']
-                people[t[i, 'id'].val] = min(max(x, 0.1), w - 0.1)
+                y = surf['h'] - (float(t[i, 'y'].val) - surf['y'])       # floor -> growth metres
+                people[t[i, 'id'].val] = (min(max(x, 0.1), w - 0.1), min(max(y, ymin + 0.1), h - 0.1))
         # people who left, or walked on: their branch retires and retracts
         for pid in list(self.visitors):
             v = self.visitors[pid]
-            if pid not in people or abs(people[pid] - v['x']) > follow:
-                self.retiring.append([('P%s' % pid, 'core', 'v%d' % v['gen']), v['x'], v['strength']])
+            if pid not in people or math.hypot(people[pid][0] - v['x'], people[pid][1] - v['y']) > follow:
+                self.retiring.append([('P%s' % pid, 'core', 'v%d' % v['gen']), (v['x'], v['y']), v['strength']])
                 del self.visitors[pid]
-        for pid, x in people.items():
+        for pid, (x, y) in people.items():
             v = self.visitors.get(pid)
             if v is None:
                 self._gen += 1
-                v = self.visitors[pid] = {'x': x, 'gen': self._gen, 'strength': 0.0}
+                v = self.visitors[pid] = {'x': x, 'y': y, 'gen': self._gen, 'strength': 0.0}
             v['strength'] = min(cap, v['strength'] + grow * dt)
         for r in self.retiring:
             r[2] -= shrink * dt
         self.retiring = [r for r in self.retiring if r[2] > 0.0]
         centre = (w * 0.5, h * 0.5)
-        links = [{'key': ('P%s' % pid, 'core', 'v%d' % v['gen']), 'A': (v['x'], 0.1), 'B': centre,
+        links = [{'key': ('P%s' % pid, 'core', 'v%d' % v['gen']), 'A': (v['x'], v['y']), 'B': centre,
                   'kind': 'visit', 'strength': v['strength']} for pid, v in self.visitors.items()]
-        links += [{'key': key, 'A': (x, 0.1), 'B': centre, 'kind': 'visit', 'strength': s}
-                  for key, x, s in self.retiring]
+        links += [{'key': key, 'A': A, 'B': centre, 'kind': 'visit', 'strength': s}
+                  for key, A, s in self.retiring]
         return links
+
+    @property
+    def TrackedDepth(self):
+        """How far the growth area reaches below the canvas (the tracked area), metres.
+        /lines renders that strip with its second camera for the tracked-area output."""
+        return self._trackedDepth()
+
+    def _trackedDepth(self):
+        """Depth of the tracked area right in front of the canvas (metres), 0 if none."""
+        t = op.Config.op('null_out_surfaces')
+        for i in range(1, t.numRows):
+            if t[i, 'name'].val == 'tracked_area':
+                return float(t[i, 'h'].val)
+        return 0.0
 
     @property
     def Visitors(self):

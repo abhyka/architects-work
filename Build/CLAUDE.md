@@ -82,8 +82,8 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = the reactive growth (Visual menu, stub lines as fallback) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
-| `growth` (`op.Growth`) | space colonization: Mode **reactive** (idle core + growth following F4 connections + a visitor branch per tracked person, Visitors page), colonize, keystone / webcam experiments | built | `GrowthExt.segs`, `GrowthExt.Visitors` |
-| `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
+| `growth` (`op.Growth`) | space colonization: Mode **reactive** (idle core + growth following F4 connections + a visitor branch per tracked person, starting at their feet in the tracked area; Visitors page: speed, fronds), colonize, keystone / webcam experiments | built | `GrowthExt.segs`, `GrowthExt.Visitors` |
+| `lines` (`op.Lines`) | draws the growth as glowing lines (main canvas + a second camera for the tracked area) | built | `null_out_lines`, `null_out_lines_tracked` (TOP) |
 | `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
 ### Shared contracts (summary; details in `docs/contracts.md`)

@@ -27,7 +27,11 @@ Each connection is a CORRIDOR: a gently bent path from stone A to stone B.
   - When strength drops (release), food past it is removed and nodes past it are pulled
     back leaf by leaf from the tips (Retract Rate), i.e. the growth reverses. When the
     connection is gone, its branch retracts all the way into the stone.
+  - Corridors grow faster than the idle network: branch_speed x (extra corridor-only
+    iterations), so touches and visitors answer quickly while the core stays calm.
 Coordinates: growth metres, origin bottom-left of the canvas, y up (see network.py).
+The growth area reaches BELOW the canvas down to ymin (< 0 = into the tracked area in front
+of it), so visitor branches can start at people's feet; the idle network stays on the canvas.
 """
 
 import math
@@ -78,6 +82,9 @@ class Algo(Colonize):
         self.by_key = {}                             # (a, b, kind) -> idx
         self._next_corr = 0
         self._corr_retract_acc = 0.0
+        self._corr_iter_acc = 0.0
+        self.ymin = 0.0                              # growth area bottom (GrowthExt: -tracked depth)
+        self.branch_speed = 1.0                      # corridor growth speed x the idle speed
         super().__init__(width, height, max_nodes, seed)
 
     # ------------------------------------------------------------------ input
@@ -285,16 +292,24 @@ class Algo(Colonize):
             if c['strength'] <= 0.0:
                 far[:] = True
             too_far[np.nonzero(m)[0][far]] = True
-        cand = ids[too_far & (self.nchild[ids] == 0)]
-        if len(cand) == 0:
-            return
-        # furthest-out leaves first (youngest = furthest along)
-        for i in cand[np.argsort(-self.birth[cand])][:n]:
-            i = int(i)
-            c = self.corr.get(int(self.tag[i]))
-            if self.parent[i] < 0 and c is not None:
-                c['rooted'][int(self.side[i])] = False   # the root itself went: replant on regrowth
-            self.remove_leaf(i)
+        far_ids = ids[too_far]
+        # peel from the tips inward: removing a leaf can expose its parent as the next leaf,
+        # so keep peeling (several passes) until this step's budget n is used
+        for _ in range(16):
+            if n <= 0 or len(far_ids) == 0:
+                break
+            far_ids = far_ids[self.alive[far_ids]]
+            cand = far_ids[self.nchild[far_ids] == 0]
+            if len(cand) == 0:
+                break
+            # furthest-out leaves first (youngest = furthest along)
+            for i in cand[np.argsort(-self.birth[cand])][:n]:
+                i = int(i)
+                c = self.corr.get(int(self.tag[i]))
+                if self.parent[i] < 0 and c is not None:
+                    c['rooted'][int(self.side[i])] = False   # the root itself went: replant on regrowth
+                if self.remove_leaf(i):
+                    n -= 1
         # a pair that pulled apart may join again later
         for c in self.corr.values():
             if c['kind'] == 'pair' and c['strength'] < 0.98:
@@ -305,7 +320,7 @@ class Algo(Colonize):
     def add_food(self, pts, life, tag=-1, t=None):
         pts = np.asarray(pts, np.float32).reshape(-1, 2)
         pts[:, 0] = np.clip(pts[:, 0], 0.05, self.width - 0.05)
-        pts[:, 1] = np.clip(pts[:, 1], 0.05, self.height - 0.05)
+        pts[:, 1] = np.clip(pts[:, 1], self.ymin + 0.05, self.height - 0.05)
         n = len(pts)
         tt = np.zeros(n, np.float32) if t is None else np.asarray(t, np.float32)
         self.food = np.concatenate([self.food, pts])
@@ -352,6 +367,18 @@ class Algo(Colonize):
         while self._iter_acc >= 1.0:
             self._iter_acc -= 1.0
             self.iterate()
+        # corridors grow faster: extra iterations that only move corridor fronts
+        if self.corr:
+            self._corr_iter_acc += dt * self.SPEED * max(self.branch_speed - 1.0, 0.0) / self.SEG_LEN
+            n = 0
+            while self._corr_iter_acc >= 1.0 and n < 24:
+                self._corr_iter_acc -= 1.0
+                n += 1
+                self.iterate(corridors_only=True)
+            if n >= 24:
+                self._corr_iter_acc = 0.0
+        else:
+            self._corr_iter_acc = 0.0
         self.tips = {k: {'n': i} for k, i in enumerate(getattr(self, '_last_grown', []))}
 
     def lay_trail(self):
@@ -392,9 +419,16 @@ class Algo(Colonize):
 
     # ------------------------------------------------------------------ growth
 
-    def iterate(self):
-        self._last_grown = []
+    def inside(self, p, margin=0.0):
+        """The canvas plus the strip below it (down to ymin) where visitor branches start."""
+        return margin <= p[0] <= self.width - margin and self.ymin + margin <= p[1] <= self.height - margin
+
+    def iterate(self, corridors_only=False):
+        if not corridors_only:
+            self._last_grown = []
         ids = self.alive_ids()
+        if corridors_only:
+            ids = ids[self.tag[ids] >= 0]            # extra passes only move corridor fronts
         if len(ids) == 0 or len(self.food) == 0:
             return
         nodes = self.pos[ids]
@@ -404,6 +438,8 @@ class Algo(Colonize):
         # each group of food only calls nodes of the same group (idle = -1, corridor = idx)
         young_or_tip = (self.time - self.birth[ids] < self.CORR_ACTIVE) | (self.nchild[ids] == 0)
         for g in np.unique(self.food_tag):
+            if corridors_only and g < 0:
+                continue
             fi = np.nonzero(self.food_tag == g)[0]
             if g < 0:
                 ni = np.nonzero(ntag == g)[0]
