@@ -79,7 +79,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track; depth later) | stub built, webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
-| `network` (`op.Network`) | F4 connections between keystones | to do | `null_out_connections` `a, b, strength, age`, `null_out_network` (TOP) |
+| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt, stub line visual) | built, rules to confirm | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (pixel preview → Art-Net) | to do | `null_out_pixels` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving | to do | `null_out_state` `key, value` |
 | `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
@@ -87,7 +87,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 
 ### Shared contracts (summary; details in `docs/contracts.md`)
 - **Coordinates:** metres. Floor space: `x` across the 7 m width, `y` depth from the back wall (0) toward the corridor. Two projected zones: **main canvas** `y` 0–7 (keystones, hanging stones, loop + network) and **tracked area** `y` 7–10 (people tracked, visuals at their feet). Canvas space for walls: `x` along, `y` up. Pixels only in output COMPs.
-- **People (F1):** `id, x, y, vx, vy, age`. **Touch (F3):** `id, touched, held` (positions come from config, joined on `id`). **Connections (F4):** `a, b, strength, age`.
+- **People (F1):** `id, x, y, vx, vy, age`. **Touch (F3):** `id, touched, held` (positions come from config, joined on `id`). **Connections (F4):** `a, b, kind, strength, age` (kind = pair | reach).
 - **Keystone OSC:** `/keystone/<id>/touch` (0/1), `/keystone/<id>/value` (0–1, raw capacitive level). ESP32-PoE on the separate show network, static IPs.
 - **States:** `null_out_state` with `state` ∈ idle / approaching / interacting / network / leaving.
 - **Layers per surface:** main canvas = loop (F6) → network (F4); tracked area = feet (F2).
@@ -115,7 +115,7 @@ Each feature goes **stub → prototype → show** behind its fixed contract. One
 - [x] **Step 2 — F1 tracking (stub):** `tracking` COMP with a source switch (mouse + random walkers / webcam + Blob Track) → `null_out_people`.
 - [x] **Step 3 — F2 feet (stub):** one fading visual per person, instanced from the people table.
 - [x] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
-- [ ] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
+- [x] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
 - [ ] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
 - [ ] **Step 7 — F5 LEDs (stub):** pixel preview in TD sampling the same visuals; Art-Net later.
 - Each feature's tests and "done when" live in the feature list.

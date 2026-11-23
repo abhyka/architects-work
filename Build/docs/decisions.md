@@ -175,3 +175,12 @@
 - **Test tool:** `code/tools/osc_send.py` fakes an ESP32 keystone from the terminal (`python3 code/tools/osc_send.py /keystone/K2/touch 1`).
 - **Tracking preview:** touched keystones now light up white.
 - **Verified:** real OSC messages from the terminal: K2 touched with held counting, release back to 0, K1 + K4 together; a touch shows in the table within ~2–3 frames. Random over 30 s: 6 touches, 2+ keystones together in 184 samples, `held` within 0.05 s of real elapsed time in all 806 touched samples. 60 fps, preview 1.6 ms.
+
+## 2026-11-23 — step 5: F4 networking (first rule set)
+- **Built:** `/project1/network` (shortcut `Network`). `NetworkExt` (`code/python/network/NetworkExt.py`) holds ALL connection rules and writes `null_out_connections` (`a, b, kind, strength, age`; contract extended with `kind` = pair | reach). `glsl_network` (`code/glsl/network/glsl_network_pixel.glsl`) draws a stub visual on the main canvas (`null_out_network`, 1280 × 1280, transparent): keystone rings (filled while touched), connection lines growing out of their stones. The real look (growth) comes later.
+- **First rule set (all are pars on the Network page, to be confirmed with Halim):**
+  1. One keystone touched → a **reach** toward the nearest keystone, stopping at **Single Reach** (0.5 = halfway).
+  2. Two or more touched → every touched **pair** connects, growing from both stones until they meet (strength 1). **Pairs**: all touched pairs, or each stone's **Neighbours** nearest.
+  3. Growth at **Grow Speed** (0.6 /s → ~1.7 s to join), so a tap only starts a small reach.
+  4. Release → shrinks at **Shrink Speed** (0.33 /s → ~3 s), removed at 0; touching again regrows from where it is.
+- **Verified (scripted OSC scenario, 18 s):** K1 alone → reach K1→K2 (nearest) up to 0.50 in ~1 s, holds; + K3 → pair K1–K3 grows to 1.00 in ~2 s while the reach shrinks away; release K1 → pair shrinks 0.99 → 0 over ~3 s and K3 alone reaches toward K4 (its nearest) to 0.50; release K3 → reach gone ~1.5 s later. Stub visual checked (pair drawn between the touched stones). No errors.
