@@ -27,6 +27,15 @@ Board: **XH-S3E N16R8** (clone of Espressif's ESP32-S3-DevKitC-1: ESP32-S3, 16 M
 | Aluminium foil / copper tape | the pad(s); start with one on K1 |
 | Button (optional) | a guaranteed "touch" on K1 for testing |
 
+**Buying the strip (desk test):** individually addressable, **WS2812B** (or SK6812 *RGB*,
+same code), **5 V**, 3 wires (5V / DIN / GND), 60 LEDs per metre (cuttable per LED), 1 m,
+**IP20/IP30** (bare: easy to solder; IP65 silicone is harder), ideally **with pre-soldered
+wires**. SK6812 **RGBW** (4 colours) and APA102 / SK9822 (4 wires, clock line) also work but
+need a code change. Extra: copper tape or crocodile-clip leads for the pads; a soldering
+iron + solder + heat-shrink to attach wires to a cut strip (or buy one pre-wired / an 8-LED
+WS2812 stick with header pins); optional: a 74AHCT125 level shifter (DIP, fits the
+breadboard) if the 3.3 V data line proves unreliable, and a multimeter.
+
 **Strips that will NOT work:** plain "RGB" strips with **4** wires (+, R, G, B): the whole
 strip is one colour, there is no data line. 12 V strips (WS2811 / WS2815) work with the
 same code but need their own 12 V supply, so for the desk test use a **5 V** strip.
