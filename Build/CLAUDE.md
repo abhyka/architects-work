@@ -76,7 +76,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 |---|---|---|---|
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
 | `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie; noise until the looped video exists) | stub built | `null_out_loop` (TOP) |
-| `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track; depth later) | stub built, webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
+| `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track / **Kinect depth** via `Freenect1` → `renderselect1`, Mount overhead / front) | stub built; Kinect depth tested at the desk (front, no background yet); webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
 | `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = the reactive growth (Visual menu, stub lines as fallback) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |

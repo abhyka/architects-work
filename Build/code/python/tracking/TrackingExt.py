@@ -12,6 +12,14 @@ Sources (custom par Source):
   webcam  - camera -> Blob Track TOP (background subtraction against a captured empty
             frame) -> blob pixels mapped onto the tracked area (Flip X / Flip Y / Swap XY
             for however the camera is mounted). Non-Commercial TD tracks max 2 blobs.
+  depth   - Kinect depth in METRES (Depth TOP par, e.g. a Render Select on a Freenect TOP
+            with Depth Output = Meters) -> null_depth (160 x 120) -> depthblobs: pixels at
+            least Height Threshold nearer than the captured empty room (Capture Background,
+            saved to config/depth_background.npy) are grouped into blobs (no blob limit).
+            Mount: overhead = image across / down -> floor x / y (Flip / Swap);
+                   front   = image across -> x (with the camera's field of view), distance
+                             from the camera -> depth into the tracked area (Near -> the
+                             corridor edge, Far -> the canvas edge): for testing at a desk.
 
 Every source gives "observations" (a source key + x, y in metres). This extension turns
 them into people: a stable id per key, smoothed position (Smoothing, s), velocity from
@@ -22,7 +30,10 @@ Promoted: Tick() (called every frame), People (list of dicts), Reset().
 """
 
 import math
+import os
 import random
+
+import numpy as np
 
 
 class TrackingExt:
@@ -40,6 +51,12 @@ class TrackingExt:
         self.next_id = 1
         self.walkers = []
         self._spawn_acc = 0.0
+        self._dmatch = None
+        self.depth_blobs = []
+        self.depth_cells = None
+        self._bg_frames = None
+        if not hasattr(self, 'depth_bg'):
+            self.depth_bg = self._loadDepthBackground()
         self._write()
 
     @property
@@ -54,10 +71,16 @@ class TrackingExt:
         src = p.Source.eval()
         if src == 'webcam':
             obs = self._webcam(area)
+        elif src == 'depth':
+            obs = self._depth(area)
         else:
             obs = self._stub(dt, area)
         self._update(obs, dt)
         self._write()
+        if src == 'depth':
+            m = self.ownerComp.op('script_depthmask')
+            if m is not None:
+                m.cook(force=True)
 
     # ------------------------------------------------------------ area
 
@@ -170,6 +193,115 @@ class TrackingExt:
                 v = 1.0 - v
             obs.append(('b' + r[ci].val, ax + u * aw, ay + v * ah))
         return obs
+
+    # ------------------------------------------------------------ depth (Kinect)
+
+    BG_FRAMES = 30          # frames averaged (median) for the empty-room background
+
+    def _bgPath(self):
+        return os.path.join(project.folder, 'config', 'depth_background.npy')
+
+    def _loadDepthBackground(self):
+        try:
+            return np.load(self._bgPath())
+        except Exception:
+            return None
+
+    def CaptureDepthBackground(self):
+        """Start capturing the empty room (BG_FRAMES frames, then saved to disk)."""
+        self._bg_frames = []
+
+    def ClearDepthBackground(self):
+        self.depth_bg = None
+        self._bg_frames = None
+        try:
+            os.remove(self._bgPath())
+        except OSError:
+            pass
+
+    @property
+    def DepthStatus(self):
+        if self._bg_frames is not None:
+            return 'capturing background %d/%d' % (len(self._bg_frames), self.BG_FRAMES)
+        return 'background ok' if self.depth_bg is not None else 'no background: capture the empty room'
+
+    def _depthFrame(self):
+        """null_depth as metres, row 0 = TOP of the image (TD images are bottom-up)."""
+        t = self.ownerComp.op('null_depth')
+        if t is None:
+            return None
+        a = t.numpyArray(delayed=True)
+        if a is None:
+            return None
+        return np.ascontiguousarray(np.flipud(a[..., 0]), dtype=np.float32)
+
+    def _depth(self, area):
+        p = self.ownerComp.par
+        db = self.ownerComp.op('depthblobs').module
+        d = self._depthFrame()
+        if d is None:
+            return []
+        if self._bg_frames is not None:              # capturing the empty room
+            self._bg_frames.append(d.copy())
+            if len(self._bg_frames) >= self.BG_FRAMES:
+                st = np.stack(self._bg_frames)
+                st[st <= 0] = np.nan                 # ignore "no reading" when averaging
+                with np.errstate(all='ignore'):
+                    bg = np.nanmedian(st, axis=0)
+                self.depth_bg = np.nan_to_num(bg, nan=0.0).astype(np.float32)
+                self._bg_frames = None
+                try:
+                    np.save(self._bgPath(), self.depth_bg)
+                except OSError:
+                    pass
+            return []
+        blobs, fg, cells = db.find(d, self.depth_bg, float(p.Depthmin.eval()), float(p.Depthmax.eval()),
+                                   float(p.Heightthresh.eval()), float(p.Minblobsize.eval()))
+        self.depth_cells = cells
+        ax, ay, aw, ah = area
+        pts = []
+        for b in blobs:
+            u, v = b['u'], b['v']
+            if p.Mount.eval() == 'front':
+                if p.Dflipx.eval():
+                    u = 1.0 - u
+                half = math.tan(math.radians(float(p.Fov.eval()) * 0.5))
+                lateral = (u - 0.5) * 2.0 * half * b['z']            # metres left/right of the camera axis
+                near, far = float(p.Frontnear.eval()), float(p.Frontfar.eval())
+                t = min(max((b['z'] - near) / max(far - near, 1e-3), 0.0), 1.0)
+                x, y = ax + aw * 0.5 + lateral, ay + ah * (1.0 - t)  # near = corridor edge
+            else:
+                if p.Dswapxy.eval():
+                    u, v = v, u
+                if p.Dflipx.eval():
+                    u = 1.0 - u
+                if p.Dflipy.eval():
+                    v = 1.0 - v
+                x, y = ax + u * aw, ay + v * ah
+            pts.append((min(max(x, ax), ax + aw), min(max(y, ay), ay + ah)))
+        if self._dmatch is None:
+            self._dmatch = db.Matcher()
+        keys = self._dmatch.match(pts, float(p.Matchdist.eval()), self.time, float(p.Lostgrace.eval()))
+        self.depth_blobs = [dict(b, key=k, x=x, y=y) for b, k, (x, y) in zip(blobs, keys, pts)]
+        return [(k, x, y) for k, (x, y) in zip(keys, pts)]
+
+    def OnCookDepthMask(self, scriptOp):
+        """script_depthmask: what the depth tracker sees. Grey = person cells, white dots =
+        blob centres; red tint while there is no background yet."""
+        c = self.depth_cells
+        if c is None:
+            img = np.zeros((60, 80, 4), np.float32)
+        else:
+            H, W = c.shape
+            img = np.zeros((H, W, 4), np.float32)
+            img[..., :3] = c[..., None] * 0.6
+            for b in self.depth_blobs:
+                r, cc = int(b['v'] * H), int(b['u'] * W)
+                img[max(r - 1, 0):r + 2, max(cc - 1, 0):cc + 2, :3] = 1.0
+            if self.depth_bg is None:
+                img[..., 0] += 0.15
+        img[..., 3] = 1.0
+        scriptOp.copyNumpyArray(np.ascontiguousarray(np.flipud(img), dtype=np.float32))
 
     # ------------------------------------------------------------ people
 
