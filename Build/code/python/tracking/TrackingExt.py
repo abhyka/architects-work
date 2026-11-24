@@ -15,7 +15,9 @@ Sources (custom par Source):
   depth   - Kinect depth in METRES (Depth TOP par, e.g. a Render Select on a Freenect TOP
             with Depth Output = Meters) -> null_depth (160 x 120) -> depthblobs: pixels at
             least Height Threshold nearer than the captured empty room (Capture Background,
-            saved to config/depth_background.npy) are grouped into blobs (no blob limit).
+            saved to config/depth_background.npy) are grouped into blobs (no blob limit);
+            blobs closer than Merge Distance are one person, and a blob only counts once
+            it has lasted Confirm seconds (no flicker ghosts).
             Mount: overhead = image across / down -> floor x / y (Flip / Swap);
                    front   = image across -> x (with the camera's field of view), distance
                              from the camera -> depth into the tracked area (Near -> the
@@ -279,11 +281,17 @@ class TrackingExt:
                     v = 1.0 - v
                 x, y = ax + u * aw, ay + v * ah
             pts.append((min(max(x, ax), ax + aw), min(max(y, ay), ay + ah)))
+        # one person split into several blobs -> merge them (floor distance), then give stable
+        # keys; a blob only becomes a person once it has lasted Confirm seconds
+        items = db.merge([dict(b, x=x, y=y) for b, (x, y) in zip(blobs, pts)], float(p.Mergedist.eval()))
         if self._dmatch is None:
             self._dmatch = db.Matcher()
-        keys = self._dmatch.match(pts, float(p.Matchdist.eval()), self.time, float(p.Lostgrace.eval()))
-        self.depth_blobs = [dict(b, key=k, x=x, y=y) for b, k, (x, y) in zip(blobs, keys, pts)]
-        return [(k, x, y) for k, (x, y) in zip(keys, pts)]
+        keys = self._dmatch.match([(b['x'], b['y']) for b in items], float(p.Matchdist.eval()),
+                                  self.time, float(p.Lostgrace.eval()))
+        confirm = float(p.Confirm.eval())
+        self.depth_blobs = [dict(b, key=k, confirmed=self._dmatch.confirmed(k, self.time, confirm))
+                            for b, k in zip(items, keys)]
+        return [(b['key'], b['x'], b['y']) for b in self.depth_blobs if b['confirmed']]
 
     def OnCookDepthMask(self, scriptOp):
         """script_depthmask: what the depth tracker sees. Grey = person cells, white dots =
@@ -295,9 +303,9 @@ class TrackingExt:
             H, W = c.shape
             img = np.zeros((H, W, 4), np.float32)
             img[..., :3] = c[..., None] * 0.6
-            for b in self.depth_blobs:
+            for b in self.depth_blobs:                 # white = person, grey = not confirmed yet
                 r, cc = int(b['v'] * H), int(b['u'] * W)
-                img[max(r - 1, 0):r + 2, max(cc - 1, 0):cc + 2, :3] = 1.0
+                img[max(r - 1, 0):r + 2, max(cc - 1, 0):cc + 2, :3] = 1.0 if b['confirmed'] else 0.35
             if self.depth_bg is None:
                 img[..., 0] += 0.15
         img[..., 3] = 1.0
