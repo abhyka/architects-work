@@ -1,81 +1,126 @@
 # Keystone firmware (ESP32-S3 → OSC → TouchDesigner)
 
 Prototype for **F3 touch**: up to 4 touch pads on one ESP32-S3 act as keystones K1–K4 and
-send the OSC messages TouchDesigner already listens for (`docs/contracts.md`):
+send the OSC messages TouchDesigner already listens for (`docs/contracts.md`). An
+**addressable LED strip** shows each keystone: dim white at rest, the blue accent while
+touched (brighter the firmer the touch).
 
 | Message | Type | When |
 | --- | --- | --- |
 | `/keystone/<id>/touch` | int 0 / 1 | on every change, and every 0.5 s as a heartbeat |
 | `/keystone/<id>/value` | float 0–1 | 20 × per second (how strongly it is touched) |
 
-Board used: **XH-S3E N16R8** (a clone of Espressif's ESP32-S3-DevKitC-1: ESP32-S3, 16 MB
-flash, 8 MB PSRAM, two USB-C, RGB LED). The ESP32-S3 has capacitive touch built in on
-**GPIO 1–14**, so no MPR121 is needed for this prototype (the show version may still use
-one: more pads, longer cables, thicker materials).
+Board: **XH-S3E N16R8** (clone of Espressif's ESP32-S3-DevKitC-1: ESP32-S3, 16 MB flash,
+8 MB PSRAM, two USB-C, RGB status LED). The ESP32-S3 has capacitive touch built in on
+**GPIO 1–14**, so no MPR121 is needed for this prototype.
 
-## Wiring (breadboard)
+## What you need
 
-All on the left header of the board.
+| Part | Note |
+| --- | --- |
+| ESP32-S3 board + antenna | antenna on the small round connector of the module |
+| 2 breadboards, joined | one power-rail strip removed from each so they sit side by side |
+| Addressable LED strip, **5 V, WS2812B or SK6812** ("NeoPixel") | 3 wires: **5V / DIN (data) / GND**. 8 LEDs is plenty (cut the strip at the copper pads) |
+| 330 Ω resistor | in the data line (orange-orange-brown) |
+| 100 µF capacitor (electrolytic) | across the strip's 5V and GND, close to the strip |
+| Male-to-male jumper wires | from the breadboard holes |
+| Aluminium foil / copper tape | the pad(s); start with one on K1 |
+| Button (optional) | a guaranteed "touch" on K1 for testing |
 
-| What | Board pin | Note |
-| --- | --- | --- |
-| K1 pad | GPIO 4 | wire → foil / copper tape / material sample |
-| K2 pad | GPIO 5 | |
-| K3 pad | GPIO 6 | |
-| K4 pad | GPIO 7 | |
-| K1 LED | GPIO 15 → LED long leg; short leg → 220 Ω → GND | 220 Ω or 330 Ω from the kit |
-| K2 LED | GPIO 16 → LED → 220 Ω → GND | |
-| K3 LED | GPIO 17 → LED → 220 Ω → GND | |
-| K4 LED | GPIO 18 → LED → 220 Ω → GND | |
-| Test button | GPIO 21 → button → GND | pressing it = touching K1 (no resistor needed) |
+**Strips that will NOT work:** plain "RGB" strips with **4** wires (+, R, G, B): the whole
+strip is one colour, there is no data line. 12 V strips (WS2811 / WS2815) work with the
+same code but need their own 12 V supply, so for the desk test use a **5 V** strip.
 
-- **Pads:** a Dupont wire to a palm-sized piece of aluminium foil (or copper tape, or one of
-  Irina's samples) is enough. Keep the pad wires short and apart from each other; long wires
-  are touch sensors too.
-- Don't use GPIO 0, 3, 45, 46 for pads: the board uses them at start-up.
-- **BOOT** button = recalibrate (hands off the pads while pressing it).
-- On-board **RGB LED**: blue = joining Wi-Fi, green = connected, red = no Wi-Fi.
-- Attach the **antenna** from the box to the small connector on the module.
+## How the breadboards connect
+
+- The board sits **across the join** of the two breadboards: the **left header** in one
+  breadboard, the **right header** in the other. So the two pin rows are never connected
+  to each other.
+- Each pin sits in a **5-hole column**; the **free holes in that column are that pin**.
+  A wire in a free hole of GPIO 15's column = connected to GPIO 15.
+- The **red (+) / blue (−) rails** run along the long outer edges. Every hole of one rail is
+  connected; the two breadboards' rails are **not** connected to each other. Do everything
+  below on the breadboard under the **left header** (GPIO 4, 15, 5Vin, GND are all there).
+- Never put a pin in a rail, and nothing goes to **3V3** in this build.
+
+## Wiring (USB unplugged)
+
+All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 6 7 15 16 17
+18 8 3 46 9 10 11 12 13 14 5Vin GND`.
+
+| Step | From | To | With |
+| --- | --- | --- | --- |
+| 1 | free hole in **GND**'s column (bottom) | **blue (−) rail** | jumper |
+| 2 | free hole in **5Vin**'s column | **red (+) rail** | jumper |
+| 3 | strip **GND** wire | blue rail | (strip's own wire / jumper) |
+| 4 | strip **5V** wire | red rail | |
+| 5 | **100 µF capacitor** | red rail (long leg +) and blue rail (short leg, the side with the stripe −) | close to where the strip connects |
+| 6 | free hole in **GPIO 15**'s column | an empty column | **330 Ω resistor** |
+| 7 | that empty column | strip **DIN** (data in) | jumper |
+| 8 | free hole in **GPIO 4**'s column | foil pad (tape the metal pin flat onto it) | jumper |
+| 9 (optional) | free hole in **GPIO 21**'s column (right header) | button | jumper; other button leg → GND (right breadboard's blue rail, linked to the left one with a jumper) |
+
+- **Direction of the strip:** data flows one way. Connect to the end marked **DIN** (arrows
+  printed on the strip point away from it). The end marked DO / DOUT doesn't work as input.
+- **Capacitor polarity matters:** the stripe on the can marks the **minus** leg → blue rail.
+- **Power:** the board's 5Vin pin gives the USB's 5 V. Fine for a few LEDs at the low
+  brightness the sketch uses (`STRIP_BRIGHTNESS 40`). More LEDs or full brightness → a
+  separate 5 V supply for the strip, with its GND joined to the board's GND.
+- The strip's data line expects 5 V logic; the ESP32 gives 3.3 V. With a short data wire
+  this works with WS2812B / SK6812 in practice. If the LEDs flicker or show wrong colours:
+  shorten the data wire, or add a level shifter (74AHCT125) later.
 
 ## Arduino IDE
 
-1. Arduino IDE 2 with **esp32 by Espressif Systems** (Boards Manager; installed here: 3.3.8).
+1. Arduino IDE 2 with **esp32 by Espressif Systems** (installed: 3.3.8) and the
+   **Adafruit NeoPixel** library (installed: 1.15.5; else Library Manager).
 2. Open `firmware/keystone_esp32/keystone_esp32.ino`.
-3. **Tools → Board → esp32 → ESP32S3 Dev Module.**
-   Tools → Flash Size: **16MB**, PSRAM: **OPI PSRAM** (not needed by the sketch, but correct for N16R8).
-4. Plug the USB-C port marked **COM / UART** into the Mac (the other one is the chip's own USB).
-   Tools → Port: the `/dev/cu.usbserial…` or `/dev/cu.wchusbserial…` one.
-   If you use the other port instead, set Tools → **USB CDC On Boot: Enabled** to see the Serial Monitor.
-5. At the top of the sketch, fill in:
-   - `WIFI_SSID` / `WIFI_PASS`: a **phone hotspot or home router**. The ESP32 can't join
-     eduroam-style (WPA2-Enterprise) networks. The Mac must be on the same network.
-   - `TD_HOST`: the Mac's IP on that network. In Terminal: `ipconfig getifaddr en0`
-     (or System Settings → Wi-Fi → Details → IP address).
-6. ✓ **Verify**, then → **Upload**. If uploading doesn't start: hold **BOOT**, tap **RST**,
+3. **Tools → Board → esp32 → ESP32S3 Dev Module.** Flash Size **16MB**, PSRAM **OPI PSRAM**.
+4. Plug the USB-C port marked **COM / UART** into the Mac. Tools → Port: the
+   `/dev/cu.usbserial…` / `/dev/cu.wchusbserial…` one. (Using the other USB-C port: set
+   Tools → **USB CDC On Boot: Enabled** to see the Serial Monitor.)
+5. At the top of the sketch:
+   - `WIFI_SSID` / `WIFI_PASS`: a **phone hotspot or home router**, **2.4 GHz** (not eduroam).
+     The Mac must be on the same network.
+   - `TD_HOST`: the Mac's IP: in Terminal `ipconfig getifaddr en0`.
+   - `LEDS_PER_PAD`: LEDs per keystone (2 by default = 8 LEDs for K1–K4; 1 = one each).
+6. ✓ **Verify**, then → **Upload**. Stuck on "Connecting…": hold **BOOT**, tap **RST**,
    release BOOT, upload again.
-7. **Tools → Serial Monitor**, 115200 baud: baselines, Wi-Fi status, then a line every
-   0.25 s like `K1 +0.03   K2 +0.41*` (change per pad; `*` = touched).
+7. **Tools → Serial Monitor**, 115200 baud.
 
 ## TouchDesigner
 
-- `touch` COMP: **Osc** on (it is by default), **OSC Port** 7000.
-- macOS may ask whether TouchDesigner may accept incoming network connections: **Allow**.
+- `touch` COMP: **Osc** on, **OSC Port** 7000 (both default).
+- macOS asks whether TouchDesigner may accept incoming network connections: **Allow**.
 - Test without the board: `python3 code/tools/osc_send.py /keystone/K1/touch 1`.
 
 ## Test, step by step
 
-1. Board on, Serial Monitor open, hands off: it prints the baselines, then the RGB LED turns green.
-2. Press the **test button**: K1's LED lights, the monitor prints `K1 TOUCHED`, and in TD
-   `touch/null_out_touch` shows K1 touched (the test view lights K1 and its reaches grow).
-3. Touch the **K1 pad**: same as the button.
-4. Touch two pads: the pair connects in TD.
+1. Board on, hands off the pads. Serial Monitor: the baselines, then the Wi-Fi status.
+   On-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi.
+2. The strip shows **dim white** (all keystones at rest).
+3. Touch the **K1 foil** (or press the button): K1's LEDs turn **blue**, the monitor prints
+   `K1 TOUCHED`, and in TD K1 lights up and its reaches grow.
+4. **BOOT** = recalibrate (hands off) after moving pads or swapping materials.
 
 ## Tuning per material
 
-The monitor shows how far each pad moves from its baseline (+0.20 = 20 %).
+The monitor prints each pad's change every 0.25 s (`K1 +0.31*`: +31 %, `*` = touched).
 
-- Touched when the change goes over `TOUCH_ON` (0.20), released below `TOUCH_OFF` (0.12).
-  If a material only reaches, say, +0.12 when touched, lower both (e.g. 0.08 / 0.05).
-  If pads trigger without touching (a hand hovering, cables moving), raise them.
-- `VALUE_FULL` (0.60): the change that counts as value 1.0 in `/keystone/<id>/value`.
-- Press **BOOT** to recalibrate after moving the pads or swapping materials.
+- Touched above `TOUCH_ON` (0.20), released below `TOUCH_OFF` (0.12). A material that only
+  reaches +0.12 when touched → lower both (e.g. 0.08 / 0.05). Triggers without a touch →
+  raise them, shorten the pad wire.
+- `VALUE_FULL` (0.60): the change that counts as value 1.0 (and full blue).
+
+## If something goes wrong
+
+| Symptom | Likely cause |
+| --- | --- |
+| No port appears | charge-only USB cable, or try the other USB-C port |
+| Upload stuck on "Connecting…" | BOOT + RST trick (step 6) |
+| Serial Monitor empty | 115200 baud; or on the native USB port: USB CDC On Boot → Enabled |
+| RGB stays red | Wi-Fi name / password, a 5 GHz-only network, or eduroam |
+| Board runs, TD shows nothing | wrong Mac IP, different network, macOS firewall |
+| Strip stays dark | DIN/DO swapped, 5V/GND not connected, or a 4-wire (non-addressable) strip |
+| Strip flickers / wrong colours | missing common GND, long data wire, no 330 Ω / capacitor; try `NEO_RGB` instead of `NEO_GRB` if red and green are swapped |
+| Pad triggers by itself | thresholds too low, long dangling pad wire |

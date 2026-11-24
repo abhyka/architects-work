@@ -15,13 +15,17 @@
     - sends to TouchDesigner (contract in docs/contracts.md):
         /keystone/<id>/touch  int   0/1   on every change + every HEARTBEAT_MS
         /keystone/<id>/value  float 0..1  how strongly it is touched, SEND_MS apart
-    - LED per keystone lights while touched; the TEST BUTTON acts as K1
+    - an ADDRESSABLE LED strip (WS2812B / SK6812 "NeoPixel", 5 V) on one data pin: every
+      keystone owns LEDS_PER_PAD LEDs; dim white at rest, the blue accent while touched
+      (brighter the firmer the touch). Library: Adafruit NeoPixel (Library Manager)
+    - the TEST BUTTON (optional) acts as K1
     - on-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi
     - Serial Monitor (115200): raw readings, to tune TOUCH_ON / TOUCH_OFF per material
 */
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <Adafruit_NeoPixel.h>
 
 // ------------------------------------------------------------ edit these
 const char *WIFI_SSID = "your-network";      // a phone hotspot or home router (not eduroam)
@@ -32,8 +36,14 @@ const uint16_t TD_PORT = 7000;                // touch COMP OSC In port
 const int NUM_PADS = 4;
 const char *PAD_ID[NUM_PADS] = {"K1", "K2", "K3", "K4"};   // ids from config/venue_*.json
 const int PAD_PIN[NUM_PADS]  = {4, 5, 6, 7};                // touch pins (ESP32-S3: GPIO 1-14)
-const int LED_PIN[NUM_PADS]  = {15, 16, 17, 18};            // LED + 220 ohm to GND, -1 = none
 const int TEST_BUTTON_PIN = 21;                              // button to GND = touches K1, -1 = none
+
+// addressable LED strip (data in through a 330 ohm resistor)
+const int STRIP_PIN = 15;          // GPIO -> 330 ohm -> strip DIN
+const int LEDS_PER_PAD = 2;        // K1 = LEDs 0-1, K2 = 2-3, ... (1 = one LED per keystone)
+const int NUM_LEDS = NUM_PADS * LEDS_PER_PAD;
+const uint8_t STRIP_BRIGHTNESS = 40;   // 0-255; keep low while powered from USB (current)
+const uint8_t IDLE_WHITE = 12;         // dim white at rest (0 = off)
 const int RECAL_PIN = 0;                                     // the BOOT button: recalibrate
 
 // thresholds as a share of the baseline (tune with the Serial Monitor per material)
@@ -47,6 +57,7 @@ const uint32_t PRINT_MS = 250;     // Serial Monitor lines
 // ------------------------------------------------------------
 
 WiFiUDP udp;
+Adafruit_NeoPixel strip(NUM_LEDS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
 float baseline[NUM_PADS];
 float change[NUM_PADS];
 bool touched[NUM_PADS];
@@ -122,6 +133,22 @@ static void status(uint8_t r, uint8_t g, uint8_t b) {
 #endif
 }
 
+// ---- LED strip ----
+static void showPads() {
+  for (int k = 0; k < NUM_PADS; k++) {
+    uint32_t c;
+    if (touched[k]) {
+      float v = change[k] / VALUE_FULL;                     // firmer touch = brighter blue
+      v = v < 0.3f ? 0.3f : (v > 1.0f ? 1.0f : v);
+      c = strip.Color((uint8_t)(40 * v), (uint8_t)(110 * v), (uint8_t)(255 * v));
+    } else {
+      c = strip.Color(IDLE_WHITE, IDLE_WHITE, IDLE_WHITE);
+    }
+    for (int i = 0; i < LEDS_PER_PAD; i++) strip.setPixelColor(k * LEDS_PER_PAD + i, c);
+  }
+  strip.show();
+}
+
 static void connectWifi() {
   status(0, 0, 40);
   Serial.printf("Joining Wi-Fi \"%s\"", WIFI_SSID);
@@ -147,10 +174,13 @@ void setup() {
   delay(300);
   Serial.println("\nOrganic Connections keystone");
   for (int k = 0; k < NUM_PADS; k++) {
-    if (LED_PIN[k] >= 0) pinMode(LED_PIN[k], OUTPUT);
     touched[k] = false;
     change[k] = 0;
   }
+  strip.begin();
+  strip.setBrightness(STRIP_BRIGHTNESS);
+  strip.clear();
+  strip.show();
   if (TEST_BUTTON_PIN >= 0) pinMode(TEST_BUTTON_PIN, INPUT_PULLUP);
   pinMode(RECAL_PIN, INPUT_PULLUP);
   calibrate();
@@ -183,8 +213,8 @@ void loop() {
       sendTouch(k);
       Serial.printf("%s %s\n", PAD_ID[k], t ? "TOUCHED" : "released");
     }
-    if (LED_PIN[k] >= 0) digitalWrite(LED_PIN[k], touched[k] ? HIGH : LOW);
   }
+  showPads();
 
   if (now - lastSend >= SEND_MS) {
     lastSend = now;
