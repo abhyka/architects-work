@@ -1,0 +1,203 @@
+/*
+  keystone_esp32.ino - Organic Connections, F3 touch: keystones -> OSC -> TouchDesigner
+
+  Board: ESP32-S3 DevKitC-1 (clone "XH-S3E N16R8"). Arduino IDE, esp32 core 3.x,
+  board "ESP32S3 Dev Module". Also builds for a classic ESP32 (touch values run the other
+  way there; handled below). Wiring + setup: README.md next to this file.
+
+  What it does
+    - each touch PAD (a wire to foil / copper tape / a material sample on a touch pin)
+      is one keystone (K1..K4)
+    - on start (and when you press BOOT) it measures every pad untouched = its baseline,
+      so keep hands off the pads for a second after power-up
+    - touched = the reading moves more than TOUCH_ON away from the baseline, released when
+      it falls back under TOUCH_OFF (hysteresis: no flicker around the threshold)
+    - sends to TouchDesigner (contract in docs/contracts.md):
+        /keystone/<id>/touch  int   0/1   on every change + every HEARTBEAT_MS
+        /keystone/<id>/value  float 0..1  how strongly it is touched, SEND_MS apart
+    - LED per keystone lights while touched; the TEST BUTTON acts as K1
+    - on-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi
+    - Serial Monitor (115200): raw readings, to tune TOUCH_ON / TOUCH_OFF per material
+*/
+
+#include <WiFi.h>
+#include <WiFiUdp.h>
+
+// ------------------------------------------------------------ edit these
+const char *WIFI_SSID = "your-network";      // a phone hotspot or home router (not eduroam)
+const char *WIFI_PASS = "your-password";
+IPAddress TD_HOST(192, 168, 1, 100);          // the Mac running TouchDesigner (README: how to find it)
+const uint16_t TD_PORT = 7000;                // touch COMP OSC In port
+
+const int NUM_PADS = 4;
+const char *PAD_ID[NUM_PADS] = {"K1", "K2", "K3", "K4"};   // ids from config/venue_*.json
+const int PAD_PIN[NUM_PADS]  = {4, 5, 6, 7};                // touch pins (ESP32-S3: GPIO 1-14)
+const int LED_PIN[NUM_PADS]  = {15, 16, 17, 18};            // LED + 220 ohm to GND, -1 = none
+const int TEST_BUTTON_PIN = 21;                              // button to GND = touches K1, -1 = none
+const int RECAL_PIN = 0;                                     // the BOOT button: recalibrate
+
+// thresholds as a share of the baseline (tune with the Serial Monitor per material)
+const float TOUCH_ON  = 0.20;    // touched when the reading moved 20 % from the baseline
+const float TOUCH_OFF = 0.12;    // released again below 12 %
+const float VALUE_FULL = 0.60;   // a 60 % change = value 1.0
+
+const uint32_t SEND_MS = 50;       // value messages, 20 per second
+const uint32_t HEARTBEAT_MS = 500; // resend touch state, in case a packet got lost
+const uint32_t PRINT_MS = 250;     // Serial Monitor lines
+// ------------------------------------------------------------
+
+WiFiUDP udp;
+float baseline[NUM_PADS];
+float change[NUM_PADS];
+bool touched[NUM_PADS];
+uint32_t lastSend = 0, lastBeat = 0, lastPrint = 0;
+
+// ---- OSC: just enough to send one int or one float (no library needed) ----
+static int oscPad(uint8_t *buf, int n) {        // zero-pad to a multiple of 4
+  do { buf[n++] = 0; } while (n % 4);
+  return n;
+}
+
+static void oscSend(const char *address, char type, int32_t i, float f) {
+  uint8_t buf[96];
+  int n = 0;
+  for (const char *c = address; *c && n < 60; c++) buf[n++] = *c;
+  n = oscPad(buf, n);
+  buf[n++] = ','; buf[n++] = type;
+  n = oscPad(buf, n);
+  uint32_t v;
+  if (type == 'i') v = (uint32_t)i;
+  else memcpy(&v, &f, 4);
+  buf[n++] = v >> 24; buf[n++] = v >> 16; buf[n++] = v >> 8; buf[n++] = v;   // big-endian
+  udp.beginPacket(TD_HOST, TD_PORT);
+  udp.write(buf, n);
+  udp.endPacket();
+}
+
+static void sendTouch(int k) {
+  char a[40];
+  snprintf(a, sizeof a, "/keystone/%s/touch", PAD_ID[k]);
+  oscSend(a, 'i', touched[k] ? 1 : 0, 0);
+}
+
+static void sendValue(int k) {
+  char a[40];
+  snprintf(a, sizeof a, "/keystone/%s/value", PAD_ID[k]);
+  float v = change[k] / VALUE_FULL;
+  oscSend(a, 'f', 0, v < 0 ? 0 : (v > 1 ? 1 : v));
+}
+
+// ---- touch ----
+static float readPad(int k) {
+  return (float)touchRead(PAD_PIN[k]);
+}
+
+// how far the reading moved from the baseline, as a share of it (positive = touched)
+static float padChange(int k, float raw) {
+#if CONFIG_IDF_TARGET_ESP32
+  return (baseline[k] - raw) / baseline[k];     // classic ESP32: reading DROPS when touched
+#else
+  return (raw - baseline[k]) / baseline[k];     // ESP32-S2/S3: reading RISES when touched
+#endif
+}
+
+static void calibrate() {
+  Serial.println("Calibrating: hands off the pads...");
+  for (int k = 0; k < NUM_PADS; k++) baseline[k] = 0;
+  const int N = 40;
+  for (int s = 0; s < N; s++) {
+    for (int k = 0; k < NUM_PADS; k++) baseline[k] += readPad(k);
+    delay(20);
+  }
+  for (int k = 0; k < NUM_PADS; k++) {
+    baseline[k] = max(baseline[k] / N, 1.0f);
+    Serial.printf("  %s (GPIO %d): baseline %.0f\n", PAD_ID[k], PAD_PIN[k], baseline[k]);
+  }
+}
+
+// ---- status LED ----
+static void status(uint8_t r, uint8_t g, uint8_t b) {
+#ifdef RGB_BUILTIN
+  rgbLedWrite(RGB_BUILTIN, r, g, b);
+#endif
+}
+
+static void connectWifi() {
+  status(0, 0, 40);
+  Serial.printf("Joining Wi-Fi \"%s\"", WIFI_SSID);
+  WiFi.mode(WIFI_STA);
+  WiFi.begin(WIFI_SSID, WIFI_PASS);
+  uint32_t t0 = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - t0 < 15000) {
+    delay(300);
+    Serial.print(".");
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    Serial.printf("\nConnected, my IP %s, sending to %s:%u\n", WiFi.localIP().toString().c_str(),
+                  TD_HOST.toString().c_str(), TD_PORT);
+    status(0, 30, 0);
+  } else {
+    Serial.println("\nNo Wi-Fi (check name/password; it retries)");
+    status(40, 0, 0);
+  }
+}
+
+void setup() {
+  Serial.begin(115200);
+  delay(300);
+  Serial.println("\nOrganic Connections keystone");
+  for (int k = 0; k < NUM_PADS; k++) {
+    if (LED_PIN[k] >= 0) pinMode(LED_PIN[k], OUTPUT);
+    touched[k] = false;
+    change[k] = 0;
+  }
+  if (TEST_BUTTON_PIN >= 0) pinMode(TEST_BUTTON_PIN, INPUT_PULLUP);
+  pinMode(RECAL_PIN, INPUT_PULLUP);
+  calibrate();
+  connectWifi();
+  udp.begin(0);
+}
+
+void loop() {
+  uint32_t now = millis();
+
+  if (WiFi.status() != WL_CONNECTED) {          // lost Wi-Fi: try again every few seconds
+    static uint32_t lastTry = 0;
+    if (now - lastTry > 5000) { lastTry = now; connectWifi(); }
+  }
+
+  if (digitalRead(RECAL_PIN) == LOW) {          // BOOT pressed: new baselines
+    calibrate();
+    while (digitalRead(RECAL_PIN) == LOW) delay(10);
+  }
+
+  bool button = TEST_BUTTON_PIN >= 0 && digitalRead(TEST_BUTTON_PIN) == LOW;
+
+  for (int k = 0; k < NUM_PADS; k++) {
+    float raw = readPad(k);
+    change[k] = padChange(k, raw);
+    bool t = touched[k] ? (change[k] > TOUCH_OFF) : (change[k] > TOUCH_ON);
+    if (k == 0 && button) { t = true; change[k] = VALUE_FULL; }
+    if (t != touched[k]) {                       // changed: tell TD right away
+      touched[k] = t;
+      sendTouch(k);
+      Serial.printf("%s %s\n", PAD_ID[k], t ? "TOUCHED" : "released");
+    }
+    if (LED_PIN[k] >= 0) digitalWrite(LED_PIN[k], touched[k] ? HIGH : LOW);
+  }
+
+  if (now - lastSend >= SEND_MS) {
+    lastSend = now;
+    for (int k = 0; k < NUM_PADS; k++) sendValue(k);
+  }
+  if (now - lastBeat >= HEARTBEAT_MS) {
+    lastBeat = now;
+    for (int k = 0; k < NUM_PADS; k++) sendTouch(k);
+  }
+  if (now - lastPrint >= PRINT_MS) {             // tuning help: change per pad (0.20 = 20 %)
+    lastPrint = now;
+    for (int k = 0; k < NUM_PADS; k++) Serial.printf("%s %+.2f%s  ", PAD_ID[k], change[k], touched[k] ? "*" : " ");
+    Serial.println();
+  }
+  delay(5);
+}
