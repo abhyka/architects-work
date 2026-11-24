@@ -29,7 +29,29 @@ def onGetCookLevel(scriptOp):
     return CookLevel.ALWAYS
 
 
+_last_field_key = None
+
+
+def _refresh_fields():
+    """Dust look: rebuild the flow-field textures when the growth exported a new skeleton."""
+    global _last_field_key
+    try:
+        ext = op.Growth.ext.GrowthExt
+        key = (id(ext.segs), tuple(id(x) for x in ext.LayerSegs))
+    except Exception:
+        return
+    if key == _last_field_key:
+        return
+    _last_field_key = key
+    for i in range(3):
+        f = parent.Lines.op('script_field%d' % i)
+        if f is not None:
+            f.cook(force=True)
+
+
 def onCook(scriptOp):
+    if parent.Lines.par.Style.eval() == 'dust':
+        _refresh_fields()
     try:
         segs = op.Growth.ext.GrowthExt.segs
     except Exception:

@@ -255,11 +255,20 @@ class LedsExt:
         img[..., 3] = 1.0
         on = near >= 0
         col = np.full((n, 3), 0.08, np.float32)
-        arr = self.ownerComp.op('null_ledcolors').numpyArray(delayed=True)
-        if arr is not None:
-            col = np.maximum(arr.reshape(-1, 4)[:n, :3], 0.08)  # unlit LEDs stay visible
+        rgb = self._pixelColours()
+        if rgb is not None:
+            col = np.maximum(rgb, 0.08)                         # unlit LEDs stay visible
         img[12:H - 12, on, :3] = col[near[on]][None, :, :]
         scriptOp.copyNumpyArray(np.ascontiguousarray(img, dtype=np.float32))
+
+    def _pixelColours(self):
+        """LED colours (n, 3) from null_out_pixels, already on the CPU. The preview used to
+        read null_ledcolors back from the GPU itself, which stalled the frame (~17 ms)."""
+        pix = self.ownerComp.op('null_out_pixels')
+        n = self.Count
+        if pix is None or pix.numChans < 3 or pix.numSamples != n or n == 0:
+            return None
+        return np.stack([pix['r'].numpyArray(), pix['g'].numpyArray(), pix['b'].numpyArray()], axis=1)
 
     def _preview_floor(self, scriptOp):
         """Top-down view, every LED as a dot in its colour. The fixed background
@@ -295,11 +304,9 @@ class LedsExt:
             self._bg = (key, bg, px, py)
         _, bg, px, py = self._bg
         img = bg.copy()
-        top = self.ownerComp.op('null_ledcolors')
-        arr = top.numpyArray(delayed=True)
-        if arr is not None and n:
-            col = arr.reshape(-1, 4)[:n, :3]
-            col = np.maximum(col, 0.08)                       # unlit LEDs stay visible
+        rgb = self._pixelColours()
+        if rgb is not None and n:
+            col = np.maximum(rgb, 0.08)                       # unlit LEDs stay visible
             for dx in (-1, 0, 1):
                 for dy in (-1, 0, 1):
                     img[py + dy, px + dx, :3] = col

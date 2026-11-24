@@ -16,6 +16,10 @@ and keeps its latest skeleton ready for drawing.
   Reset()    rebuilds the network from scratch (Seed, Maxnodes, canvas size)
   segs       latest skeleton as a (2, MAX_SEGMENTS, 4) float array (see network.export);
              /lines reads it every frame to draw the branches
+  LayerSegs  the same for the BACK LAYERS (fake depth, Depth page): Layers extra quiet idle
+             networks (algo_colonize, not interactive) behind the main one, each off-centre
+             with its own seed, Layer Nodes budget and Layer Speed, so the canvas reads as
+             a deep web; /lines draws them dimmer, softer and slower
   Stats      dict with node/tip/segment/food counts and the last step time in ms
 
 Custom parameters (page Growth): Play, Reset, Speed, Steprate, Maxnodes, Seed,
@@ -40,6 +44,8 @@ class GrowthExt:
         self.visitors = {}      # person id -> {'x': edge x (growth m), 'gen': n, 'strength': s}
         self.retiring = []      # visitor branches whose person left / moved on: [key, x, strength]
         self._gen = 0
+        self.layers = []
+        self.layer_segs = []
         # The first network is built in onInitTD, once the extension is fully attached.
 
     def onInitTD(self):
@@ -59,6 +65,7 @@ class GrowthExt:
             maxn = max(maxn, 12000)
         self.net = Algo(p.Canvasw.eval(), p.Canvash.eval(), maxn, int(p.Seed.eval()))
         self.visitors, self.retiring = {}, []
+        self._buildLayers()
         self._pushLive()
         self.acc = 0.0
         self._export()
@@ -76,6 +83,8 @@ class GrowthExt:
         t0 = time.perf_counter()
         while self.acc >= dt and steps < 3:          # catch up at most 3 steps per frame
             self.net.step(dt * float(p.Speed.eval()))
+            for L in self.layers:                    # back layers: slower, quieter
+                L.step(dt * float(p.Speed.eval()) * float(p.Layerspeed.eval()))
             self.acc -= dt
             steps += 1
         if steps:
@@ -88,7 +97,40 @@ class GrowthExt:
     def Stats(self):
         s = self.net.stats() if self.net else {}
         s['stepMs'] = round(self.stepMs, 2)
+        s['layers'] = [int(L.count) for L in getattr(self, 'layers', [])]
         return s
+
+    @property
+    def LayerSegs(self):
+        return self.layer_segs
+
+    # ------------------------------------------------------------ depth layers
+
+    # back-layer core centres (canvas-relative), so they spread over the canvas
+    LAYER_CENTRES = [(0.28, 0.66), (0.72, 0.34)]
+
+    def _buildLayers(self):
+        p = self.ownerComp.par
+        self.layers = []
+        self.layer_segs = []
+        n = int(p.Layers.eval()) if hasattr(p, 'Layers') else 0
+        Algo = self.ownerComp.op('algo_colonize').module.Algo
+        w, h = float(p.Canvasw.eval()), float(p.Canvash.eval())
+        for i in range(min(n, len(self.LAYER_CENTRES))):
+            L = Algo(w, h, int(p.Layernodes.eval()), int(p.Seed.eval()) + 101 * (i + 1))
+            fx, fy = self.LAYER_CENTRES[i]
+            L.cx, L.cy = fx * w, fy * h                # off-centre core
+            self.layers.append(L)
+
+    def _pushLayers(self):
+        p = self.ownerComp.par
+        for L in self.layers:
+            L.core_r = float(p.Layercore.eval())
+            L.edge_r = max(float(p.Edgereach.eval()), L.core_r + 0.05)
+            L.explore = float(p.Explore.eval())
+            L.smooth = int(p.Smooth.eval()) if hasattr(p, 'Smooth') else 0
+            L.seed_heads = float(p.Seedheads.eval()) * 0.5 if hasattr(p, 'Seedheads') else 0.0
+            L.seed_size = float(p.Seedsize.eval()) if hasattr(p, 'Seedsize') else 1.0
 
     # ------------------------------------------------------------ internal
 
@@ -111,6 +153,10 @@ class GrowthExt:
         if hasattr(p, 'Fronddensity'):
             self.net.frond_density = float(p.Fronddensity.eval())
             self.net.frond_len = float(p.Frondlength.eval())
+        if hasattr(p, 'Layers'):
+            if len(getattr(self, 'layers', [])) != int(p.Layers.eval()):
+                self._buildLayers()                  # layer count changed: rebuild the back layers
+            self._pushLayers()
 
     def _feedDensity(self):
         """Webcam mode: hand the small density image (null_density, row 0 = bottom) to the
@@ -209,3 +255,4 @@ class GrowthExt:
 
     def _export(self):
         self.segs = self.net.export(MAX_SEGMENTS)
+        self.layer_segs = [L.export(MAX_SEGMENTS // 2) for L in getattr(self, 'layers', [])]
