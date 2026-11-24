@@ -12,6 +12,8 @@ Output channels (one sample per segment):
   chan4 sx    length + width (a little overlap so joints have no gaps)
   chan5 sy    width, metres: Tip Width .. Trunk Width by strength
   chan6 bright  Tip Brightness .. Trunk Brightness by strength
+  Seed heads: dots (row 1 kind = 1) are squares of the given diameter at Seed Brightness;
+  stems (kind = 2) are 2 x Tip Width at 0.6 x Seed Brightness.
 
 Cooks every frame (cheap numpy) so it always matches the latest growth step.
 """
@@ -43,13 +45,25 @@ def onCook(scriptOp):
             w = p.Tipwidth + (p.Trunkwidth - p.Tipwidth) * shape
             dx, dy = x1 - x0, y1 - y0
             length = np.hypot(dx, dy)
+            bright = p.Tipbright + (p.Trunkbright - p.Tipbright) * shape
+            kind = segs[1, :n, 2]
+            stem = (kind > 1.5)                               # seed-head stems
+            if stem.any():
+                w = np.where(stem, float(p.Tipwidth) * 2.0, w)
+                bright = np.where(stem, float(p.Seedbright) * 0.6, bright)
+            dot = (kind > 0.5) & (kind < 1.5)                 # seed-head dots
+            if dot.any():
+                size = segs[1, :n, 3]
+                w = np.where(dot, size, w)
+                length = np.where(dot, 0.0, length)
+                bright = np.where(dot, float(p.Seedbright), bright)
             out = np.stack([
                 0.5 * (x0 + x1),
                 0.5 * (y0 + y1),
                 np.degrees(np.arctan2(dy, dx)),
                 length + w,
                 w,
-                p.Tipbright + (p.Trunkbright - p.Tipbright) * shape,
+                bright,
             ]).astype(np.float32)
     scriptOp.copyNumpyArray(out)
     return

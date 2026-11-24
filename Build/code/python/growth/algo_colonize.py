@@ -39,8 +39,8 @@ class Algo(Network):
     TRAIL_WIDTH = (0.04, 0.22)   # sideways scatter of trail food: at the core rim .. at the edge
     TRAIL_FAN = 12          # extra food points fanned out around the goal
     TRAIL_LIFE = 12.0       # seconds before trail food rots
-    JITTER = 0.05           # random wobble added to each step direction, rad
-    MOMENTUM = 0.6          # 0 = turn straight to the food, 1 = never turn (smoothness)
+    JITTER = 0.03           # random wobble added to each step direction, rad (0.05 before the 24 Nov look pass)
+    MOMENTUM = 0.66         # 0 = turn straight to the food, 1 = never turn (0.6 before the 24 Nov look pass; 0.72 curled into loops)
     CORE_SHARE = 0.55       # the core may use at most this share of Max Nodes
     START_ROOTS = 3
     MAX_FOOD = 1200

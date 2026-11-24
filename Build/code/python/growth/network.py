@@ -13,7 +13,12 @@ Network handles:
   - die-back: old branches retract from their tips (leaves) toward the root;
     slowly in the core, quickly near the edge (canvas-relative, see rnorm)
   - thickness: a node carrying many descendants is thick (like a pipe feeding them)
-  - export: every edge as a line segment with a strength at each end, for /lines to draw
+  - export: every edge as a line segment with a strength at each end, for /lines to draw.
+    Two LOOK options (growth COMP, Look page; display only, the network itself is untouched):
+      smooth     passes of smoothing along unbranched stretches, so branches read as long
+                 sweeping arcs instead of 4 cm zig-zags
+      seed_heads share of settled branch tips that get a SEED HEAD: a small fan of stems,
+                 each ending in a dot (reference: baby's breath / umbel clusters)
 """
 
 import math
@@ -266,40 +271,118 @@ class Network:
         s[self.nchild == 0] = 0.0
         return s
 
+    # look (display only); GrowthExt pushes these from the growth COMP's Look page
+    smooth = 2              # smoothing passes along unbranched stretches
+    seed_heads = 0.0        # share of settled tips with a seed head (0 = none)
+    seed_size = 1.0         # seed head size multiplier
+    SEED_AGE = 2.0          # a tip must have been still this long (s) before it flowers
+    SEED_LEN = (0.035, 0.08)   # stem length, m (x seed_size)
+    SEED_DOT = 0.012        # dot diameter, m (x seed_size)
+
+    def display_positions(self):
+        """Node positions smoothed along unbranched stretches (a node with exactly one
+        child moves toward the middle of its parent and child; branch points, roots and
+        tips stay put, so everything stays attached)."""
+        P = self.pos.astype(np.float32).copy()
+        n = int(self.smooth)
+        if n <= 0:
+            return P
+        ids = self.alive_ids()
+        has_par = ids[self.parent[ids] >= 0]
+        only = np.full(len(self.pos), -1, np.int64)
+        only[self.parent[has_par]] = has_par               # for single-child nodes: the child
+        mid = ids[(self.nchild[ids] == 1) & (self.parent[ids] >= 0)]
+        mid = mid[only[mid] >= 0]
+        if len(mid) == 0:
+            return P
+        par, ch = self.parent[mid], only[mid]
+        for _ in range(n):
+            P[mid] = 0.5 * P[mid] + 0.25 * (P[par] + P[ch])
+        return P
+
+    @staticmethod
+    def _hash01(i, k):
+        """Deterministic 0..1 per (node id, k): the same tip always flowers the same way."""
+        x = np.sin(np.asarray(i, np.float64) * 12.9898 + k * 78.233) * 43758.5453
+        return x - np.floor(x)
+
+    def _seed_heads(self, P):
+        """Stems + dots for settled tips. Returns (stem segs (N, 4), dot centres (M, 2))."""
+        if self.seed_heads <= 0.0:
+            return np.zeros((0, 4), np.float32), np.zeros((0, 2), np.float32)
+        ids = self.alive_ids()
+        tips = ids[(self.nchild[ids] == 0) & (self.parent[ids] >= 0)]
+        tips = tips[self.time - self.birth[tips] > self.SEED_AGE]
+        tips = tips[self._hash01(tips, 1) < self.seed_heads]
+        if len(tips) == 0:
+            return np.zeros((0, 4), np.float32), np.zeros((0, 2), np.float32)
+        d = P[tips] - P[self.parent[tips]]
+        base = np.arctan2(d[:, 1], d[:, 0])
+        count = 5 + (self._hash01(tips, 2) * 5).astype(int)           # 5..9 stems
+        stems, dots = [], []
+        lo, hi = self.SEED_LEN
+        for j in range(9):
+            on = count > j
+            if not on.any():
+                break
+            t = tips[on]
+            a = base[on] + (self._hash01(t, 10 + j) * 2.0 - 1.0) * 1.0      # +-57 deg fan
+            ln = (lo + (hi - lo) * self._hash01(t, 30 + j)) * self.seed_size
+            A = P[t]
+            B = A + np.column_stack([np.cos(a), np.sin(a)]) * ln[:, None]
+            stems.append(np.column_stack([A, B]))
+            dots.append(B)
+        return np.concatenate(stems).astype(np.float32), np.concatenate(dots).astype(np.float32)
+
     def export(self, max_segments):
         """Segments for drawing (/lines), as a (2, max_segments, 4) float32 array:
-             row 0: x0, y0, x1, y1      (metres; flows from 0 -> 1, i.e. root -> tip)
-             row 1: s0, s1, 0, 0        (strength at each end; s0 = -1 marks the end of the list)
+             row 0: x0, y0, x1, y1          (metres; flows from 0 -> 1, i.e. root -> tip)
+             row 1: s0, s1, kind, size      (strength at each end; s0 = -1 ends the list;
+                                             kind 0 = line, 1 = dot of diameter `size`,
+                                             2 = seed-head stem)
         Growing tips also get a short segment from their last node to where the tip is now,
         so growth looks continuous instead of jumping one SEG_LEN at a time."""
         out = np.zeros((2, max_segments, 4), np.float32)
         out[1, :, 0] = -1.0
         s = self.strengths()
+        P = self.display_positions()
         ids = self.alive_ids()
         child = ids[self.parent[ids] >= 0]
         par = self.parent[child]
 
-        segs = [np.column_stack([self.pos[par], self.pos[child]])]
-        w = [np.column_stack([s[par], s[child]])]
+        segs = [np.column_stack([P[par], P[child]])]
+        w = [np.column_stack([s[par], s[child], np.zeros(len(child)), np.zeros(len(child))])]
 
         if self.fused:
             f = np.array(sorted(self.fused), np.int64)
-            segs.append(np.column_stack([self.pos[f[:, 0]], self.pos[f[:, 1]]]))
+            segs.append(np.column_stack([P[f[:, 0]], P[f[:, 1]]]))
             sm = np.minimum(s[f[:, 0]], s[f[:, 1]])
-            w.append(np.column_stack([sm, sm]))
+            w.append(np.column_stack([sm, sm, np.zeros(len(f)), np.zeros(len(f))]))
 
-        tip_segs = [(self.pos[t['n']], t['p']) for t in self.tips.values() if 'p' in t]
+        tip_segs = [(P[t['n']], t['p']) for t in self.tips.values() if 'p' in t]
         if tip_segs:
             a = np.array([t[0] for t in tip_segs], np.float32)
             b = np.array([t[1] for t in tip_segs], np.float32)
             segs.append(np.column_stack([a, b]))
-            w.append(np.zeros((len(a), 2), np.float32))
+            w.append(np.zeros((len(a), 4), np.float32))
+
+        stems, dots = self._seed_heads(P)
+        if len(stems):
+            segs.append(stems)
+            sk = np.zeros((len(stems), 4), np.float32)                     # stems: own style in /lines
+            sk[:, 2] = 2.0
+            w.append(sk)
+            segs.append(np.column_stack([dots, dots]))
+            dk = np.zeros((len(dots), 4), np.float32)
+            dk[:, 2] = 1.0
+            dk[:, 3] = self.SEED_DOT * self.seed_size
+            w.append(dk)
 
         segs = np.concatenate(segs)[:max_segments]
         w = np.concatenate(w)[:max_segments]
         n = len(segs)
         out[0, :n] = segs
-        out[1, :n, :2] = w
+        out[1, :n] = w
         self.n_segments = n
         return out
 

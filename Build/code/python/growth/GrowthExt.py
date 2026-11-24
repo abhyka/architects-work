@@ -98,6 +98,11 @@ class GrowthExt:
         self.net.core_r = float(p.Coresize.eval())
         self.net.edge_r = max(float(p.Edgereach.eval()), self.net.core_r + 0.05)
         self.net.explore = float(p.Explore.eval())
+        # look (display only, Look page): smoothing, seed heads
+        if hasattr(p, 'Smooth'):
+            self.net.smooth = int(p.Smooth.eval())
+            self.net.seed_heads = float(p.Seedheads.eval())
+            self.net.seed_size = float(p.Seedsize.eval())
         # reactive: how fast and feathery the connection / visitor branches are (Visitors page),
         # and how far below the canvas they may grow (the tracked area in front of it)
         if hasattr(p, 'Branchspeed'):
