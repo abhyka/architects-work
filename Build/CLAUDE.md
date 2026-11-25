@@ -1,7 +1,7 @@
 # Organic Connections — TouchDesigner build brief (CLAUDE.md)
 
 > Put this file in the root of the TouchDesigner project folder (next to the `.toe`). Claude Code reads it at the start of every session.
-> Last updated: 23 Nov 2026. Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
+> Last updated: 25 Nov 2026 (growth direction: pre-baked network, section 4). Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
 
 ---
 
@@ -55,10 +55,15 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 / (project root)
 ├── CLAUDE.md
 ├── functionality.toe                    # working file (start.toe = earlier look tests)
+├── reference/
+│   └── volumetric-mycelium.html         # web prototype (v1-v4), the visual reference for the main canvas
 ├── code/
 │   ├── glsl/<comp-path>/<dat>.glsl      # shaders, mirrored on the op hierarchy
-│   └── python/<comp-path>/<dat>.py      # extensions, callbacks
+│   ├── python/<comp-path>/<dat>.py      # extensions, callbacks
+│   ├── python/growth/network_gen.py     # network generator (runs outside TD too)
+│   └── data/networks/<venue>/<seed>.npz # pre-baked networks
 ├── config/
+│   ├── venue_poc.json                   # PoC: canvas 4 x 4 m + interaction zone 4 x 3 m (Kinect at 5 m)
 │   ├── venue_barebones.json             # Hall 4 wall 7 x 3 m, touch on canvas
 │   ├── venue_baseline.json              # Hall 4 floor: main canvas 7x7 + tracked area 3x7, K1-K4, H1-H5, 25 m LEDs
 │   ├── venue_bestcase.json              # functionally the same as baseline; 42 m LEDs (more/other hardware)
@@ -95,12 +100,20 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 
 ---
 
-## 4. The growth system — decided: space colonization
+## 4. The growth system — decided: pre-baked network, two renderers (25 Nov 2026)
 
-Chosen after comparing particles, reaction-diffusion, hyphal tips and a fluid background (all parked in git `7f9fc97`; see `docs/decisions.md`). `growth` runs space colonization in Python/numpy (`code/python/growth/`): a dense core in the middle, explorer branches that reach for the canvas edges and retract (canvas-relative). Experiments in the same COMP (Mode menu): **keystone connections** (four food sources joined by feathery veins) and **webcam** (grows into a camera density image; TD input chain prepared in `build_webcam.py`, not yet run). Reaction-diffusion is a *movement* reference only.
+**Direction:** the web prototype `reference/volumetric-mycelium.html` (open with `#v2` / `#v4`; browser hooks `__dbg.buildSeed(n)`, `__dbg.net`, `__dbg.setGrow(t)`, `__dbg.setMode('hold')`, `__dbg.setView('top')`, `__dbg.setOrtho(true)`). A **network skeleton** (hubs, traced links with loops, side hyphae, twigs, flower nodes, a birth time on every point) is **generated on the CPU and pre-baked** (`code/python/growth/network_gen.py` → `code/data/networks/<venue>/<seed>.npz`); growing, signals and particles run on the **GPU** from that data. Two renderers on the same core: **v2 · Network** (lines + flower nodes) and **v4 · Growing field** (particles). **Plan, data layout and phases P0–P8: `docs/td-port-plan-v2-v4.md`** (its "Adapted to this project" section wins over the rest of the plan).
+
+Project-specific rules (Halim, 25 Nov):
+- **Keystones are config-driven** (position, `size`, any count) and are fixed hubs of the baked network.
+- **Touch rules stay** (`NetworkExt`): a strand is baked between every keystone pair, each with its own growth clock driven by the connection strengths.
+- **Main canvas:** a long **pre-rendered idle loop** + live keystone / visitor strands on top, from the same baked network. **Interaction zone:** feet visuals only (pre-baked growth animations, rotated toward the canvas as people move).
+- PoC size: `venue_poc.json` (canvas 4 × 4 m, zone 4 × 3 m).
+
+The current `growth` (live space colonization in Python, `reactive` mode, back layers) and `lines` (Dust / Lines styles) stay running until the new core replaces them.
 
 Requirements:
-- Branches must **grow toward targets** (nearest keystone/touch), **connect** between active points, and **shrink back** (reverse growth or decay) on release.
+- Branches must **grow toward targets** (keystones), **connect** between active points, and **shrink back** on release.
 - Idle mode loops forever without drifting into mush or going blank.
 - Resolution-independent; runs at 60 fps on one show machine.
 - During development we're on **TD Non-Commercial (max 1280 × 1280)**. Build at that size; nothing should assume a final resolution. Licence question (Educational vs Commercial) is pending with Derivative.
@@ -141,3 +154,6 @@ Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, 
 - Rear projection on the vertical canvas: how does touch get detected through/on it (IR frame, depth camera behind, capacitive film)?
 - Performance budget on the chosen show PC.
 - TouchDesigner licence tier (pending Derivative's reply).
+- Which renderer is the show default (v2 lines or v4 particles), or both per hall / state.
+- Pre-baked data + live strands vs fully pre-rendered clips for interactions (try the first, decide on the results).
+- 3D textures from a Script TOP (v4 free-particle field) and POP availability in our TD build (port plan section 4).
