@@ -28,6 +28,8 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   ring_a / ring_b / ring_c   feet ring variants (local: person at 0, front = -z): x y z birth /
                              x y z birth / level seed kind variant; variant v at v * ring_block[0]
   ring_dots_a / _c           ring flower dots: x y z birth / size seed kind variant (block ring_block[1])
+  field_a / field_b (nz, ny, nx, 4)  v4 attraction field (bakeField): vector to the nearest
+                             skeleton point + its birth / flow direction + weight
   ring_meta        (n, 4)    per variant: birth at the front, radius, max birth, segments
   visitor_anchors  (V, 3)    visitor start points, a grid across the interaction zone (z > H.z);
                              their strands are strand_pairs ('V000', 'H<hub>') ... after the
@@ -157,6 +159,9 @@ def pack(net, H, canvas, venue, seed, settings):
         out['ring_meta'] = np.asarray(meta, f32)          # T_front, R, max birth, segments
         out['ring_block'] = np.asarray((rb, db), np.int32)
 
+    fa, fb = field(net, H)
+    out['field_a'], out['field_b'] = fa, fb           # (nz, ny, nx, 4): v4 free particles
+
     out['meta_H'] = np.asarray(H, f32)
     out['meta_canvas'] = np.asarray(canvas, f32)
     out['meta_seed'] = np.int64(seed)
@@ -164,6 +169,45 @@ def pack(net, H, canvas, venue, seed, settings):
     out['meta_settings'] = np.asarray(json.dumps(settings))
     out['max_birth'] = np.float32(net['maxBirth'])
     return out
+
+
+def field(net, H, cs=0.065):
+    """The prototype's bakeField() for v4's free particles: a 3D grid over the container
+    (cell cs m) where every cell holds the vector to the nearest skeleton point and that
+    point's birth (field_a: dx dy dz birth) and the skeleton's flow direction + weight
+    (field_b: tx ty tz w; links w 1, hyphae w 0.6, every 2nd hypha point). Returned as
+    (nz, ny, nx, 4) float32 arrays. Exact nearest point (the prototype searches 0.3 m
+    buckets first, which gives the same answer near the network)."""
+    pts, tan, bir = [], [], []
+
+    def add(pa, w, step):
+        p, b = pa['p'], pa['b']
+        for i in range(0, len(p), step):
+            i0, i1 = max(0, i - 1), min(len(p) - 1, i + 1)
+            t = np.subtract(p[i1], p[i0])
+            t = t / (np.linalg.norm(t) or 1.0)
+            if b[i1] < b[i0]:
+                t = -t
+            pts.append(p[i]); tan.append((t[0], t[1], t[2], w)); bir.append(b[i])
+    for pa in net['paths']:
+        add(pa, 1.0, 1)
+    for pa in net['v2'].get('hy', []):
+        add(pa, 0.6, 2)
+    P = np.asarray(pts, np.float32)
+    nx = int(np.ceil(2 * H[0] / cs)); ny = max(4, int(np.ceil(2 * H[1] / cs))); nz = int(np.ceil(2 * H[2] / cs))
+    gx = -H[0] + (np.arange(nx) + .5) * 2 * H[0] / nx
+    gy = -H[1] + (np.arange(ny) + .5) * 2 * H[1] / ny
+    gz = -H[2] + (np.arange(nz) + .5) * 2 * H[2] / nz
+    C = np.stack(np.meshgrid(gz, gy, gx, indexing='ij'), -1)[..., ::-1].reshape(-1, 3).astype(np.float32)
+    best = np.empty(len(C), np.int64)
+    pp = (P ** 2).sum(1)
+    for s in range(0, len(C), 4096):
+        c = C[s:s + 4096]
+        d = pp[None, :] - 2 * c @ P.T
+        best[s:s + 4096] = d.argmin(1)
+    A = np.concatenate([P[best] - C, np.asarray(bir, np.float32)[best, None]], 1)
+    B = np.asarray(tan, np.float32)[best]
+    return A.reshape(nz, ny, nx, 4).astype(np.float32), B.reshape(nz, ny, nx, 4).astype(np.float32)
 
 
 def _side(p0, p1):

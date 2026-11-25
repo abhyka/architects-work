@@ -47,7 +47,8 @@ Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
                    3 gather 4 shrink), mode_time, scatter, seed, time (s, wraps hourly),
                    hx hy hz (meta_H, container half size), visitors (claimed anchors),
-                   ring_seg ring_dot (feet ring block sizes, for render_v2)
+                   ring_seg ring_dot (feet ring block sizes, for render_v2), fx fy fz (v4 field
+                   cells), npts (skeleton points, v4 bound particles)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
                    visitor strands) ga, gb, fade (opacity, 1 for keystone strands), hide
                    (birth units hidden from end a: the part inside a feet ring), T, strength
@@ -68,7 +69,7 @@ import numpy as np
 
 MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 'time',
-               'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot')
+               'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot', 'fx', 'fy', 'fz', 'npts')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
 DUST_SLOTS = 16         # strands that can carry dust at once (render_v2 draws 3000 specks each)
 RING_SLOTS = 12         # feet rings on screen at once (render_v2 mat_rings / mat_ringdots)
@@ -125,6 +126,10 @@ class ClockExt:
                                      'ox': 0.0, 'oz': 0.0,
                                      'visitor': str(pa).startswith('V')})
         self._cookChops()
+        # v4: bound particles index the skeleton, so put them back on the new one (as the
+        # prototype's bakeBound); one frame later, once the new textures are up
+        run("o = op('/project1/render_v4/feedback_bound')\nif o is not None: o.par.resetpulse.pulse()",
+            delayFrames=2)
 
     def SetMode(self, name):
         if name not in MODES:
@@ -161,7 +166,8 @@ class ClockExt:
             vals = (self.grow_t, self._max_birth(), MODES.index(self.mode), self.mode_t, self.scat,
                     int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2],
                     len(set(self.claims.values())),
-                    *(self._arrays().get('ring_block', (0, 0))))
+                    *(self._arrays().get('ring_block', (0, 0))),
+                    *self._fieldDims(), len(self._arrays().get('pts', ())))
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
@@ -413,6 +419,10 @@ class ClockExt:
             if len(idx):
                 out[k] = (int(idx[0]), len(idx) // 3)
         return out
+
+    def _fieldDims(self):
+        f = self._arrays().get('field_a')
+        return (f.shape[2], f.shape[1], f.shape[0]) if f is not None and f.ndim == 4 else (0, 0, 0)
 
     def _arrays(self):
         try:

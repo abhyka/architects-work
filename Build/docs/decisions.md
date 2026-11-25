@@ -436,3 +436,22 @@
 - **Follow Margin** is now 0.5 m (was 0.35): with the drag, a branch can stretch further before a new one is needed. When they do switch, the new branch grows straight out of the already-closed ring, and the old one fades.
 - **Checked** with the stub walkers: the ring is 0.00 m from a standing person and 0.08–0.15 m behind a walking one. One walker crossed ~2 m and switched branch three times (28 → 53 → 77 → 102) under one continuous ring. Crop: `media/stills/2026-11-25_feet_rings_follow.png`. 60 fps, no errors.
 - **To check with real people (Kinect):** tracking noise may make the rings wobble; Ring Follow lower = calmer but more lag.
+
+## 2026-11-25 — v4 "Growing field" as a second renderer (P5–P6)
+- **Halim:** add the next version (v4) as a separate node, so both can be compared and tested.
+- **Built:** `render_v4` COMP (`op.RenderV4`, V4 page), a port of the prototype's v4 on the same `growth` core:
+  - **Bound particles** (prototype BUPD / BVS): each rides the skeleton (`pts` / `info`) at 5–19 points/s, offset within the strand thickness, visible once the growth has passed, bright at the growing tip.
+  - **Free particles** (PUPD / PVS, v4 settings): they drift on noise. Near grown strands, a share of them (Definition × 0.45) is pulled onto the strand and flows along it, steered by a **baked attraction field** (`bake_bank.field`: per 6.5 cm cell, the vector to the nearest skeleton point + its birth / flow direction).
+  - **Trails:** both draw into a buffer that fades by Trails (0.82) each frame, then the same glow + tone curve as v2.
+  - **Strands and rings** on top with v2's layers (no trails), so the interaction looks the same in both and the comparison is about the idle network. The interaction zone stays v2's.
+  - **Switch:** `loop` Source **v4** next to **v2** (default v2). Only the chosen renderer draws.
+- **Implementation notes:**
+  - **State:** particle state lives in float textures updated by GLSL TOPs with feedback.
+  - **Reset:** the bound particles are reset on every network load (they index the skeleton). The respawn marker is an all-zero state, because the Constant TOP feeding the reset can't hold the prototype's −1.
+  - **Field texture:** the field is a 2D image with the horizontal slices **tiled in a grid** (trilinear by hand in the shader). A tall stack of slices would pass the 1280 px Non-Commercial limit on larger canvases (7 × 5 m: 1463 px); tiled it's 540 × 308.
+- **Side-by-side check:** the prototype's own network (seed 123, floor) in TD and in the browser, top view: the same network as soft particle bands with bright points where strands end (that clustering is the prototype's free particles too, once they have gathered for a while). `media/stills/2026-11-25_v4_td_seed123_floor.png` vs `…_v4_web_….jpg`.
+- **Performance (dev Mac, PoC 1280²):**
+  - At the prototype's counts (458k particles) v4 ran at ~33–43 fps.
+  - Fixes: particles drawn as **point sprites** (one vertex each instead of a quad); the free particles' brightness computed once in the update shader (second output buffer) instead of two trilinear field lookups per particle while drawing; **Particle Density** 0.6 by default (≈ 275k particles, gain scaled so the look holds); the unused renderer doesn't draw (both were running: v2 had dropped to 38 fps).
+  - Now v2 ≈ 55 and v4 ≈ 53 fps average, with occasional single-frame dips in both. The show PC (P8) decides the final density.
+- **Not ported:** the prototype's v4 touch slots and signals (signals were dropped from the project); the free particles' touch swirl.

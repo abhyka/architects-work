@@ -95,7 +95,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 
 | Output | What |
 | --- | --- |
-| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque. Source: **v2** (default: `op.RenderV2` `null_out_v2` live, idle web + keystone strands), movie (the pre-rendered loop, later), noise / off (stubs). Brightness 1 |
+| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque. Source: **v2** (default: `op.RenderV2` `null_out_v2` live), **v4** (`op.RenderV4` `null_out_v4` live: particles), movie (the pre-rendered loop, later), noise / off (stubs). Brightness 1 |
 
 ## Experience states — `op.State`
 
@@ -132,13 +132,14 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 | `null_out_part_a` / `_b` | v2 dust specks riding the links (made on load): path start, path length, u0, speed / offset x, y, z, seed |
 | `null_out_strand_a` / `_b` | strand segments (keystone pairs, then visitor strands): x, y, z, sA (birth units from end a) at start / end. The main strand (level 0) is stored 3× per segment (offsets 0, ±6 mm), drawn like the web's links |
 | `null_out_strand_c` | sB at start, sB at end, strand index (row in `strand_pairs`), level (0 strand, 1 hypha) |
+| `null_out_field_a` / `_b` | v4 attraction field, (nz, ny, nx) cells of 6.5 cm over the container; the ny horizontal slices tiled in a grid of ceil(√ny) columns (cell (x, y, z) at texel ((y mod cols)·nx + x, (y div cols)·nz + z)): vector to the nearest skeleton point + its birth / flow direction + weight (links 1, hyphae 0.6) |
 | `null_out_net` (table) | `key, value`: file, seed, venue, max_birth, counts, `strand_pairs` (e.g. `K1-K2 …`, strand index order), `strand_T`, H, canvas |
 
 **Clocks (P3, `ClockExt`, Clock page).** No Python per frame in the renderers: they read these.
 
 | Output | Channels |
 | --- | --- |
-| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size), `visitors` (claimed visitor anchors), `ring_seg`, `ring_dot` (feet ring block sizes) |
+| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size), `visitors` (claimed visitor anchors), `ring_seg`, `ring_dot` (feet ring block sizes), `fx`, `fy`, `fz` (v4 field cells), `npts` (skeleton points) |
 | `null_out_strands` (CHOP, 1 sample per strand, `strand_pairs` order) | `ga`, `gb` (birth units grown from end a / b; a strand point shows where sA ≤ ga or sB ≤ gb; −1 = nothing), `fade` (opacity 0–1; always 1 for keystone strands), `hide` (birth units hidden from end a: the part inside a feet ring; 0 for keystone strands), `T`, `strength`. The renderers read the first four as a vec4 texture buffer |
 | `null_out_rings_a` / `_b` (CHOP, 12 samples, newest first) | feet ring slots, one per person: `x`, `y`, `z` (the person's smoothed position, generator frame), `angle` (radians: the ring's front, local −z, turned along the branch) / `variant`, `g` (ring clock, birth units), `fade`, `active` |
 | `null_out_ring_a` / `_b` / `_c`, `null_out_ring_dots_a` / `_c` (TOPs) | feet ring variants in local coordinates (visitor at 0, front −z): x y z birth / level, seed, kind, variant; variant v at v × `ring_seg` segments (v × `ring_dot` dots), padding birth 1e9 |
@@ -163,6 +164,19 @@ orthographic, covering the main canvas (back wall at the top of the image).
 - Depth (25 Nov): **Perspective** 0.6 (0 = orthographic; the camera comes closer and widens its angle so the mid plane still fills the canvas), **Camera Drift** 2.5° at **Drift Speed** 2 cycles/min (parallax), **Depth Blur** 12 px (the deep half of the volume is rendered separately at half size and blurred, blended smoothly by height; 0 = off).
 - The two toggles are there to render the **idle loop** (idle only) and the **live strands** (strands only) separately.
 - `null_out_zone` (TOP, tracked area output resolution): the same strands seen over the interaction zone, so visitor branches start at people's feet. `cam_zone` has the **same eye** as the canvas camera (height, lens, drift) with its view window shifted down onto the zone (Window Y = −(zone centre − canvas centre) / zone depth), so a branch crossing the boundary lines up between the two projectors. Same near/deep layers and glow as the canvas; draws only the strands. Vignette is 0 by default (it would darken both surfaces along the seam).
+
+## v4 renderer — `op.RenderV4` (P5–P6)
+
+The prototype's v4 "Growing field" on the same core: the idle network as particles with
+trails. Uses `op.Growth` textures + clocks and `op.RenderV2`'s cameras (perspective, drift).
+
+| Output | What |
+| --- | --- |
+| `null_out_v4` (TOP, main canvas output resolution) | **bound particles** riding the skeleton (`null_out_pts` / `_info`; shown once the growth has passed, bright at the growing tip) + **free particles** drifting through the volume, pulled onto grown strands by the baked attraction field (`null_out_field_a` / `_b`), both as 1–2 px point sprites into a fading **trail** buffer; keystone / visitor strands and feet rings drawn on top with `op.RenderV2`'s layers (no trails); same glow + tone curve as v2 |
+
+- V4 page: Bound / Free particles, Keystone / Visitor Strands (on / off), Trails 0.82, Particles 0.5, Definition 0.6 (share of free particles that follow strands = × 0.45), Strand Thickness 0.12 m, Depth Fog 0.85, Noise Scale 1.6, Glow 0.55, Vignette 0, **Particle Density** 0.6 (1 = the prototype's 196 608 bound + 262 144 free; gain is divided by it so the look holds).
+- Particle state lives in float textures updated each frame by GLSL TOPs with feedback (`glsl_bound_update`: u along the skeleton + offset; `glsl_free_update`: position + life, plus a second buffer with each particle's brightness on a strand). A new network resets the bound particles (they index the skeleton).
+- Only the renderer chosen in `op.Loop` Source draws (Render TOPs' Render switch), so the other costs nothing. The interaction zone stays the v2 zone image (`op.RenderV2` `null_out_zone`).
 
 ## Layers per surface (bottom → top)
 
