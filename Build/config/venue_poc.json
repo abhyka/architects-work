@@ -44,10 +44,38 @@
     "note": "interaction zone = Kinect depth tracking area"
   },
   "keystones": [
-    {"id": "K1", "x": 0.85, "y": 0.80, "height": 0.95, "size": 0.25, "label": "K1"},
-    {"id": "K2", "x": 3.10, "y": 1.05, "height": 0.95, "size": 0.25, "label": "K2"},
-    {"id": "K3", "x": 1.15, "y": 3.05, "height": 0.95, "size": 0.25, "label": "K3"},
-    {"id": "K4", "x": 3.05, "y": 3.20, "height": 0.95, "size": 0.25, "label": "K4"}
+    {
+      "id": "K1",
+      "x": 0.85,
+      "y": 0.8,
+      "height": 0.95,
+      "size": 0.25,
+      "label": "K1"
+    },
+    {
+      "id": "K2",
+      "x": 3.1,
+      "y": 1.05,
+      "height": 0.95,
+      "size": 0.25,
+      "label": "K2"
+    },
+    {
+      "id": "K3",
+      "x": 1.15,
+      "y": 3.05,
+      "height": 0.95,
+      "size": 0.25,
+      "label": "K3"
+    },
+    {
+      "id": "K4",
+      "x": 3.05,
+      "y": 3.2,
+      "height": 0.95,
+      "size": 0.25,
+      "label": "K4"
+    }
   ],
   "hanging_stones": [],
   "leds": {
@@ -62,7 +90,20 @@
     "mount": "overhead",
     "height_m": 5.0,
     "track_distance_m": 4.0,
-    "fov_deg": [57.0, 43.0]
+    "fov_deg": [
+      57.0,
+      43.0
+    ]
   },
-  "rig_height": 5.0
+  "rig_height": 5.0,
+  "network": {
+    "note": "generator settings for the pre-baked network (code/python/growth/network_gen.py); picked 25 Nov 2026 from contact sheets B + H",
+    "nodes": 20,
+    "conn": 0.35,
+    "branch": 0.3,
+    "twigs": 0.25,
+    "umbel": 0.5,
+    "fscale": 1.6,
+    "thickness": 1.2
+  }
 }
