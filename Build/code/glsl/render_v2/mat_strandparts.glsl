@@ -6,7 +6,7 @@
 // start + 3j); a speck shows only where that point has grown (sA <= ga or sB <= gb).
 #include "v2_common"
 uniform sampler2D sStrandA, sStrandB, sStrandC;
-uniform samplerBuffer uStrands;   // ga, gb, fade, T per strand
+uniform samplerBuffer uStrands;   // ga, gb, fade, hide per strand
 uniform samplerBuffer uDust;      // start, nseg, strand, active per slot
 uniform float uStrandGain;
 
@@ -31,7 +31,7 @@ void main() {
     vec4 B = texelFetch(sStrandB, TexAt(s), 0);
     vec4 C = texelFetch(sStrandC, TexAt(s), 0);
     float sA = mix(A.w, B.w, f), sB = mix(C.x, C.y, f);
-    bool grown = (K.x >= 0. && sA <= K.x) || (K.y >= 0. && sB <= K.y);
+    bool grown = ((K.x >= 0. && sA <= K.x) || (K.y >= 0. && sB <= K.y)) && sA >= K.w;
     // offset like the prototype's particles: 70 % within 1.5 cm, the rest 1.5-6 cm
     float r = Hash(fi + 3.1) < .7 ? Hash(fi + 4.3) * .015 : mix(.015, .06, Hash(fi + 5.9));
     vec3 dir = normalize(vec3(Hash(fi + 6.1), Hash(fi + 7.7), Hash(fi + 8.3)) - .5 + 1e-4);

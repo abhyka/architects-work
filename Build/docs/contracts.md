@@ -138,13 +138,16 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 
 | Output | Channels |
 | --- | --- |
-| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size), `visitors` (claimed visitor anchors) |
-| `null_out_strands` (CHOP, 1 sample per strand, `strand_pairs` order) | `ga`, `gb` (birth units grown from end a / b; a strand point shows where sA ≤ ga or sB ≤ gb; −1 = nothing), `fade` (opacity 0–1; always 1 for keystone strands), `T`, `strength`. The renderers read the first four as a vec4 texture buffer |
+| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size), `visitors` (claimed visitor anchors), `ring_seg`, `ring_dot` (feet ring block sizes) |
+| `null_out_strands` (CHOP, 1 sample per strand, `strand_pairs` order) | `ga`, `gb` (birth units grown from end a / b; a strand point shows where sA ≤ ga or sB ≤ gb; −1 = nothing), `fade` (opacity 0–1; always 1 for keystone strands), `hide` (birth units hidden from end a: the part inside a feet ring; 0 for keystone strands), `T`, `strength`. The renderers read the first four as a vec4 texture buffer |
+| `null_out_rings_a` / `_b` (CHOP, 12 samples, newest first) | feet ring slots: `x`, `y`, `z` (visitor point, generator frame), `angle` (radians: the ring's front, local −z, turned along the branch) / `variant`, `g` (ring clock, birth units), `fade`, `active` |
+| `null_out_ring_a` / `_b` / `_c`, `null_out_ring_dots_a` / `_c` (TOPs) | feet ring variants in local coordinates (visitor at 0, front −z): x y z birth / level, seed, kind, variant; variant v at v × `ring_seg` segments (v × `ring_dot` dots), padding birth 1e9 |
 | `null_out_dust` (CHOP, 16 samples) | dust slots for the strands that are grown now (most grown first): `start` (first main-strand segment), `nseg` (segment j is at start + 3j), `strand`, `active` |
 
 - Idle cycle: grow → hold → shrink → next network of the bank → grow (Auto Cycle, Speed, Hold Time, Shrink Factor, Cycle Bank). With **Scatter** on (off by default): grow → hold → scatter → gather → hold → shrink.
 - Strands from `op.Network` connections: reach a→b at strength s → ga = s·T; pair → ga = gb = s·T/2. A growing pair never pulls a side back; otherwise a side slides back at most at Network Shrink Speed.
 - **Visitor strands** (Visitors page): after the keystone pairs, `strand_pairs` holds `('V000', 'H<hub>')` …, one per point of a grid across the **interaction zone** (`visitor_anchors`, every `network.visitor_spacing` m = 0.33 on the PoC: 12 × 9 = 108; at the top of the volume, at the visitors' feet). Each runs from that point across the canvas edge to the hub nearest to where it enters the canvas, at least `network.visitor_reach` m inside (PoC 1.2). Every person in `op.Tracking` `null_out_people` claims the grid point under their feet (switches only when another is **Follow Margin** 0.35 m closer). A claimed strand grows from the feet at **Visitor Speed** 1.2 birth units/s and keeps growing while they stay, up to its hub; unclaimed it keeps its length and **fades out** over **Fade Time** 3 s, then resets (claimed again while fading: fades back in and grows on). ga = grown length, gb = −1, strength = ga / T. `null_out_clock` `visitors` = claimed points. Drawn by `op.RenderV2` on both surfaces (canvas part in `null_out_v2`, zone part in `null_out_zone`).
+- **Feet rings** (Halim, 25 Nov): a new visitor first gets a **ring of mycelium around their feet** (one of `network.feet_rings` = 6 baked variants, radius 0.27–0.34 m, `network_gen.feet_ring`), turned so its front points where their branch leaves. It grows from the back around both sides at **Ring Speed** 1.5 birth units/s; when the halves meet at the front (~1.3 s) the branch starts there (its part inside the ring is hidden). It fades out with the branch. Drawn by `op.RenderV2` (`geo_rings`, `geo_ringdots`) in the zone render (and on the canvas if a ring reaches it). The old stub rings + heading pointer are now `op.Feet` Visual **stub** (default **off**).
 
 ## v2 renderer — `op.RenderV2` (P4)
 
@@ -163,7 +166,7 @@ orthographic, covering the main canvas (back wall at the top of the image).
 ## Layers per surface (bottom → top)
 
 - **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)
-- **tracked_area:** `op.RenderV2` `null_out_zone` (visitor strands from people's feet) → `null_out_feet` (F2) (pre-baked feet growth clips to come)
+- **tracked_area:** `op.RenderV2` `null_out_zone` (feet rings + visitor strands) → `null_out_feet` (F2: Visual off by default, stub rings for debugging)
 
 Composited in the output COMP (`/project1/output`, `op.Output`), one output TOP per surface.
 The loop stays darker / lower in contrast so the network reads.

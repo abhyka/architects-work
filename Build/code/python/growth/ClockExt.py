@@ -31,14 +31,21 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    to its hub. Unclaimed it keeps its length and FADES OUT over Fade Time s (Halim, 25 Nov:
    fade instead of shrink), then resets; claimed again while fading, it fades back in and
    grows on. ga = grown length, strength = ga / T, fade = opacity 0..1.
+   Feet ring (Halim, 25 Nov): a new visitor first gets a ring of mycelium around their feet
+   (a random baked variant, network_gen.feet_ring), turned so its front points where their
+   branch leaves; it grows from the back around both sides at Ring Speed, and when the
+   halves meet at the front the branch starts there (the part inside the ring is hidden:
+   hide = ring radius / VEL0). null_out_rings_a / _b (RING_SLOTS samples, newest first):
+   x y z angle / variant g fade active.
 
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
                    3 gather 4 shrink), mode_time, scatter, seed, time (s, wraps hourly),
-                   hx hy hz (meta_H, container half size), visitors (claimed anchors)
+                   hx hy hz (meta_H, container half size), visitors (claimed anchors),
+                   ring_seg ring_dot (feet ring block sizes, for render_v2)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
-                   visitor strands) ga, gb, fade (opacity, 1 for keystone strands), T,
-                   strength
+                   visitor strands) ga, gb, fade (opacity, 1 for keystone strands), hide
+                   (birth units hidden from end a: the part inside a feet ring), T, strength
   null_out_dust    (CHOP, DUST_SLOTS samples) dust slots for the strands that are grown now
                    (most grown first): start (first main-strand segment in the strand
                    textures), nseg (main-strand segments; stored 3x, so segment j is at
@@ -54,9 +61,11 @@ import numpy as np
 
 MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 'time',
-               'hx', 'hy', 'hz', 'visitors')
+               'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
 DUST_SLOTS = 16         # strands that can carry dust at once (render_v2 draws 3000 specks each)
+RING_SLOTS = 12         # feet rings on screen at once (render_v2 mat_rings / mat_ringdots)
+VEL0 = 0.55             # network_gen: metres per birth unit
 
 
 class ClockExt:
@@ -100,7 +109,8 @@ class ClockExt:
         if a and 'strand_pairs' in a:
             for (pa, pb), T in zip(a['strand_pairs'], a['strand_T']):
                 self.strands.append({'a': str(pa), 'b': str(pb), 'T': float(T),
-                                     'ga': -1.0, 'gb': -1.0, 'fade': 1.0, 'strength': 0.0, 'pair': 0.0,
+                                     'ga': -1.0, 'gb': -1.0, 'fade': 1.0, 'hide': 0.0, 'strength': 0.0, 'pair': 0.0,
+                                     'ring': -1.0, 'variant': 0, 'angle': 0.0, 'born': 0.0,
                                      'visitor': str(pa).startswith('V')})
         self._cookChops()
 
@@ -138,10 +148,18 @@ class ClockExt:
             H = self._arrays().get('meta_H', (2.0, 0.6, 2.0))
             vals = (self.grow_t, self._max_birth(), MODES.index(self.mode), self.mode_t, self.scat,
                     int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2],
-                    len(set(self.claims.values())))
+                    len(set(self.claims.values())),
+                    *(self._arrays().get('ring_block', (0, 0))))
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
+        elif scriptOp.name in ('script_rings_a', 'script_rings_b'):
+            rows = self._ringSlots()
+            scriptOp.numSamples = RING_SLOTS
+            names = ('x', 'y', 'z', 'angle') if scriptOp.name.endswith('_a') else ('variant', 'g', 'fade', 'active')
+            for c, name in enumerate(names):
+                off = 0 if scriptOp.name.endswith('_a') else 4
+                scriptOp.appendChan(name).vals = [float(r[off + c]) for r in rows]
         elif scriptOp.name == 'script_dust':
             grown = sorted((i for i, s in enumerate(self.strands) if s['ga'] > 0 or s['gb'] > 0),
                            key=lambda i: -max(self.strands[i]['ga'], self.strands[i]['gb']))[:DUST_SLOTS]
@@ -154,7 +172,7 @@ class ClockExt:
         else:                                        # script_strands
             n = len(self.strands)
             scriptOp.numSamples = max(n, 1)
-            for k in ('ga', 'gb', 'fade', 'T', 'strength'):
+            for k in ('ga', 'gb', 'fade', 'hide', 'T', 'strength'):
                 c = scriptOp.appendChan(k)
                 c.vals = [s[k] for s in self.strands] if n else [-1.0]
 
@@ -269,20 +287,68 @@ class ClockExt:
         else:
             self.claims = {}
         up = float(p.Visitorspeed.eval())
+        rspeed = float(p.Ringspeed.eval())
         fade_out = dt / max(float(p.Fadetime.eval()), 0.05)
+        meta = a.get('ring_meta')
         for k, i in enumerate(vis):
             s = self.strands[i]
             g = max(s['ga'], 0.0)
             if k in claimed:
-                g = min(s['T'], g + up * dt)
+                if s['ring'] < 0:                                    # a new visitor here: new ring
+                    self._startRing(s, k, meta, anchors)
                 s['fade'] = min(1.0, s['fade'] + dt * 2.0)          # back in within 0.5 s
-            elif g > 0:
-                s['fade'] -= fade_out                                # keep the length, fade out
+                s['ring'] += rspeed * dt
+                front = float(meta[s['variant']][0]) if meta is not None else 0.0
+                if s['ring'] >= front:                               # ring closed: the branch grows
+                    g = min(s['T'], max(g, s['hide']) + up * dt)
+            elif g > 0 or s['ring'] >= 0:
+                s['fade'] -= fade_out                                # keep everything, fade out
                 if s['fade'] <= 0:
-                    g, s['fade'] = 0.0, 1.0                          # gone: reset
+                    g, s['fade'], s['ring'] = 0.0, 1.0, -1.0        # gone: reset
             s['ga'] = g if g > 0 else -1.0
             s['gb'] = -1.0
             s['strength'] = g / s['T'] if s['T'] > 0 else 0.0
+
+    def _startRing(self, s, k, meta, anchors):
+        """A random ring variant at this visitor point, turned so its front (local -z) points
+        where the branch leaves the ring; the branch inside the ring is hidden."""
+        import random
+        nvar = len(meta) if meta is not None else 1
+        s['variant'] = random.randrange(nvar)
+        R = float(meta[s['variant']][1]) if meta is not None else 0.3
+        s['hide'] = R / VEL0
+        s['ring'] = 0.0
+        self._ringSerial = getattr(self, '_ringSerial', 0) + 1
+        s['born'] = self._ringSerial
+        # exit direction: the main strand point at sA ~ hide, seen from the visitor point
+        a = self._arrays()
+        sa = a.get('strand_a')
+        i = self.strands.index(s)
+        st, n = self.main[i] if i < len(self.main) else (0, 0)
+        A = anchors[k]
+        dx, dz = 0.0, -1.0
+        if sa is not None and n:
+            seg = sa[st:st + 3 * n:3]
+            j = int(np.searchsorted(seg[:, 3], s['hide']))
+            j = min(max(j, 0), len(seg) - 1)
+            dx, dz = float(seg[j, 0] - A[0]), float(seg[j, 2] - A[2])
+            L = math.hypot(dx, dz) or 1.0
+            dx, dz = dx / L, dz / L
+        s['angle'] = math.atan2(-dx, -dz)                            # local -z -> (dx, dz)
+
+    def _ringSlots(self):
+        """Up to RING_SLOTS visible rings (newest first): x y z angle, variant g fade active."""
+        a = self._arrays()
+        anchors = a.get('visitor_anchors')
+        vis = [s for s in self.strands if s['visitor']]
+        live = [(k, s) for k, s in enumerate(vis) if s['ring'] >= 0]
+        live.sort(key=lambda ks: -ks[1]['born'])
+        rows = []
+        for k, s in live[:RING_SLOTS]:
+            A = anchors[k]
+            rows.append((A[0], A[1], A[2], s['angle'], s['variant'], s['ring'], s['fade'], 1))
+        rows += [(0, 0, 0, 0, 0, -1, 0, 0)] * (RING_SLOTS - len(rows))
+        return rows
 
     # ------------------------------------------------------------ helpers
 
@@ -319,7 +385,7 @@ class ClockExt:
         return float(mb) if mb is not None else 0.0
 
     def _cookChops(self):
-        for n in ('script_clock', 'script_strands', 'script_dust'):
+        for n in ('script_clock', 'script_strands', 'script_dust', 'script_rings_a', 'script_rings_b'):
             o = self.ownerComp.op(n)
             if o is not None:
                 o.cook(force=True)

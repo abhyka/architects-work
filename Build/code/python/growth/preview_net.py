@@ -31,6 +31,7 @@ def venue_network(venue):
     n = dict(v.get('network', {}))
     n.pop('note', None)
     n.pop('visitor_spacing', None)
+    n.pop('feet_rings', None)
     n.pop('visitor_reach', None)
     return n
 

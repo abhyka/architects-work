@@ -481,6 +481,52 @@ def visitor_anchors(H, zone, spacing):
             for j in range(nz) for i in range(nx)]
 
 
+def feet_ring(g, R=0.3):
+    """A ring of mycelium around a visitor's feet, in local coordinates: the person at the
+    origin, the ring's FRONT at -z (it gets turned toward the person's branch at runtime).
+    It starts at the back (+z) and grows around both sides (two half-rings, births = arc
+    length / VEL0) until the halves meet at the front, where the visitor branch takes over.
+    Main path drawn like the links (push_edge: 3 lines), side hyphae + twigs (sprout + grow)
+    and a few small flower heads. Returns L, D, PT, PD (flat, like build_net) and the birth
+    at the front (T_front)."""
+    L, D, AN, PT, PD, seeds = [], [], [], [], [], []
+    A = {'E': [], 'S': [], 'B': [], 'H': [], 'ei': 0}
+    ph = [g.rnd() * 6.283 for _ in range(4)]
+    amp = (g.rr(0.05, 0.12), g.rr(0.03, 0.08))
+    t_front = 0.0
+    for side in (1, -1):
+        pts = []
+        n = max(8, int(math.pi * R / 0.03))
+        for i in range(n + 1):
+            th = math.pi * i / n                                  # 0 back .. pi front
+            r = R * (1 + amp[0] * math.sin(2 * th + ph[0]) + amp[1] * math.sin(3 * th + ph[1]))
+            y = 0.04 * math.sin(2 * th + ph[2]) + 0.02 * math.sin(5 * th + ph[3])
+            pts.append((side * r * math.sin(th), y, r * math.cos(th)))
+        sarc = [0.0]
+        for i in range(1, len(pts)):
+            sarc.append(sarc[-1] + g.vlen(g.sub(pts[i], pts[i - 1])) / VEL0)
+        e = {'pts': pts, 's': sarc, 'T': sarc[-1]}
+        t_front = max(t_front, sarc[-1])
+        g.push_edge(e, lambda s: s, g.rnd(), L, D, AN)
+        g.sprout(e, lambda s: s, seeds, A)
+        for k in range(2):                                        # a couple of flower heads
+            i = int(len(pts) * g.rr(0.2, 0.8))
+            p = pts[i]
+            out = g.norm((p[0], 0.0, p[2]))
+            g.umbel(p, g.norm(g.add(out, (0, 0.6, 0))), sarc[i], PT, PD, L, D, AN)
+    sub = g.grow(seeds, budget=6000)
+    L, D, PT, PD = L + sub['L'], D + sub['D'], PT + sub['PT'], PD + sub['PD']
+    return {'L': L, 'D': D, 'PT': PT, 'PD': PD, 'T_front': t_front, 'R': R}
+
+
+def feet_rings(seed, settings=None, n=6):
+    """n ring variants (radius 0.27-0.34 m), from their own generator (a roomy container
+    around the origin), so they never change the web."""
+    g = Gen(seed + 104729, (1.5, 1.0, 1.5), settings)
+    g.init_noise()
+    return [feet_ring(g, R=g.rr(0.27, 0.34)) for _ in range(n)]
+
+
 def build_venue_net(seed, H, keystones, settings=None, zone=None, visitor_spacing=0.33,
                     visitor_reach=1.2):
     """The PoC / show network: keystones (id, (x, y, z) in generator coords) are fixed hubs,

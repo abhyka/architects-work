@@ -25,6 +25,10 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   strand_c         (s, 4)    sB at start, sB at end, strand index, level (0 strand, 1 hypha)
   strand_pairs     (k, 2) str, strand_T (k,)
   keystones        (K, 3) generator positions; keystone_ids (K,) str
+  ring_a / ring_b / ring_c   feet ring variants (local: person at 0, front = -z): x y z birth /
+                             x y z birth / level seed kind variant; variant v at v * ring_block[0]
+  ring_dots_a / _c           ring flower dots: x y z birth / size seed kind variant (block ring_block[1])
+  ring_meta        (n, 4)    per variant: birth at the front, radius, max birth, segments
   visitor_anchors  (V, 3)    visitor start points, a grid across the interaction zone (z > H.z);
                              their strands are strand_pairs ('V000', 'H<hub>') ... after the
                              keystone pairs
@@ -43,7 +47,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, '..', '..', '..'))
 sys.path.insert(0, HERE)
 
-from network_gen import build_venue_net          # noqa: E402
+from network_gen import build_venue_net, feet_rings   # noqa: E402
 from preview_net import venue_setup, venue_network  # noqa: E402
 
 
@@ -120,6 +124,39 @@ def pack(net, H, canvas, venue, seed, settings):
     out['keystone_ids'] = np.asarray([k[0] for k in net['keystones']], dtype='<U16')
     out['visitor_anchors'] = np.asarray(net.get('visitor_anchors', []), f32).reshape(-1, 3)
 
+    # feet rings (network_gen.feet_ring): variants in local coordinates, each in a fixed block
+    # of ring_block segments / ring_dot_block dots (padding birth 1e9), so the shader finds
+    # variant v at v * block
+    rings = net.get('rings', [])
+    if rings:
+        nseg = [len(r['L']) // 6 for r in rings]
+        ndot = [len(r['PT']) // 3 for r in rings]
+        rb = int(-(-max(nseg) // 256) * 256)
+        db = int(-(-max(ndot) // 32) * 32)
+        ra = np.zeros((len(rings) * rb, 4), f32); ra[:, 3] = 1e9
+        rbb = ra.copy()
+        rc = np.zeros((len(rings) * rb, 4), f32)
+        da_ = np.zeros((len(rings) * db, 4), f32); da_[:, 3] = 1e9
+        dc_ = np.zeros((len(rings) * db, 4), f32)
+        meta = []
+        for v, r in enumerate(rings):
+            Lr = np.asarray(r['L'], f32).reshape(-1, 2, 3)
+            Dr = np.asarray(r['D'], f32).reshape(-1, 2, 4)
+            o = v * rb
+            ra[o:o + len(Lr)] = np.concatenate([Lr[:, 0], Dr[:, 0, :1]], axis=1)
+            rbb[o:o + len(Lr)] = np.concatenate([Lr[:, 1], Dr[:, 1, :1]], axis=1)
+            rc[o:o + len(Lr)] = np.stack([Dr[:, 0, 1], Dr[:, 0, 2], Dr[:, 0, 3], np.full(len(Lr), v, f32)], axis=1)
+            P = np.asarray(r['PT'], f32).reshape(-1, 3)
+            Q = np.asarray(r['PD'], f32).reshape(-1, 4)
+            o = v * db
+            da_[o:o + len(P)] = np.concatenate([P, Q[:, :1]], axis=1)
+            dc_[o:o + len(P)] = np.stack([Q[:, 1], Q[:, 2], Q[:, 3], np.full(len(P), v, f32)], axis=1)
+            meta.append((r['T_front'], r['R'], float(Dr[:, :, 0].max()), len(Lr)))
+        out['ring_a'], out['ring_b'], out['ring_c'] = ra, rbb, rc
+        out['ring_dots_a'], out['ring_dots_c'] = da_, dc_
+        out['ring_meta'] = np.asarray(meta, f32)          # T_front, R, max birth, segments
+        out['ring_block'] = np.asarray((rb, db), np.int32)
+
     out['meta_H'] = np.asarray(H, f32)
     out['meta_canvas'] = np.asarray(canvas, f32)
     out['meta_seed'] = np.int64(seed)
@@ -141,7 +178,7 @@ def _side(p0, p1):
 
 def bake(venue, seed):
     H, ks = venue_setup(venue)
-    settings = {k: v for k, v in venue_network(venue).items() if k not in ('thickness', 'visitor_spacing', 'visitor_reach')}
+    settings = {k: v for k, v in venue_network(venue).items() if k not in ('thickness', 'visitor_spacing', 'visitor_reach', 'feet_rings')}
     v = json.load(open(os.path.join(ROOT, 'config', 'venue_%s.json' % venue)))
     c = next(s for s in v['surfaces'] if s['name'] == 'main_canvas')
     nw = v.get('network', {})
@@ -149,6 +186,7 @@ def bake(venue, seed):
     net = build_venue_net(seed, H, [(k[0], k[1]) for k in ks], settings, zone=(t['w'], t['h']),
                           visitor_spacing=float(nw.get('visitor_spacing', 0.33)),
                           visitor_reach=float(nw.get('visitor_reach', 1.2)))
+    net['rings'] = feet_rings(seed, settings, n=int(nw.get('feet_rings', 6)))
     return pack(net, H, (c['x'], c['y'], c['w'], c['h']), venue, seed, settings)
 
 

@@ -415,3 +415,14 @@
 - **Fade instead of shrink (visitor branches):** when nobody claims a branch any more, it keeps its length and fades out over **Fade Time** 3 s (Visitors page; replaces Visitor Shrink Speed), then resets. Someone stepping back onto it fades it back in (0.5 s) and it grows on. Checked: V017 stayed at length 3.96 while its opacity fell by 1/3 per second, gone after 3 s. The strand clock CHOP got a `fade` channel (ga, gb, fade, T, strength; the renderers read the first four).
 - **Keystone strands still shrink back** on release (touch rules, NetworkExt). Not changed, to be confirmed with Halim.
 - **Cost:** the four renders ≈ 4.3 ms GPU, 60 fps. The bake is ~1.4 MB per network (the triple main paths).
+
+## 2026-11-25 — feet: a ring of mycelium that grows toward the canvas
+- **Halim:** a ring of mycelium around the visitors' feet that grows toward the main canvas. This replaces the earlier idea of separate pre-baked feet clips, and the stub rings.
+- **Built:**
+  - `network_gen.feet_ring`: two wobbly half-rings (radius 0.27–0.34 m) from the back (+z) around both sides to the front (−z). Births follow the arc, so it grows around and closes at the front. Main path drawn like the links, plus side hyphae, twigs and two small flower heads per side. `feet_rings` bakes 6 variants per network with its own generator, so the web doesn't change. Variants preview: `media/stills/tuning/2026-11-25_feet_ring_variants.png`.
+  - `ClockExt`: a newly claimed visitor point gets a random variant, turned so its front points where the visitor's branch leaves the ring. The ring grows at **Ring Speed** 1.5 birth units/s (Visitors page). The branch only starts once the halves meet at the front (~1.3 s), from the ring's edge: the bit inside the ring is hidden via a new `hide` value per strand. Up to 12 rings at once (newest first). They fade out with the branch.
+  - `render_v2`: `mat_rings` / `mat_ringdots` place the variant at the person (rotate + move in the vertex shader). They're in the zone render and in the canvas render (for rings near the edge).
+  - `feet`: new **Visual** menu, **off** by default; the stub rings + heading pointer stay as a debug option.
+- **Checked:** a walker's ring grew from 0.2 to 1.75 with no branch, and at ~1.9 (halves met) the branch started at the ring edge (0.56) and grew on. A walker who left early had a half-grown ring that faded. Test view: a ring around the visitor with the branch leaving its front, across the seam into a hub (`media/stills/2026-11-25_feet_ring_test_view.png`). 60 fps.
+- **Found:** the ring materials took ~60 ms CPU per frame while their block-size uniform read a table cell (the material re-cooked every frame). Now it's a clock CHOP channel like the other uniforms: 0.04 ms.
+- **Open:** the ring sits at the person's claimed grid point (up to ~0.2 m off, plus the follow margin). Rings don't turn while someone stands still; a new ring starts when they move to another point.

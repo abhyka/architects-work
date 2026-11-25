@@ -14,6 +14,8 @@ Padding after the last item: birth / sA = 1e9, so it never becomes visible.
   null_out_strand_a / _b / _c   keystone pair strands (x y z sA; x y z sA; sB0 sB1 index level)
   null_out_part_a / _b          v2 dust specks riding the links (made on load: path start,
                                 length, u0, speed / offset x y z, seed)
+  null_out_ring_a / _b / _c     feet ring variants (local; x y z birth; level seed kind variant)
+  null_out_ring_dots_a / _c     feet ring flower dots
   null_out_net (table)          key, value: file, seed, counts, max_birth, H, canvas, strand pairs
 
 Coordinates: generator frame (container centred on the origin, x across, y up, z = depth
@@ -29,8 +31,9 @@ import os
 import numpy as np
 
 TEX = ('lines_a', 'lines_b', 'lines_c', 'dots_a', 'dots_c', 'pts', 'info',
-       'strand_a', 'strand_b', 'strand_c')
-PAD_BIRTH = {'lines_a': 3, 'lines_b': 3, 'dots_a': 3, 'pts': 3, 'strand_a': 3, 'strand_b': 3}
+       'strand_a', 'strand_b', 'strand_c', 'ring_a', 'ring_b', 'ring_c', 'ring_dots_a', 'ring_dots_c')
+PAD_BIRTH = {'lines_a': 3, 'lines_b': 3, 'dots_a': 3, 'pts': 3, 'strand_a': 3, 'strand_b': 3,
+             'ring_a': 3, 'ring_b': 3, 'ring_dots_a': 3}
 PARTS = ('part_a', 'part_b')        # v2 dust riding the links (made on load, see _parts)
 N_PARTS = 40000
 WIDTH = 1024
@@ -95,6 +98,9 @@ class GrowthExt:
             'hubs': len(a['hubs']), 'links': len(a['edges']),
             'line_segments': len(a['lines_a']), 'dots': len(a['dots_a']), 'skeleton_points': len(a['pts']),
             'strands': len(a['strand_T']), 'strand_segments': len(a['strand_a']),
+            'ring_variants': len(a.get('ring_meta', ())),
+            'ring_block_seg': int(a['ring_block'][0]) if 'ring_block' in a else 0,
+            'ring_block_dot': int(a['ring_block'][1]) if 'ring_block' in a else 0,
             'strand_pairs': ' '.join('%s-%s' % tuple(x) for x in a['strand_pairs']),
             'strand_T': ' '.join('%.2f' % t for t in a['strand_T']),
             'H': ' '.join('%.3f' % v for v in a['meta_H']),
