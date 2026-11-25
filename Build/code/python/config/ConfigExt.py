@@ -6,11 +6,11 @@ Version and fills the tables every feature reads (see docs/contracts.md):
   null_out_venue      key, value                       (flat facts: sizes, hall, led_* ...)
   null_out_surfaces   name, kind, x, y, w, h, output_w, output_h, projectors, layers
                       (floor versions: main_canvas = loop + network, tracked_area = feet)
-  null_out_keystones  id, x, y, height, label           (static keystone positions)
+  null_out_keystones  id, x, y, height, size, label     (static keystone positions; size = radius, m)
   null_out_hanging    id, x, y, drop
   null_out_tracked    x, y, w, h                         (the tracked / interaction area)
 
-Custom parameters: Version (barebones / baseline / bestcase / hall5), Reload.
+Custom parameters: Version (poc / barebones / baseline / bestcase / hall5), Reload.
 Promoted: Reload(), Data (the whole JSON as a dict), Get(key, default),
 Surface(name) -> dict for one surface (falls back to the first one).
 All positions in metres; see docs/contracts.md for the coordinate system.
@@ -20,6 +20,7 @@ import json
 import os
 
 FILES = {
+    'poc': 'venue_poc.json',
     'barebones': 'venue_barebones.json',
     'baseline': 'venue_baseline.json',
     'bestcase': 'venue_bestcase.json',
@@ -104,7 +105,8 @@ class ConfigExt:
         self._table('table_venue', ['key', 'value'], venue)
         self._table('table_surfaces', ['name', 'kind', 'x', 'y', 'w', 'h', 'output_w', 'output_h', 'projectors', 'layers'],
                     d.get('surfaces') or [])
-        self._table('table_keystones', ['id', 'x', 'y', 'height', 'label'], d.get('keystones') or [])
+        ks = [dict(k, size=k.get('size', 0.25)) for k in (d.get('keystones') or [])]   # default radius 0.25 m
+        self._table('table_keystones', ['id', 'x', 'y', 'height', 'size', 'label'], ks)
         self._table('table_hanging', ['id', 'x', 'y', 'drop'], d.get('hanging_stones') or [])
         ta = d.get('tracked_area')
         self._table('table_tracked', ['x', 'y', 'w', 'h'], [ta] if ta else [])

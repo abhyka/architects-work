@@ -49,7 +49,27 @@ def _refresh_fields():
             f.cook(force=True)
 
 
+_last_venue = None
+
+
+def _reset_trails_on_venue_change():
+    """Feedback TOPs keep their resolution until reset, so after a venue change (other
+    surface sizes) the dust trail buffers are reset once."""
+    global _last_venue
+    key = op.Config.op('null_out_surfaces').text
+    if key == _last_venue:
+        return
+    first = _last_venue is None
+    _last_venue = key
+    if first:
+        return
+    for c in parent.Lines.children:
+        if c.OPType == 'feedbackTOP' and c.name.startswith('feedback_trail'):
+            c.par.resetpulse.pulse()
+
+
 def onCook(scriptOp):
+    _reset_trails_on_venue_change()
     if parent.Lines.par.Style.eval() == 'dust':
         _refresh_fields()
     try:

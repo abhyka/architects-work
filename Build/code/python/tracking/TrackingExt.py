@@ -18,7 +18,11 @@ Sources (custom par Source):
             saved to config/depth_background.npy) are grouped into blobs (no blob limit);
             blobs closer than Merge Distance are one person, and a blob only counts once
             it has lasted Confirm seconds (no flicker ghosts).
-            Mount: overhead = image across / down -> floor x / y (Flip / Swap);
+            Mount: overhead = straight down from the rig, centred on the tracked area:
+                             each blob's sideways offset = (image pos - centre) x 2 x
+                             tan(half field of view) x its measured depth, so a head at
+                             3.3 m lands right above the feet (Flip / Swap for how the
+                             camera is turned);
                    front   = image across -> x (with the camera's field of view), distance
                              from the camera -> depth into the tracked area (Near -> the
                              corridor edge, Far -> the canvas edge): for testing at a desk.
@@ -273,13 +277,18 @@ class TrackingExt:
                 t = min(max((b['z'] - near) / max(far - near, 1e-3), 0.0), 1.0)
                 x, y = ax + aw * 0.5 + lateral, ay + ah * (1.0 - t)  # near = corridor edge
             else:
+                # perspective-correct: the blob is at depth z, straight above its feet
+                hx = math.tan(math.radians(float(p.Fov.eval()) * 0.5))
+                hy = math.tan(math.radians(float(p.Vfov.eval()) * 0.5))
+                lx = (u - 0.5) * 2.0 * hx * b['z']                   # metres right of the camera axis
+                ly = (v - 0.5) * 2.0 * hy * b['z']                   # metres "down" the image
                 if p.Dswapxy.eval():
-                    u, v = v, u
+                    lx, ly = ly, lx
                 if p.Dflipx.eval():
-                    u = 1.0 - u
+                    lx = -lx
                 if p.Dflipy.eval():
-                    v = 1.0 - v
-                x, y = ax + u * aw, ay + v * ah
+                    ly = -ly
+                x, y = ax + aw * 0.5 + lx, ay + ah * 0.5 + ly
             pts.append((min(max(x, ax), ax + aw), min(max(y, ay), ay + ah)))
         # one person split into several blobs -> merge them (floor distance), then give stable
         # keys; a blob only becomes a person once it has lasted Confirm seconds
