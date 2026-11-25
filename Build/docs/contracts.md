@@ -132,6 +132,19 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 | `null_out_strand_a` / `_b` | keystone pair strand segments: x, y, z, sA (birth units from stone a) at start / end |
 | `null_out_strand_c` | sB at start, sB at end, strand index (row in `strand_pairs`), level (0 strand, 1 hypha) |
 | `null_out_net` (table) | `key, value`: file, seed, venue, max_birth, counts, `strand_pairs` (e.g. `K1-K2 …`, strand index order), `strand_T`, H, canvas |
+| `null_out_sig_lines` | signal distance G (birth units from the current signal's hub) at segment start, at end, 0, 0; -1e4 = not part of the signal |
+| `null_out_sig_dots` | G per dot (only hub dots take part), 0, 0, 0 |
+
+**Clocks (P3, `ClockExt`, Clock page).** No Python per frame in the renderers: they read these.
+
+| Output | Channels |
+| --- | --- |
+| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `sig_t`, `sig0`, `sig1`, `sig2` (three wave fronts in birth units: t·1.6, t·1.6 − 1.8, t·1.6 − 3.6), `sig_amp` (e^−0.07t; 0 = no signal), `sig_hub`, `signals`, `seed` |
+| `null_out_strands` (CHOP, 1 sample per strand, `strand_pairs` order) | `ga`, `gb` (birth units grown from stone a / b; a strand point shows where sA ≤ ga or sB ≤ gb; −1 = nothing), `T`, `strength` |
+
+- Idle cycle: grow → hold → scatter → gather → hold → shrink → next network of the bank → grow (Auto Cycle, Speed, Hold / Scatter / Gather Time, Shrink Factor, Cycle Bank).
+- Signals: in hold every Signal Min–Max s from a random grown hub, and from a keystone's hub (keystones = hubs 0..K−1) when it is touched.
+- Strands from `op.Network` connections: reach a→b at strength s → ga = s·T; pair → ga = gb = s·T/2. A growing pair never pulls a side back; otherwise a side slides back at most at Network Shrink Speed.
 
 ## Layers per surface (bottom → top)
 

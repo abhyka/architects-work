@@ -20,6 +20,7 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   info             (N, 4)    path start index, path length, weight (1 link, 0.55 hypha), G (= birth)
   hubs (H, 3), dR (H,), edges (E, 2) int32, edge_T (E,), edge_offset (E,) int32
   hy_anchor        (P, 2)    per hypha path: nearest link point index, birth at its start
+  root, v_edge, v_s, v_an, an_e, an_s, an_b, an_h   signal distances (signal_g.py)
   strand_a / strand_b (s, 4) keystone pair strands as segments: x, y, z, sA (birth-units from A)
   strand_c         (s, 4)    sB at start, sB at end, strand index, level (0 strand, 1 hypha)
   strand_pairs     (k, 2) str, strand_T (k,)
@@ -90,6 +91,17 @@ def pack(net, H, canvas, venue, seed, settings):
         offs.append(o)
         o += len(pa['p'])
     out['edge_offset'] = np.asarray(offs, np.int32)
+
+    # signal distances (signal_g.py, the prototype's computeG): per vertex, how to find G
+    out['root'] = np.int64(v['root'])
+    out['v_edge'] = np.asarray(v['VE'], np.int32)          # link vertices (first nE): link index
+    out['v_s'] = np.asarray(v['VS'], f32)                  # ... and arc length along it
+    out['v_an'] = np.asarray(net['v2']['AN'], np.int32)     # every vertex: anchor index or -1
+    A = v['A']
+    out['an_e'] = np.asarray(A['E'], np.int32)              # anchor: link (-1 = hub anchor)
+    out['an_s'] = np.asarray(A['S'], f32)                   # ... arc length on that link
+    out['an_b'] = np.asarray(A['B'], f32)                   # ... birth at the anchor
+    out['an_h'] = np.asarray(A['H'], np.int32)              # ... hub index (-1 = link anchor)
 
     # keystone pair strands as segments (main strand level 0, its hyphae level 1)
     sa, sb, sc, pairs, Ts = [], [], [], [], []
