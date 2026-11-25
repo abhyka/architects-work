@@ -15,16 +15,14 @@
 //   row 0: per connection ax, ay, bx, by
 //   row 1: per keystone   x, y, touched, valid   (valid < 0 ends)
 //   row 2: per connection strength, kind (1 pair / 0 reach)   (strength < 0 ends)
-// Input 1 = the growth (op.Lines null_out_lines, opaque white lines on black, same surface).
 // Uniforms: uSurface (vec4), uWidth (line width, m), uStone (keystone ring radius, m),
-//           uColor (Colors page), uMode.x = 1: Visual = growth -> draw the growth (its
-//           brightness becomes alpha) instead of the stub lines; keystone rings stay.
+//           uColor (Colors page). Debug view until the baked keystone strands are drawn
+//           by the new renderer (docs/td-port-plan-v2-v4.md).
 
 uniform vec4  uSurface;
 uniform float uWidth;
 uniform float uStone;
 uniform vec4  uColor;
-uniform vec4  uMode;
 
 #define MAX_CONN 128
 #define MAX_KEYS 32
@@ -46,8 +44,8 @@ void main()
     float px = uSurface.z / uTDOutputInfo.res.z;
     float a  = 0.0;
 
-    // connections (stub lines; Visual = growth draws the real growth below instead)
-    for (int i = 0; i < MAX_CONN && uMode.x < 0.5; i++)
+    // connections
+    for (int i = 0; i < MAX_CONN; i++)
     {
         vec4 m = texelFetch(sTD2DInputs[0], ivec2(i, 2), 0);
         if (m.x < 0.0)
@@ -80,13 +78,5 @@ void main()
         a = max(a, max(ring * 0.6, fill));
     }
 
-    vec3 col = uColor.rgb * a;
-    if (uMode.x > 0.5)
-    {
-        vec3  g  = clamp(texture(sTD2DInputs[1], uv).rgb, 0.0, 1.0);   // white lines on black
-        float ga = max(g.r, max(g.g, g.b));
-        col = max(col, g);
-        a   = max(a, ga);
-    }
-    fragColor = TDOutputSwizzle(vec4(col, a));
+    fragColor = TDOutputSwizzle(vec4(uColor.rgb * a, a));
 }

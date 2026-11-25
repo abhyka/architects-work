@@ -80,15 +80,15 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
-| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie; noise until the looped video exists) | stub built | `null_out_loop` (TOP) |
+| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / **off** (black, default) / movie): the pre-rendered idle loop goes here | stub built | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track / **Kinect depth** via `Freenect1` → `renderselect1`, Mount overhead / front) | stub built; Kinect depth tested at the desk (front, no background yet); webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py`; ESP32-S3 keystone sketch in `firmware/keystone_esp32/` (not flashed yet) | `null_out_touch` `id, touched, held` |
-| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = the reactive growth (Visual menu, stub lines as fallback) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
+| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = stub lines + keystone rings (debug) until the baked strands are drawn | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
-| `growth` (`op.Growth`) | space colonization: Mode **reactive** (idle core + growth following F4 connections + a visitor branch per tracked person, starting at their feet in the tracked area; Visitors page: speed, fronds), colonize, keystone / webcam experiments; Depth page: back-layer networks; Look page: smoothing, seed heads | built | `GrowthExt.segs`, `LayerSegs`, `Visitors` |
-| `lines` (`op.Lines`) | draws the growth: Style **Dust** (branches as flowing particle dust: flow field + GPU particles + trails, plus dimmer, softer back layers for depth) or **Lines** (glowing lines); main canvas + tracked area | built | `null_out_lines`, `null_out_lines_tracked` (TOP) |
+| `growth` (`op.Growth`) | **new core (to build, P2–P3):** loads a pre-baked network (`network_gen.py` → `.npz`), growth clock, keystone strand clocks, signals | to build (old live growth parked: git tag `visuals-v1`) | skeleton textures + uniforms CHOP |
+| `render_v2` / `render_v4` | **new renderers (to build, P4–P6):** v2 lines + flower nodes, v4 particles, from the same baked data | to build (old lines / dust parked: git tag `visuals-v1`) | image per surface |
 | `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
 ### Shared contracts (summary; details in `docs/contracts.md`)
@@ -110,7 +110,7 @@ Project-specific rules (Halim, 25 Nov):
 - **Main canvas:** a long **pre-rendered idle loop** + live keystone / visitor strands on top, from the same baked network. **Interaction zone:** feet visuals only (pre-baked growth animations, rotated toward the canvas as people move).
 - PoC size: `venue_poc.json` (canvas 4 × 4 m, zone 4 × 3 m).
 
-The current `growth` (live space colonization in Python, `reactive` mode, back layers) and `lines` (Dust / Lines styles) stay running until the new core replaces them.
+**Clean slate (25 Nov):** the old visuals (live space colonization `growth` with reactive mode, back layers, visitor branches; `lines` with glowing lines and flowing dust) are removed from the project and parked in git tag **`visuals-v1`**. The new visuals are built from scratch along the port plan.
 
 Requirements:
 - Branches must **grow toward targets** (keystones), **connect** between active points, and **shrink back** on release.
