@@ -365,3 +365,14 @@
 - **Kept:** the depth cues, the idle cycle (Scatter off), keystone strands, dust.
 - Re-baked the PoC bank: the web and strands are unchanged (network 1: 8757 segments, max birth 11.584). Everything is still in git history (`abc6fc6`) if any of it comes back.
 - Not touched: the LEDs' `reactive` mode still pulses touched keystones in the accent colour (a separate feature, F5).
+
+## 2026-11-25 — LEDs without accent; v2 in the main canvas output
+- **Halim:** remove the accent colour from the LEDs too, then continue.
+- **LEDs:** the touched-keystone pulse (Reactive mode, keystone rings) now goes to white. The Accent par and the shader's colour uniform are gone. Checked with the rings switched on and K1 touched: K1's 16 ring LEDs read r = g = b = 1. The rings are back off (corridor-only map, as decided 23 Nov). CLAUDE.md's visual language line no longer mentions an accent colour.
+- **v2 in the output:**
+  - `loop` gets Source **v2** (default): the live `op.RenderV2` image, with Brightness 1 because v2 has its own gain.
+  - `network` gets Visual **off** (default, transparent), because the strands are already in the v2 image; the debug stub stays selectable.
+  - So the main canvas, the test view and the LEDs that sample the canvas now show the new network. Once the idle loop is recorded as a movie, `loop` switches to movie and the strands move to the network layer (render_v2 with Idle off). That split is still to build.
+  - `render_v2` got the global shortcut `op.RenderV2`.
+- **Bug fixed:** since the depth-blur change, `render_v2`'s final image was 640 × 640. The composite took its size from the half-size deep layer. The composite and glow pass now use the canvas resolution (1280 × 1280 on the PoC). So the depth-cue sheet earlier today was rendered at half resolution; the comparison still holds, but it's softer than the real output.
+- **Cost (whole project, PoC):** 60 fps; the v2 chain is about 7 ms GPU per frame (render 3.5, deep layer 1.1, composite + blur about 2).

@@ -15,7 +15,7 @@ A generative, rule-based **branching network** (organic, mycelium-like: grow, sp
 - Two or more touch points active → branches connect between them.
 - Visitors leave → network **shrinks** back to idle.
 
-Visual language: black background, white branches, **one small accent colour** (blue). Idle mode matters as much as interaction.
+Visual language: black background, white branches; no accent colour (dropped 25 Nov 2026). Idle mode matters as much as interaction.
 
 ### What this repo delivers (by end of Dec 2026)
 A **proof of concept** + the technical blueprint, not the final show build. The PoC must:
@@ -81,15 +81,15 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
-| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / **off** (black, default) / movie): the pre-rendered idle loop goes here | stub built | `null_out_loop` (TOP) |
+| `loop` (`op.Loop`) | F6 loop projection (Source: **v2** live render (default) / movie (the pre-rendered idle loop, later) / noise / off) | v2 live in the output | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track / **Kinect depth** via `Freenect1` → `renderselect1`, Mount overhead / front) | stub built; Kinect depth tested at the desk (front, no background yet); webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
 | `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py`; ESP32-S3 keystone sketch in `firmware/keystone_esp32/` (not flashed yet) | `null_out_touch` `id, touched, held` |
-| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = stub lines + keystone rings (debug) until the baked strands are drawn | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
-| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
+| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); Visual **off** (default: strands are drawn by `render_v2` in the loop layer) / stub (debug lines + rings) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
+| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; touched-stone pulse is white, no accent; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
 | `growth` (`op.Growth`) | **new core (to build, P2–P3):** loads a pre-baked network (`network_gen.py` → `.npz`), growth clock, keystone strand clocks, signals | P2–P3 built: bank of 20 PoC networks loaded as textures; clocks (idle cycle, strand clocks from `NetworkExt`) in `ClockExt`, drawn by `render_v2` | `null_out_lines_*`, `_dots_*`, `_pts`, `_info`, `_strand_*`, `_part_*` (TOPs), `null_out_net`, `null_out_clock`, `null_out_strands` (CHOPs) |
-| `render_v2` (`op.RenderV2`) / `render_v4` | **new renderers:** v2 lines + flower nodes + dust (P4, built), v4 particles (P5–P6, to build), from the same baked data | v2 built: white only, depth cues (perspective, drift, depth blur, fog); no signal waves / accent / music (removed 25 Nov) (not yet in the output); v4 to build (old lines / dust parked: git tag `visuals-v1`) | `null_out_v2` (TOP, main canvas) |
+| `render_v2` (`op.RenderV2`) / `render_v4` | **new renderers:** v2 lines + flower nodes + dust (P4, built), v4 particles (P5–P6, to build), from the same baked data | v2 built and in the main canvas output (via `loop` Source v2): white only, depth cues (perspective, drift, depth blur, fog); no signal waves / accent / music (removed 25 Nov); v4 to build (old lines / dust parked: git tag `visuals-v1`) | `null_out_v2` (TOP, main canvas) |
 | `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
 ### Shared contracts (summary; details in `docs/contracts.md`)

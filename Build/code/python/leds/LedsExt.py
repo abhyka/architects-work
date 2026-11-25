@@ -20,7 +20,7 @@ Corridor (Corridor par):
 
 Modes (Mode par), for the canvas-sampled LEDs:
   loop       just the sampled canvas
-  reactive   + touched keystones pulse in the accent colour (Pulse Rate)
+  reactive   + touched keystones pulse to white (Pulse Rate; no accent colour since 25 Nov)
              + brightness follows op.State: Idle Brightness when idle, 1 otherwise (smoothed)
 
 Outputs: led_map (table) id, group, index, x, y  |  null_out_pixels (CHOP) r, g, b,
@@ -168,7 +168,7 @@ class LedsExt:
         dt = max(absTime.stepSeconds, 1e-4)
         reactive = p.Mode.eval() == 'reactive'
 
-        # keystone pulse: touched stones breathe in the accent colour
+        # keystone pulse: touched stones breathe to white
         self.phase = (self.phase + dt * float(p.Pulserate.eval())) % 1.0
         wave = 0.5 + 0.5 * math.sin(2 * math.pi * self.phase)
         touched = set()

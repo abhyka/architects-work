@@ -73,7 +73,7 @@ interaction zone 4 × 3 m in front of it (set by one Kinect v1 at 5 m tracking a
 | Output | Columns / what |
 | --- | --- |
 | `null_out_connections` (table) | `a, b, kind, strength, age` — one row per active connection between keystones `a` and `b`; `kind` = `pair` (both touched, grows from both stones) or `reach` (only one stone touched: grows from `a` toward `b` only, one reach toward every other keystone, or only the nearest with Reach To = Nearest); `strength` 0–1 = how far it has grown (1 = joined; shrinks after release); `age` in s |
-| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background: for now stub lines + keystone rings (debug); the baked keystone strands from `op.Growth` replace the lines once the renderers exist (P4) |
+| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background. Visual = **off** (default, transparent: the keystone strands are drawn by `op.RenderV2` in the loop layer for now) or **stub** (debug lines + keystone rings) |
 
 Connection rules live in one place (a Python extension in this COMP) and are written down in `docs/decisions.md`.
 
@@ -86,7 +86,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 | `dmxout_artnet` (Art-Net) | `null_out_pixels` packed as one channel per universe (`null_dmx`: `u<universe>`, 510 slots = 170 RGB LEDs, 0–255, Colour Order), Packet Per Channel; `dmx_routing` (`channel, net, subnet, universe`). Blocks never share a universe, in order: corridor left, corridor right (each from the gap outward), keystone rings, hanging rings. Universes count up from Start Universe; Node IP, Rate (≤ 44 Hz), Max Level on the Art-Net page |
 | `null_preview` (TOP) | testing only: corridor-only map → a strip view (corridor left to right, exit gap in the middle, one band per LED); with stone rings on → a top-down floor view |
 | Corridor | `signal` (default) = White Level, with a dark signal now and then (every Signal Min–Max s or Signal Now) running along both strips, mirrored, inward toward the gap or outward; `canvas` = a band of the main canvas (the first stub) |
-| Mode (canvas-sampled LEDs) | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse in the accent colour, brightness drops to Idle Brightness when the state is idle |
+| Mode (canvas-sampled LEDs) | `loop` = the main canvas (loop + network) sampled at each LED; `reactive` = + touched keystones pulse to white (no accent colour), brightness drops to Idle Brightness when the state is idle |
 
 - Corridor strips (indicative until the strip route is drawn): along the corridor edge (`y` = space depth), either side of the exit gap, centred on the space width. `index` runs from the gap outward, left side first. Baseline at 30 LEDs/m: 2 × 375 LEDs = 6 universes (170 + 170 + 35 per side).
 - Keystone / hanging-stone LEDs: a ring around each stone, sampling the canvas under it. **Skipped for now** (Layout switches Keystone LEDs / Hanging LEDs, off): the map is corridor only.
@@ -95,7 +95,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 
 | Output | What |
 | --- | --- |
-| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque |
+| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque. Source: **v2** (default: `op.RenderV2` `null_out_v2` live, idle web + keystone strands), movie (the pre-rendered loop, later), noise / off (stubs). Brightness 1 |
 
 ## Experience states — `op.State`
 

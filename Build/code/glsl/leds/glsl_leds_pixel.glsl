@@ -3,7 +3,6 @@
 // input 0: LED data image (r = u, g = v, b = touch pulse 0-1 or white level,
 //          a = 1 sample the canvas, 2 = b is a direct white level (corridor), 0 = padding)
 // input 1: main canvas (loop with the network on top)
-uniform vec4 uAccent;   // accent colour for touched keystones
 uniform float uGain;    // brightness from the experience state (reactive mode)
 
 out vec4 fragColor;
@@ -20,6 +19,6 @@ void main()
 		return;
 	}
 	vec3 c = texture(sTD2DInputs[1], d.rg).rgb * uGain;
-	c = mix(c, uAccent.rgb, clamp(d.b, 0.0, 1.0));
+	c = mix(c, vec3(1.0), clamp(d.b, 0.0, 1.0));   // touched stones pulse to white (no accent, 25 Nov)
 	fragColor = TDOutputSwizzle(vec4(c, 1.0));
 }
