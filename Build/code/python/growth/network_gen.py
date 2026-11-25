@@ -446,7 +446,8 @@ def build_net(seed, shape='wall', H=None, settings=None):
 def pair_strand(g, A, B, hyphae=True):
     """A traced strand from keystone A to keystone B (same tracer as the network links) plus
     a few side hyphae like the prototype's touch4. Every point carries sA (birth-units from
-    A) and sB (from B), so a runtime clock can grow it from A, from B, or from both."""
+    A) and sB (from B), so a runtime clock can grow it from A, from B, or from both.
+    'hyphae' is a list of paths (each a list of (pos, sA, sB, level))."""
     e = g.trace_edge(A, B)
     T = e['T']
     pts = [(p, s, T - s, 0) for p, s in zip(e['pts'], e['s'])]       # (pos, sA, sB, level)
@@ -464,9 +465,9 @@ def pair_strand(g, A, B, hyphae=True):
             # own birth offset, sB likewise, so it appears right after the strand reaches there
             b0 = path['b'][0]
             k = min(range(len(e['pts'])), key=lambda j: g.vlen(g.sub(e['pts'][j], path['p'][0])))
-            for p, b in zip(path['p'], path['b']):
-                hy.append((p, e['s'][k] + (b - b0), T - e['s'][k] + (b - b0), 1))
-    return {'T': T, 'pts': pts, 'hyphae': hy}
+            hy.append([(p, e['s'][k] + (b - b0), T - e['s'][k] + (b - b0), 1)
+                       for p, b in zip(path['p'], path['b'])])
+    return {'T': T, 'pts': pts, 'hyphae': hy}      # hyphae: list of paths of (pos, sA, sB, level)
 
 
 def build_venue_net(seed, H, keystones, settings=None):

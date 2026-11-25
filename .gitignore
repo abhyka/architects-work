@@ -15,3 +15,6 @@ __pycache__/
 Thumbs.db
 desktop.ini
 .vscode/
+
+# Pre-baked networks: deterministic, rebuilt by Build/code/python/growth/bake_bank.py
+Build/code/data/networks/**/*.npz

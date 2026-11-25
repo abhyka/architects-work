@@ -73,7 +73,7 @@ interaction zone 4 × 3 m in front of it (set by one Kinect v1 at 5 m tracking a
 | Output | Columns / what |
 | --- | --- |
 | `null_out_connections` (table) | `a, b, kind, strength, age` — one row per active connection between keystones `a` and `b`; `kind` = `pair` (both touched, grows from both stones) or `reach` (only one stone touched: grows from `a` toward `b` only, one reach toward every other keystone, or only the nearest with Reach To = Nearest); `strength` 0–1 = how far it has grown (1 = joined; shrinks after release); `age` in s |
-| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background: the reactive growth (`op.Growth` Mode reactive, drawn by `op.Lines`, brightness → alpha) + keystone rings; Visual = Stub Lines shows the simple line stub instead |
+| `null_out_network` (TOP) | connection visual layer for the **main_canvas** surface, transparent background: for now stub lines + keystone rings (debug); the baked keystone strands from `op.Growth` replace the lines once the renderers exist (P4) |
 
 Connection rules live in one place (a Python extension in this COMP) and are written down in `docs/decisions.md`.
 
@@ -111,10 +111,32 @@ Rules (checked in order, first match wins; a new state must hold for **Debounce*
 `leaving` connections still shrinking, or quiet for less than **Idle Delay** s after activity →
 `approaching` people in the tracked area → `idle`.
 
+## Growth core — `op.Growth` (P2: pre-baked network as textures)
+
+Loads one pre-baked network `code/data/networks/<Venue>/<Seed>.npz` (written by
+`code/python/growth/bake_bank.py`, deterministic, git-ignored: rebuild with the Bake pulse).
+Pars: Venue (follows `op.Config` Version), Seed, Load, Next (next file in the bank), Bake.
+
+Every texture is `rgba32float`, **1024 texels wide**, one row per 1024 items; item `i` is at
+`texelFetch(tex, ivec2(i % 1024, i / 1024), 0)`. Padding after the last item is 0, except the
+birth / sA column (w) = 1e9, so padding never becomes visible. Positions are in the
+**generator frame** (metres, canvas centred on the origin, x across, y up = thickness,
+z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (canvas from `null_out_net`).
+
+| Output | Texel (r, g, b, a) |
+| --- | --- |
+| `null_out_lines_a` / `_b` | v2 line segment start / end: x, y, z, birth |
+| `null_out_lines_c` | level (0 link … 2.5 flower stem), seed, kind, anchor |
+| `null_out_dots_a` / `_c` | flower + hub dots: x, y, z, birth / size, seed, kind, 0 |
+| `null_out_pts` / `null_out_info` | skeleton for v4 (links, then hyphae): x, y, z, birth / path start, path length, weight, G |
+| `null_out_strand_a` / `_b` | keystone pair strand segments: x, y, z, sA (birth units from stone a) at start / end |
+| `null_out_strand_c` | sB at start, sB at end, strand index (row in `strand_pairs`), level (0 strand, 1 hypha) |
+| `null_out_net` (table) | `key, value`: file, seed, venue, max_birth, counts, `strand_pairs` (e.g. `K1-K2 …`, strand index order), `strand_T`, H, canvas |
+
 ## Layers per surface (bottom → top)
 
 - **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)
-- **tracked_area:** growth at the feet (`op.Lines` `null_out_lines_tracked`: visitor branches start at people's feet) → `null_out_feet` (F2)
+- **tracked_area:** `null_out_feet` (F2) on black (pre-baked feet growth clips to come)
 
 Composited in the output COMP (`/project1/output`, `op.Output`), one output TOP per surface.
 The loop stays darker / lower in contrast so the network reads.
@@ -122,5 +144,5 @@ The loop stays darker / lower in contrast so the network reads.
 | Output | What |
 | --- | --- |
 | `null_out_main_canvas` (TOP) | projector image for the main canvas: `null_out_network` over `null_out_loop` |
-| `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` over the growth at the feet (`null_out_lines_tracked`) |
+| `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` over black |
 | `null_out_test` (TOP, 1280 × 1280) | test / demo view: every surface to scale where it sits on the floor, the corridor LED strip (`op.Leds` preview) along the bottom, and a panel with the live state, counts, touched keystones, connections and LED / Art-Net status. Not for projection |

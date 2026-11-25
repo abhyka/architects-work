@@ -82,12 +82,10 @@ def render(net, H, ks, W=600, strands=True):
         for s in net.get('strands', {}).values():
             P = np.array([q[0] for q in s['pts']], np.float32)
             segs(P[:-1][:, [0, 2]], P[1:][:, [0, 2]], ACCENT, 1.4)
-            if s['hyphae']:                    # flat list of points (several paths): dots
-                Q = np.array([q[0] for q in s['hyphae']], np.float32)
-                x, y = to_px(Q[:, 0], Q[:, 2])
-                x, y = x.astype(int), y.astype(int)
-                m = (x >= 0) & (x < W) & (y >= 0) & (y < Hh)
-                np.add.at(img, (y[m], x[m]), np.tile(ACCENT * 0.6, (m.sum(), 1)))
+            for path in s['hyphae']:            # side hyphae: one path each
+                if len(path) > 1:
+                    Q = np.array([q[0] for q in path], np.float32)
+                    segs(Q[:-1][:, [0, 2]], Q[1:][:, [0, 2]], ACCENT, 0.5)
     th = np.linspace(0, 2 * np.pi, 240)
     for _kid, p, r in ks:
         x, y = to_px(p[0] + r * np.cos(th), p[2] + r * np.sin(th))

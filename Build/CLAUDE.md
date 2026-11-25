@@ -61,6 +61,7 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 │   ├── glsl/<comp-path>/<dat>.glsl      # shaders, mirrored on the op hierarchy
 │   ├── python/<comp-path>/<dat>.py      # extensions, callbacks
 │   ├── python/growth/network_gen.py     # network generator (runs outside TD too)
+│   ├── python/growth/bake_bank.py       # bakes a venue's bank of networks to .npz
 │   └── data/networks/<venue>/<seed>.npz # pre-baked networks
 ├── config/
 │   ├── venue_poc.json                   # PoC: canvas 4 x 4 m + interaction zone 4 x 3 m (Kinect at 5 m)
@@ -87,7 +88,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); visual = stub lines + keystone rings (debug) until the baked strands are drawn | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
 | `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
-| `growth` (`op.Growth`) | **new core (to build, P2–P3):** loads a pre-baked network (`network_gen.py` → `.npz`), growth clock, keystone strand clocks, signals | to build (old live growth parked: git tag `visuals-v1`) | skeleton textures + uniforms CHOP |
+| `growth` (`op.Growth`) | **new core (to build, P2–P3):** loads a pre-baked network (`network_gen.py` → `.npz`), growth clock, keystone strand clocks, signals | P2 built: bank of 20 PoC networks baked, loaded as textures (clocks P3 to build; old live growth parked: git tag `visuals-v1`) | `null_out_lines_*`, `_dots_*`, `_pts`, `_info`, `_strand_*` (TOPs), `null_out_net`; uniforms CHOP (P3) |
 | `render_v2` / `render_v4` | **new renderers (to build, P4–P6):** v2 lines + flower nodes, v4 particles, from the same baked data | to build (old lines / dust parked: git tag `visuals-v1`) | image per surface |
 | `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
