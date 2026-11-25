@@ -404,3 +404,14 @@
   - A person's branch starts at the nearest grid point, so up to ~0.2 m off (plus the follow margin when they shuffle).
   - Visitor branches are faint next to the web (Strand Gain).
   - Wandering stub walkers restart them often.
+
+## 2026-11-25 — strands look like the canvas links; visitor branches fade out
+- **Halim:** make the visitor branches brighter and thicker, similar to the main canvas; and fade them out instead of shrinking them.
+- **Why they looked thin:** the web's links are drawn as **three lines 6 mm apart** (the prototype's `pushEdge`) with **dust riding along them**. The strands were one line without dust, lifted by Strand Gain 2.5.
+- **Now, all strands** (keystone and visitor, so every branch matches):
+  - The bake stores each strand's main path 3× (offsets 0 / ±6 mm).
+  - **Strand dust:** 16 dust slots × 3000 specks. `ClockExt` assigns the slots to the most-grown strands every frame (`null_out_dust`), and `mat_strandparts.glsl` moves the specks along the main path at the prototype's speeds (4–14 points/s; on visitor strands they flow from the feet into the web), only on the grown part.
+  - Strand Gain back to 1, the same brightness rule as the links. Drawn on the canvas and in the zone render.
+- **Fade instead of shrink (visitor branches):** when nobody claims a branch any more, it keeps its length and fades out over **Fade Time** 3 s (Visitors page; replaces Visitor Shrink Speed), then resets. Someone stepping back onto it fades it back in (0.5 s) and it grows on. Checked: V017 stayed at length 3.96 while its opacity fell by 1/3 per second, gone after 3 s. The strand clock CHOP got a `fade` channel (ga, gb, fade, T, strength; the renderers read the first four).
+- **Keystone strands still shrink back** on release (touch rules, NetworkExt). Not changed, to be confirmed with Halim.
+- **Cost:** the four renders ≈ 4.3 ms GPU, 60 fps. The bake is ~1.4 MB per network (the triple main paths).

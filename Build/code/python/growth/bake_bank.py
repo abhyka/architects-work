@@ -20,7 +20,8 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   info             (N, 4)    path start index, path length, weight (1 link, 0.55 hypha), G (= birth)
   hubs (H, 3), dR (H,), edges (E, 2) int32, edge_T (E,), edge_offset (E,) int32
   hy_anchor        (P, 2)    per hypha path: nearest link point index, birth at its start
-  strand_a / strand_b (s, 4) keystone pair strands as segments: x, y, z, sA (birth-units from A)
+  strand_a / strand_b (s, 4) strands as segments: x, y, z, sA (birth-units from A); the main
+                             strand (level 0) is stored 3x per segment (offsets 0, +6, -6 mm)
   strand_c         (s, 4)    sB at start, sB at end, strand index, level (0 strand, 1 hypha)
   strand_pairs     (k, 2) str, strand_T (k,)
   keystones        (K, 3) generator positions; keystone_ids (K,) str
@@ -100,11 +101,16 @@ def pack(net, H, canvas, venue, seed, settings):
     for k, (key, s) in enumerate(sorted(net['strands'].items())):
         pairs.append(key)
         Ts.append(s['T'])
-        for path in [s['pts']] + s['hyphae']:
+        for pi, path in enumerate([s['pts']] + s['hyphae']):
             for (p0, a0, b0, lv), (p1, a1, b1, _) in zip(path[:-1], path[1:]):
-                sa.append((p0[0], p0[1], p0[2], a0))
-                sb.append((p1[0], p1[1], p1[2], a1))
-                sc.append((b0, b1, k, lv))
+                # the main strand is drawn like the web's links (network_gen.push_edge): three
+                # lines 6 mm apart, which reads as one thicker, brighter strand
+                offs = (0.0, 0.006, -0.006) if pi == 0 else (0.0,)
+                ax = _side(p0, p1) if pi == 0 else (0.0, 0.0, 0.0)
+                for o in offs:
+                    sa.append((p0[0] + ax[0] * o, p0[1] + ax[1] * o, p0[2] + ax[2] * o, a0))
+                    sb.append((p1[0] + ax[0] * o, p1[1] + ax[1] * o, p1[2] + ax[2] * o, a1))
+                    sc.append((b0, b1, k, lv))
     out['strand_a'] = np.asarray(sa, f32).reshape(-1, 4)
     out['strand_b'] = np.asarray(sb, f32).reshape(-1, 4)
     out['strand_c'] = np.asarray(sc, f32).reshape(-1, 4)
@@ -121,6 +127,16 @@ def pack(net, H, canvas, venue, seed, settings):
     out['meta_settings'] = np.asarray(json.dumps(settings))
     out['max_birth'] = np.float32(net['maxBirth'])
     return out
+
+
+def _side(p0, p1):
+    """Unit vector across a segment (as network_gen.push_edge: cross with up, or x when the
+    segment is near vertical)."""
+    d = np.subtract(p1, p0)
+    d = d / (np.linalg.norm(d) or 1.0)
+    up = (0, 1, 0) if abs(d[1]) < 0.9 else (1, 0, 0)
+    ax = np.cross(d, up)
+    return tuple(ax / (np.linalg.norm(ax) or 1.0))
 
 
 def bake(venue, seed):

@@ -28,15 +28,21 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    (op.Tracking null_out_people, floor metres) claims the grid point under their feet
    (they only switch when another point is Follow Margin m closer). A claimed strand grows
    from the feet at Visitor Speed (birth units / s) and keeps growing while they stay, up
-   to its hub; unclaimed it shrinks back toward the feet at Visitor Shrink Speed.
-   ga = grown length, strength = ga / T.
+   to its hub. Unclaimed it keeps its length and FADES OUT over Fade Time s (Halim, 25 Nov:
+   fade instead of shrink), then resets; claimed again while fading, it fades back in and
+   grows on. ga = grown length, strength = ga / T, fade = opacity 0..1.
 
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
                    3 gather 4 shrink), mode_time, scatter, seed, time (s, wraps hourly),
                    hx hy hz (meta_H, container half size), visitors (claimed anchors)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
-                   visitor strands) ga, gb, T, strength
+                   visitor strands) ga, gb, fade (opacity, 1 for keystone strands), T,
+                   strength
+  null_out_dust    (CHOP, DUST_SLOTS samples) dust slots for the strands that are grown now
+                   (most grown first): start (first main-strand segment in the strand
+                   textures), nseg (main-strand segments; stored 3x, so segment j is at
+                   start + 3j), strand (index), active (0/1). Drawn by render_v2 mat_strandparts.
 
 Promoted: Tick() (every frame, execute_clock), SetMode(name), Regrow(), Clock (dict),
 Strands (list), OnCookChop(scriptOp), OnLoad().
@@ -44,10 +50,13 @@ Strands (list), OnCookChop(scriptOp), OnLoad().
 
 import math
 
+import numpy as np
+
 MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 'time',
                'hx', 'hy', 'hz', 'visitors')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
+DUST_SLOTS = 16         # strands that can carry dust at once (render_v2 draws 3000 specks each)
 
 
 class ClockExt:
@@ -62,6 +71,7 @@ class ClockExt:
         self.time = 0.0                 # running time for the shaders (wraps at TIME_WRAP)
         self._file = None               # the network file the clock was set up for
         self.claims = {}                # person id -> visitor strand index (in self.strands)
+        self.main = []                  # per strand: (first main segment, main segment count)
 
     def onInitTD(self):
         self.OnLoad()
@@ -86,10 +96,11 @@ class ClockExt:
         self.scattered = False
         self.strands = []
         self.claims = {}
+        self.main = self._mainRuns(a)
         if a and 'strand_pairs' in a:
             for (pa, pb), T in zip(a['strand_pairs'], a['strand_T']):
                 self.strands.append({'a': str(pa), 'b': str(pb), 'T': float(T),
-                                     'ga': -1.0, 'gb': -1.0, 'strength': 0.0, 'pair': 0.0,
+                                     'ga': -1.0, 'gb': -1.0, 'fade': 1.0, 'strength': 0.0, 'pair': 0.0,
                                      'visitor': str(pa).startswith('V')})
         self._cookChops()
 
@@ -131,10 +142,19 @@ class ClockExt:
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
+        elif scriptOp.name == 'script_dust':
+            grown = sorted((i for i, s in enumerate(self.strands) if s['ga'] > 0 or s['gb'] > 0),
+                           key=lambda i: -max(self.strands[i]['ga'], self.strands[i]['gb']))[:DUST_SLOTS]
+            rows = [(self.main[i][0], self.main[i][1], i, 1) if i < len(self.main) else (0, 0, i, 0)
+                    for i in grown]
+            rows += [(0, 0, -1, 0)] * (DUST_SLOTS - len(rows))
+            scriptOp.numSamples = DUST_SLOTS
+            for c, name in enumerate(('start', 'nseg', 'strand', 'active')):
+                scriptOp.appendChan(name).vals = [float(r[c]) for r in rows]
         else:                                        # script_strands
             n = len(self.strands)
             scriptOp.numSamples = max(n, 1)
-            for k in ('ga', 'gb', 'T', 'strength'):
+            for k in ('ga', 'gb', 'fade', 'T', 'strength'):
                 c = scriptOp.appendChan(k)
                 c.vals = [s[k] for s in self.strands] if n else [-1.0]
 
@@ -248,16 +268,39 @@ class ClockExt:
             claimed = set(seen.values())
         else:
             self.claims = {}
-        up, down = float(p.Visitorspeed.eval()), float(p.Visitorshrink.eval())
+        up = float(p.Visitorspeed.eval())
+        fade_out = dt / max(float(p.Fadetime.eval()), 0.05)
         for k, i in enumerate(vis):
             s = self.strands[i]
             g = max(s['ga'], 0.0)
-            g = min(s['T'], g + up * dt) if k in claimed else max(0.0, g - down * dt)
+            if k in claimed:
+                g = min(s['T'], g + up * dt)
+                s['fade'] = min(1.0, s['fade'] + dt * 2.0)          # back in within 0.5 s
+            elif g > 0:
+                s['fade'] -= fade_out                                # keep the length, fade out
+                if s['fade'] <= 0:
+                    g, s['fade'] = 0.0, 1.0                          # gone: reset
             s['ga'] = g if g > 0 else -1.0
             s['gb'] = -1.0
             s['strength'] = g / s['T'] if s['T'] > 0 else 0.0
 
     # ------------------------------------------------------------ helpers
+
+    @staticmethod
+    def _mainRuns(a):
+        """(first segment, segment count) of every strand's main path in the strand textures
+        (strand_c: index in b, level in a; the main path is stored 3x per segment)."""
+        c = a.get('strand_c') if a else None
+        if c is None or not len(c):
+            return []
+        n = int(c[:, 2].max()) + 1
+        out = [(0, 0)] * n
+        main = c[:, 3] < 0.5
+        for k in range(n):
+            idx = np.nonzero(main & (np.abs(c[:, 2] - k) < 0.5))[0]
+            if len(idx):
+                out[k] = (int(idx[0]), len(idx) // 3)
+        return out
 
     def _arrays(self):
         try:
@@ -276,7 +319,7 @@ class ClockExt:
         return float(mb) if mb is not None else 0.0
 
     def _cookChops(self):
-        for n in ('script_clock', 'script_strands'):
+        for n in ('script_clock', 'script_strands', 'script_dust'):
             o = self.ownerComp.op(n)
             if o is not None:
                 o.cook(force=True)
