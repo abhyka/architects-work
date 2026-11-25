@@ -40,16 +40,19 @@ class OutputExt:
         rects = [main] + ([tracked] if tracked else [])
         x0 = min(r[0] for r in rects); y0 = min(r[1] for r in rects)
         x1 = max(r[0] + r[2] for r in rects); y1 = max(r[1] + r[3] for r in rects)
-        floor_h = SIZE - 3 * MARGIN - STRIP_H
-        s = min(FLOOR_W / max(x1 - x0, 1e-3), floor_h / max(y1 - y0, 1e-3))     # pixels per metre
-        ox = MARGIN + (FLOOR_W - (x1 - x0) * s) / 2
+        panel = bool(self.ownerComp.par.Panel.eval())
+        # Panel off: no info text, no LED strip, the floor uses the whole view
+        floor_w = FLOOR_W if panel else SIZE - 2 * MARGIN
+        floor_h = SIZE - 3 * MARGIN - STRIP_H if panel else SIZE - 2 * MARGIN
+        s = min(floor_w / max(x1 - x0, 1e-3), floor_h / max(y1 - y0, 1e-3))     # pixels per metre
+        ox = MARGIN + (floor_w - (x1 - x0) * s) / 2
         oy = MARGIN + (floor_h - (y1 - y0) * s) / 2
 
         def px(r):
             return (ox + (r[0] - x0) * s, oy + (r[1] - y0) * s, r[2] * s, r[3] * s)
 
         strip = (MARGIN, SIZE - MARGIN - STRIP_H, SIZE - 2 * MARGIN, STRIP_H)
-        if op.Leds.Count == 0:
+        if op.Leds.Count == 0 or not panel:
             strip = (0, 0, 0, 0)
         return {'main': px(main), 'tracked': px(tracked) if tracked else (0, 0, 0, 0), 'strip': strip}
 
@@ -59,6 +62,11 @@ class OutputExt:
     # ------------------------------------------------------------ panel
 
     def PanelText(self):
+        if not self.ownerComp.par.Panel.eval():
+            return ''
+        return self._panelText()
+
+    def _panelText(self):
         def table(path):
             t = op(path)
             return [[c.val for c in r] for r in t.rows()[1:]] if t is not None else []
