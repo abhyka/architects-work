@@ -10,6 +10,7 @@ uniform vec3  uH;        // container half size (meta_H)
 uniform vec2  uRes;      // render resolution (px)
 uniform vec4  uLook;     // gain (.5), depth fog (.85), dust (.5), unused
 uniform vec4  uCam;      // x = camera distance to the mid plane (perspective / drift: render_v2)
+uniform vec2  uLife;     // lifetime, fade length (birth units): the idle web fades out with age
 uniform vec4  uSlice;    // set per Render TOP: x = 0 all, 1 near layer, 2 deep layer (Depth Blur)
 
 #ifdef TD_VERTEX_SHADER      // everything below is vertex-stage only
@@ -66,6 +67,10 @@ void Shade(float age, float lv, float kind, float dim, vec3 p, out vec3 col, out
     float near = smoothstep(-uH.y, uH.y, p.y);           // 1 at the top of the volume
     if (uSlice.x > .5) a *= uSlice.x < 1.5 ? near : 1. - near;
 }
+
+// idle web lifetime (25 Nov, Halim: fade, don't shrink): 1 while young, 0 once a part is
+// older than lifetime + fade length; the fade sweeps through the web in the order it grew
+float Alive(float age) { return 1. - smoothstep(uLife.x, uLife.x + uLife.y, age); }
 
 // dot size in pixels (prototype gl_PointSize; same size at the mid plane whatever the camera
 // distance, bigger above it with perspective)

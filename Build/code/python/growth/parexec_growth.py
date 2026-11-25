@@ -1,7 +1,7 @@
 """parexec_growth.py - /growth/parexec_growth (parameterexecuteDAT)
 
 Growth page: Load / Next / Bake buttons, and a new network when Seed or Venue changes.
-Clock page: Regrow, Scatter / Gather, Shrink Now.
+Clock page: Regrow, Scatter / Gather, Fade Now.
 """
 
 
@@ -25,7 +25,7 @@ def onPulse(par):
     elif n == 'Regrow':
         G.Regrow()
     elif n == 'Scatternow':
-        G.SetMode('gather' if G.Clock['mode'] == 'scatter' else 'scatter')
-    elif n == 'Shrinknow':
-        G.SetMode('shrink')
+        G.SetMode('gather' if G.Clock['scatter'] > 0.5 else 'scatter')
+    elif n == 'Fadenow':
+        G.FadeNow()
     return

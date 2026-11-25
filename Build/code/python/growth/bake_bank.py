@@ -159,7 +159,7 @@ def pack(net, H, canvas, venue, seed, settings):
         out['ring_meta'] = np.asarray(meta, f32)          # T_front, R, max birth, segments
         out['ring_block'] = np.asarray((rb, db), np.int32)
 
-    fa, fb = field(net, H)
+    fa, fb = field(net, H, seed=seed)
     out['field_a'], out['field_b'] = fa, fb           # (nz, ny, nx, 4): v4 free particles
 
     out['meta_H'] = np.asarray(H, f32)
@@ -171,28 +171,30 @@ def pack(net, H, canvas, venue, seed, settings):
     return out
 
 
-def field(net, H, cs=0.065):
+def field(net, H, cs=0.065, seed=0):
     """The prototype's bakeField() for v4's free particles: a 3D grid over the container
     (cell cs m) where every cell holds the vector to the nearest skeleton point and that
     point's birth (field_a: dx dy dz birth) and the skeleton's flow direction + weight
     (field_b: tx ty tz w; links w 1, hyphae w 0.6, every 2nd hypha point). Returned as
-    (nz, ny, nx, 4) float32 arrays. Exact nearest point (the prototype searches 0.3 m
-    buckets first, which gives the same answer near the network)."""
+    (nz, ny, nx, 4) float32 arrays.
+    Flow direction (25 Nov, "currents"): the prototype points it along the growth, but a link
+    grows from both ends, so two currents met head-on in its middle and particles piled up.
+    Now every link flows one way along its whole length (a random direction per link,
+    seeded), hyphae flow outward from their base."""
     pts, tan, bir = [], [], []
+    rng = np.random.default_rng(int(seed) * 31 + 7)
 
-    def add(pa, w, step):
+    def add(pa, w, step, sign):
         p, b = pa['p'], pa['b']
         for i in range(0, len(p), step):
             i0, i1 = max(0, i - 1), min(len(p) - 1, i + 1)
             t = np.subtract(p[i1], p[i0])
-            t = t / (np.linalg.norm(t) or 1.0)
-            if b[i1] < b[i0]:
-                t = -t
+            t = sign * t / (np.linalg.norm(t) or 1.0)
             pts.append(p[i]); tan.append((t[0], t[1], t[2], w)); bir.append(b[i])
     for pa in net['paths']:
-        add(pa, 1.0, 1)
+        add(pa, 1.0, 1, 1.0 if rng.random() < 0.5 else -1.0)
     for pa in net['v2'].get('hy', []):
-        add(pa, 0.6, 2)
+        add(pa, 0.6, 2, 1.0)
     P = np.asarray(pts, np.float32)
     nx = int(np.ceil(2 * H[0] / cs)); ny = max(4, int(np.ceil(2 * H[1] / cs))); nz = int(np.ceil(2 * H[2] / cs))
     gx = -H[0] + (np.arange(nx) + .5) * 2 * H[0] / nx

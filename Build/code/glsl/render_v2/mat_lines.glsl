@@ -14,6 +14,7 @@ void main() {
     vec3 p = Scatter(P.xyz, C.x, C.y, C.z);
     float vis, dz;
     Shade(uGrow - P.w, C.x, C.z, 1., p, oV.col, oV.a, vis, dz);
+    oV.a *= Alive(uGrow - P.w);
     gl_Position = P.w > 1e8 ? vec4(2., 2., 2., 1.) : TDWorldToProj(vec4(p, 1.));
 }
 #endif

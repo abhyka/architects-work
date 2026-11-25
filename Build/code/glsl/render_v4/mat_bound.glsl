@@ -29,7 +29,7 @@ void main() {
     float fogk = mix(1., .1, smoothstep(uCam.x - uH.y, uCam.x + uH.y, dz) * uFog);
     float vis = smoothstep(-.03, .05, age), tip = exp(-max(age, 0.) * 5.);
     oV.col = vec3(1.) * (.55 + .45 * P2.z + tip * 1.3);
-    oV.a = vis * fogk * uGain * (1. - uScatter * .35);
+    oV.a = vis * fogk * uGain * (1. - uScatter * .35) * Alive(age);
     gl_Position = TDWorldToProj(vec4(p, 1.));
     gl_PointSize = uSize;                       // one point sprite per particle (the prototype's points)
 }

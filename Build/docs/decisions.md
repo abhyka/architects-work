@@ -455,3 +455,19 @@
   - Fixes: particles drawn as **point sprites** (one vertex each instead of a quad); the free particles' brightness computed once in the update shader (second output buffer) instead of two trilinear field lookups per particle while drawing; **Particle Density** 0.6 by default (≈ 275k particles, gain scaled so the look holds); the unused renderer doesn't draw (both were running: v2 had dropped to 38 fps).
   - Now v2 ≈ 55 and v4 ≈ 53 fps average, with occasional single-frame dips in both. The show PC (P8) decides the final density.
 - **Not ported:** the prototype's v4 touch slots and signals (signals were dropped from the project); the free particles' touch swirl.
+
+## 2026-11-25 — idle web fades with a lifetime; v4 particles flow in currents
+- **Halim:** v4 doesn't look good yet. Instead of clumping the particles onto the branches, keep the branches as currents they flow in. And for both versions, don't shrink the loop animation but fade it out based on a lifetime.
+- **Lifetime fade (both renderers):**
+  - The idle cycle no longer shrinks. The growth clock keeps running, and every part of the web fades out **Lifetime** (16 s) after its own birth, over **Fade Length** (4 s). The fade sweeps through the network in the order it grew (root first, newest tips last). Once the last tip has gone, the next network grows.
+  - Clock page now: Auto, Speed, Lifetime, Fade Length, Cycle Bank, Regrow, Fade Now, Scatter / Gather. Removed: Hold Time, Shrink Factor, Shrink Now, the auto scatter phase.
+  - The shaders multiply the web's brightness by `Alive(age)` (`uLife` from the clock CHOP's `life` / `fade_len`): v2 lines, dots, dust; v4 bound particles; v4 currents stop carrying where the web has faded.
+  - Checked in v2 (double speed): at clock 16 the whole web is there; at 25 the links that grew first are gone and the late ones are still fading.
+  - Strands and rings keep their own clocks.
+- **v4 currents:**
+  - The free particles are no longer pulled onto the strands (the prototype's strong "tow" made them pile up at branch ends and where flows met).
+  - Now: inside a lane of **Current Width** (0.35 m) around a living branch, they're carried along it at **Current Speed** (0.45 m/s), with only a gentle drift toward the middle of the lane. Where a current ends they flow on and disperse. **Seeding** (0.35) starts that share of respawns on a living branch so the currents stay full.
+  - **Bound particles** (the ones glued to the skeleton) are off by default; still a toggle.
+  - Found while testing: the field's flow direction followed the growth, but a link grows from both ends, so two currents met head-on in its middle and made bright knots. The bake now gives every link one flow direction along its whole length (random per link, seeded); hyphae flow outward. Re-baked the bank.
+  - Result: soft flowing streams with very few knots (a little brightness where a current runs out).
+- **Cost:** unchanged (v2 ≈ 55, v4 ≈ 53 fps average on the dev Mac).

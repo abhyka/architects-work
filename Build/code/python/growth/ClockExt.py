@@ -5,17 +5,13 @@ Python per frame; they read the CHOPs below. Ported from the prototype's cycle()
 (reference/volumetric-mycelium.html). Signal waves, music beats and beat sprouts were
 removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.md).
 
-1. Idle cycle (growT in birth units; a point shows once growT >= its birth). With Scatter
-   off (default since 25 Nov, Halim) it is grow -> hold -> shrink -> next network:
-     grow    growT rises at Speed per second until max_birth + 0.5
-     hold    Hold Time s ("breathing")
-     scatter Scatter Time s (v4 particles drift off; scatter eases to 1)
-     gather  Gather Time s (scatter eases back to 0)
-     hold    Hold Time s
-     shrink  growT falls at Speed x Shrink Factor; at 0 the next network of the bank loads
-             (Cycle Bank) and it grows again.
-   Auto off = it stays where it is (pulses still work). The prototype's own auto cycle never
-   reaches shrink (after gather it scatters again); here the second hold always shrinks.
+1. Idle cycle (growT in birth units; a point shows once growT >= its birth). Since 25 Nov
+   (Halim: fade, don't shrink) growT just keeps running at Speed: every part of the web
+   fades out Lifetime after its birth (over Fade Length), so the fade sweeps through the
+   network in the order it grew; once the last tip has faded (growT = max_birth + Lifetime
+   + Fade Length) the next network of the bank grows (Cycle Bank). mode: grow (growT <
+   max_birth), hold, fade (growT > Lifetime). Auto off = it grows and stays (no fade).
+   Scatter (v4: particles drift apart) is only a manual effect now (Scatter / Gather).
 2. Strand clocks: one per baked keystone pair strand, from op.Network connections:
      reach a -> b, strength s   ga = s * T      (grows from a; Single Reach caps s at 0.5)
      pair a - b,  strength s    ga = gb = s * T / 2   (both ends meet in the middle at 1)
@@ -44,11 +40,12 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    fade active.
 
 Outputs:
-  null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
-                   3 gather 4 shrink), mode_time, scatter, seed, time (s, wraps hourly),
+  null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 fade),
+                   mode_time, scatter, seed, time (s, wraps hourly),
                    hx hy hz (meta_H, container half size), visitors (claimed anchors),
                    ring_seg ring_dot (feet ring block sizes, for render_v2), fx fy fz (v4 field
-                   cells), npts (skeleton points, v4 bound particles)
+                   cells), npts (skeleton points, v4 bound particles), life fade_len (birth
+                   units: a part of the web fades from age life to life + fade_len)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
                    visitor strands) ga, gb, fade (opacity, 1 for keystone strands), hide
                    (birth units hidden from end a: the part inside a feet ring), T, strength
@@ -59,7 +56,7 @@ Outputs:
                    textures), nseg (main-strand segments; stored 3x, so segment j is at
                    start + 3j), strand (index), active (0/1). Drawn by render_v2 mat_strandparts.
 
-Promoted: Tick() (every frame, execute_clock), SetMode(name), Regrow(), Clock (dict),
+Promoted: Tick() (every frame, execute_clock), SetMode(name), FadeNow(), Regrow(), Clock (dict),
 Strands (list), OnCookChop(scriptOp), OnLoad().
 """
 
@@ -67,9 +64,10 @@ import math
 
 import numpy as np
 
-MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
+MODES = ('grow', 'hold', 'fade')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 'time',
-               'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot', 'fx', 'fy', 'fz', 'npts')
+               'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot', 'fx', 'fy', 'fz', 'npts',
+               'life', 'fade_len')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
 DUST_SLOTS = 16         # strands that can carry dust at once (render_v2 draws 3000 specks each)
 RING_SLOTS = 12         # feet rings on screen at once (render_v2 mat_rings / mat_ringdots)
@@ -83,7 +81,6 @@ class ClockExt:
         self.mode, self.mode_t = 'grow', 0.0
         self.grow_t = 0.0
         self.scat, self.scat_target = 0.0, 0.0
-        self.scattered = False          # the hold after gather shrinks
         self.strands = []               # dicts: a, b, T, ga, gb, strength
         self.time = 0.0                 # running time for the shaders (wraps at TIME_WRAP)
         self._file = None               # the network file the clock was set up for
@@ -113,7 +110,6 @@ class ClockExt:
         self._file = self._info_file()
         self.grow_t, self.mode, self.mode_t = 0.0, 'grow', 0.0
         self.scat = self.scat_target = 0.0
-        self.scattered = False
         self.strands = []
         self.claims = {}
         self.people = {}
@@ -132,13 +128,21 @@ class ClockExt:
             delayFrames=2)
 
     def SetMode(self, name):
-        if name not in MODES:
-            raise ValueError('mode must be one of %s' % (MODES,))
-        if name == 'scatter' and self.mode == 'grow':
-            self.grow_t = self._max_birth()          # as the prototype's Scatter button
-        self.mode, self.mode_t = name, 0.0
-        if name == 'hold' and not self.scattered:
+        """'scatter' / 'gather' (v4: particles drift apart / come back) or 'grow' (restart the
+        growth of this network). The cycle itself (grow, hold, fade) follows grow_t."""
+        if name == 'scatter':
+            self.scat_target = 1.0
+        elif name == 'gather':
             self.scat_target = 0.0
+        elif name == 'grow':
+            self.grow_t, self.mode, self.mode_t = 0.0, 'grow', 0.0
+        elif name not in MODES:
+            raise ValueError('mode must be one of %s, scatter or gather' % (MODES,))
+
+    def FadeNow(self):
+        """Skip ahead so the web starts fading now (root first), as if Lifetime had passed."""
+        life = float(self.ownerComp.par.Lifetime.eval())
+        self.grow_t = max(self.grow_t, life, self._max_birth())
 
     def Regrow(self):
         """Next network of the bank (or the same one with Cycle Bank off), growing from 0."""
@@ -167,7 +171,8 @@ class ClockExt:
                     int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2],
                     len(set(self.claims.values())),
                     *(self._arrays().get('ring_block', (0, 0))),
-                    *self._fieldDims(), len(self._arrays().get('pts', ())))
+                    *self._fieldDims(), len(self._arrays().get('pts', ())),
+                    *self._lifeFade())
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
@@ -204,39 +209,27 @@ class ClockExt:
     # ------------------------------------------------------------ the cycle
 
     def _cycle(self, dt, p):
+        """Idle cycle with a lifetime fade (Halim, 25 Nov: fade, don't shrink). grow_t keeps
+        running at Speed; every part of the web shows once grow_t passes its birth and fades
+        out Lifetime later (over Fade Length), so the fade sweeps through the network in the
+        order it grew. When the last tip has faded the next network grows. Auto off: it grows
+        and then stays (no fade)."""
         sp = float(p.Speed.eval())
-        auto = bool(p.Auto.eval())
         mb = self._max_birth()
-        m = self.mode
-        if m == 'grow':
-            self.grow_t += dt * sp
-            if self.grow_t >= mb + 0.5:
-                self.grow_t = mb + 0.5
-                self.SetMode('hold')
-        elif m == 'shrink':
-            self.grow_t -= dt * sp * float(p.Shrinkfactor.eval())
-            if self.grow_t <= 0:
-                self.grow_t = 0.0
-                if auto:
-                    self.Regrow()                    # resets to grow
-                    return
-        elif m == 'hold':
-            self.mode_t += dt
-            if auto and self.mode_t > float(p.Holdtime.eval()):
-                self.SetMode('shrink' if (self.scattered or not p.Scatter.eval()) else 'scatter')
-        elif m == 'scatter':
-            self.scat_target = 1.0
-            self.mode_t += dt
-            if auto and self.mode_t > float(p.Scattertime.eval()):
-                self.SetMode('gather')
-        elif m == 'gather':
-            self.scat_target = 0.0
-            self.scattered = True
-            self.mode_t += dt
-            if self.mode_t > float(p.Gathertime.eval()):
-                self.SetMode('hold')
-        if self.mode in ('grow', 'shrink'):
-            self.mode_t += dt
+        life, flen = float(p.Lifetime.eval()), float(p.Fadelength.eval())
+        self.grow_t += dt * sp
+        if not p.Auto.eval():
+            self.grow_t = min(self.grow_t, mb + 0.5)
+            self._fade_on = False
+        else:
+            self._fade_on = True
+            if self.grow_t >= mb + life + flen:
+                self.Regrow()                        # resets to grow
+                return
+        m = 'grow' if self.grow_t < mb else ('hold' if self.grow_t < life or not self._fade_on else 'fade')
+        if m != self.mode:
+            self.mode, self.mode_t = m, 0.0
+        self.mode_t += dt
         ease = 1 - math.exp(-dt * (0.9 if self.scat_target > self.scat else 1.4))
         self.scat += (self.scat_target - self.scat) * ease
 
@@ -419,6 +412,13 @@ class ClockExt:
             if len(idx):
                 out[k] = (int(idx[0]), len(idx) // 3)
         return out
+
+    def _lifeFade(self):
+        """(lifetime, fade length) in birth units for the shaders; a huge lifetime = no fade."""
+        p = self.ownerComp.par
+        if not getattr(self, '_fade_on', True):
+            return (1e6, 1.0)
+        return (float(p.Lifetime.eval()), max(float(p.Fadelength.eval()), 0.01))
 
     def _fieldDims(self):
         f = self._arrays().get('field_a')

@@ -13,6 +13,7 @@ void main() {
     vec3 p = Scatter(P.xyz, C.x, C.y, C.z);
     float dz, vis;
     Shade(uGrow - P.w, C.x, C.z, 1., p, oV.col, oV.a, vis, dz);
+    oV.a *= Alive(uGrow - P.w);
     float px = DotSize(C.x, C.z, dz, vis);
     vec4 cp = TDWorldToProj(vec4(p, 1.));
     cp.xy += TDPos().xy * px * 2. / uRes * cp.w;
