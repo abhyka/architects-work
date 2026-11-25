@@ -4,7 +4,8 @@ P3 of docs/td-port-plan-v2-v4.md: all timing for the baked network. The renderer
 Python per frame; they read the CHOPs + textures below. Ported from the prototype's cycle(),
 signalFromHub() and computeG() (reference/volumetric-mycelium.html).
 
-1. Idle cycle (growT in birth units; a point shows once growT >= its birth):
+1. Idle cycle (growT in birth units; a point shows once growT >= its birth). With Scatter
+   off (default since 25 Nov, Halim) it is grow -> hold -> shrink -> next network:
      grow    growT rises at Speed per second until max_birth + 0.5
      hold    Hold Time s ("breathing")
      scatter Scatter Time s (v4 particles drift off; scatter eases to 1)
@@ -30,11 +31,19 @@ signalFromHub() and computeG() (reference/volumetric-mycelium.html).
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
                    3 gather 4 shrink), mode_time, scatter, sig_t, sig0, sig1, sig2, sig_amp,
-                   sig_hub, signals (count), seed, time (s, wraps hourly), hx hy hz (meta_H)
+                   sig_hub, signals (count), seed, time (s, wraps hourly), hx hy hz (meta_H),
+                   level (music), sig_beat (sprout the signal came from, -1), beats (active),
+                   bass, beat_count
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order) ga, gb, T, strength
   null_out_sig_lines / null_out_sig_dots (TOP, via GrowthExt) G start, G end / G per dot
 
-Promoted: Tick() (every frame, execute_clock), SetMode(name), Signal(hub), Regrow(),
+4. Beats (Beats page): every beat (music bass beats, a metronome, or Beat Now) starts a
+   baked beat sprout (network_gen.beat_sprout: a new node at a random point in the volume
+   reaching out to its nearest hubs) and a signal from it. Clocks as the prototype's
+   touches: g grows 1.6 / s to its max, after Beat Life it shrinks 1.5 / s.
+   null_out_beats (CHOP, 1 sample per sprout): g (-1 = not active).
+
+Promoted: Tick() (every frame, execute_clock), SetMode(name), Signal(hub), FireBeat(k), Regrow(),
 Clock (dict), Strands (list), OnCookChop(scriptOp), OnLoad().
 """
 
@@ -52,7 +61,8 @@ from signal_g import NEVER, SignalG  # noqa: E402
 
 MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'sig_t', 'sig0', 'sig1',
-               'sig2', 'sig_amp', 'sig_hub', 'signals', 'seed', 'time', 'hx', 'hy', 'hz')
+               'sig2', 'sig_amp', 'sig_hub', 'signals', 'seed', 'time', 'hx', 'hy', 'hz',
+               'level', 'sig_beat', 'beats', 'bass', 'beat_count')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
 WIDTH = 1024
 
@@ -68,6 +78,12 @@ class ClockExt:
         self.sig_t, self.sig_hub, self.sig_cool, self.signals = -1.0, -1, 2.0, 0
         self.strands = []               # dicts: a, b, T, ga, gb, strength
         self.time = 0.0                 # running time for the shaders (wraps at TIME_WRAP)
+        self.beats = []                 # active beat sprouts: dicts k, life, g
+        self.beat_g = np.zeros(0, np.float32)
+        self.sig_beat = -1              # the beat sprout the current signal started from
+        self.level = self.bass = self.bass_avg = 0.0
+        self.beat_cool = self.metro_t = 0.0
+        self.beat_count = 0
         self.sg = None
         self._file = None               # the network file the clock was set up for
         self._touched = set()
@@ -98,6 +114,9 @@ class ClockExt:
         self.scattered = False
         self.sig_t, self.sig_hub, self.sig_cool = -1.0, -1, 2.0
         self.strands = []
+        self.beats = []
+        self.beat_g = np.full(len(a.get('beat_pt', ())) if a else 0, -1.0, np.float32)
+        self.sig_beat = -1
         if a and 'strand_pairs' in a:
             for (pa, pb), T in zip(a['strand_pairs'], a['strand_T']):
                 self.strands.append({'a': str(pa), 'b': str(pb), 'T': float(T),
@@ -128,9 +147,39 @@ class ClockExt:
             return False
         G, GD = self.sg.compute(self.sg.hub_dist([int(hub)]))
         self._setSig(G, GD)
-        self.sig_t, self.sig_hub = 0.0, int(hub)
+        self.sig_t, self.sig_hub, self.sig_beat = 0.0, int(hub), -1
         self.signals += 1
         return True
+
+    def FireBeat(self, k=None):
+        """Start beat sprout k (or a random one whose hubs have grown): it grows from its
+        point out to the network (the prototype's touchNet), and its signal floods the
+        network from there. Too many at once: the oldest starts shrinking."""
+        a = self._arrays()
+        bp, bc, dR = a.get('beat_pt'), a.get('beat_conn'), a.get('dR')
+        if bp is None or not len(bp) or dR is None:
+            return -1
+        active = {b['k'] for b in self.beats}
+        if k is None:
+            ok = [i for i in range(len(bp)) if i not in active
+                  and all(dR[int(h)] <= self.grow_t + .01 for h in bc[i, 0::2] if h >= 0)]
+            if not ok:
+                return -1
+            k = random.choice(ok)
+        p = self.ownerComp.par
+        growing = [b for b in self.beats if b['life'] < float(p.Beatlife.eval())]
+        if len(growing) >= int(p.Maxbeats.eval()):
+            oldest = min(growing, key=lambda b: -b['life'])
+            oldest['life'] = float(p.Beatlife.eval())          # start shrinking
+        self.beats.append({'k': int(k), 'life': 0.0, 'g': 0.0, 'max': float(bp[k, 3])})
+        self.beat_count += 1
+        if p.Beatsignal.eval() and self.sg is not None:
+            init = {int(h): float(T) for h, T in zip(bc[k, 0::2], bc[k, 1::2]) if h >= 0}
+            G, GD = self.sg.compute(self.sg.hub_dist(init))
+            self._setSig(G, GD)
+            self.sig_t, self.sig_hub, self.sig_beat = 0.0, -1, int(k)
+            self.signals += 1
+        return int(k)
 
     def Tick(self):
         p = self.ownerComp.par
@@ -140,6 +189,7 @@ class ClockExt:
         self.time = (self.time + dt) % TIME_WRAP
         self._cycle(dt, p)
         self._signals(dt, p)
+        self._beats(dt, p)
         self._strandClocks(dt)
         self._cookChops()
 
@@ -150,10 +200,15 @@ class ClockExt:
             H = self._arrays().get('meta_H', (2.0, 0.6, 2.0))
             vals = (self.grow_t, self._max_birth(), MODES.index(self.mode), self.mode_t, self.scat,
                     self.sig_t, s[0], s[1], s[2], s[3], self.sig_hub, self.signals,
-                    int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2])
+                    int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2],
+                    self.level, self.sig_beat, len(self.beats), self.bass, self.beat_count)
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
+        elif scriptOp.name == 'script_beats':
+            n = len(self.beat_g)
+            scriptOp.numSamples = max(n, 1)
+            scriptOp.appendChan('g').vals = self.beat_g.tolist() if n else [-1.0]
         else:                                        # script_strands
             n = len(self.strands)
             scriptOp.numSamples = max(n, 1)
@@ -183,7 +238,7 @@ class ClockExt:
         elif m == 'hold':
             self.mode_t += dt
             if auto and self.mode_t > float(p.Holdtime.eval()):
-                self.SetMode('shrink' if self.scattered else 'scatter')
+                self.SetMode('shrink' if (self.scattered or not p.Scatter.eval()) else 'scatter')
         elif m == 'scatter':
             self.scat_target = 1.0
             self.mode_t += dt
@@ -227,6 +282,62 @@ class ClockExt:
                 born = [i for i, d in enumerate(dR) if d <= self.grow_t]
                 if born:
                     self.Signal(random.choice(born))
+
+    # ------------------------------------------------------------ beats
+
+    def _beats(self, dt, p):
+        """Beat source: music (bass beats as the prototype: bass above Threshold x its
+        running average + Floor, with a cooldown), metronome (BPM), or off. Every beat
+        fires a beat sprout. Also the music level (prototype: bass * .6 + mid * .8)."""
+        src = p.Beatsource.eval()
+        fire = False
+        self.beat_cool -= dt
+        if src == 'music':
+            gain = float(p.Audiogain.eval())
+            b = self._band('null_bass') * gain
+            m = self._band('null_mid') * gain
+            self.bass = b
+            self.level += ((b * .6 + m * .8) - self.level) * .2
+            self.bass_avg += (b - self.bass_avg) * .03
+            if b > self.bass_avg * float(p.Beatthreshold.eval()) + float(p.Beatfloor.eval()):
+                fire = True
+        else:
+            self.bass = 0.0
+            self.level += (0 - self.level) * .05
+            if src == 'metronome':
+                self.metro_t += dt
+                per = 60.0 / max(float(p.Bpm.eval()), 1.0)
+                if self.metro_t >= per:
+                    self.metro_t -= per
+                    fire = True
+        if fire and self.beat_cool <= 0:
+            self.beat_cool = float(p.Beatcooldown.eval())
+            self.FireBeat()
+        # beat clocks, as the prototype's touches: grow 1.6 / s, shrink 1.5 / s after Beat Life
+        life = float(p.Beatlife.eval())
+        keep = []
+        for b in self.beats:
+            b['life'] += dt
+            if b['life'] < life:
+                b['g'] = min(b['life'] * 1.6, b['max'] + .3)
+            else:
+                b['g'] = max(0.0, b['g'] - 1.5 * dt)
+            if b['life'] >= life and b['g'] <= 0:
+                if self.sig_beat == b['k']:
+                    self.sig_beat = -1
+                continue
+            keep.append(b)
+        self.beats = keep
+        self.beat_g[:] = -1.0
+        for b in self.beats:
+            self.beat_g[b['k']] = b['g']
+
+    def _band(self, name):
+        """RMS level of one audio band (null_bass / null_mid), averaged over its channels."""
+        c = self.ownerComp.op(name)
+        if c is None or not c.numChans:
+            return 0.0
+        return sum(float(ch[0]) for ch in c.chans()) / c.numChans
 
     def _sigvec(self):
         t = self.sig_t
@@ -308,7 +419,7 @@ class ClockExt:
         ge.SetImage('sig_dots', dots)
 
     def _cookChops(self):
-        for n in ('script_clock', 'script_strands'):
+        for n in ('script_clock', 'script_strands', 'script_beats'):
             o = self.ownerComp.op(n)
             if o is not None:
                 o.cook(force=True)

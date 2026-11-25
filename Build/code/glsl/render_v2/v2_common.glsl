@@ -8,7 +8,9 @@ uniform float uScatter;  // clock scatter (0..1)
 uniform float uTime;     // clock time (s, wraps)
 uniform vec3  uH;        // container half size (meta_H)
 uniform vec2  uRes;      // render resolution (px)
-uniform vec4  uLook;     // gain (.5), fog (.65), dim, strand tint
+uniform vec4  uLook;     // gain (.5, + music level), depth fog (.65), dust, strand tint
+uniform vec4  uCam;      // x = camera distance to the mid plane (perspective / drift: render_v2)
+uniform vec4  uSlice;    // set per Render TOP: x = 0 all, 1 near layer, 2 deep layer (Depth Blur)
 
 const vec3 ACCENT = vec3(.31, .55, 1.);
 
@@ -49,13 +51,17 @@ vec3 Scatter(vec3 p, float lv, float sd, float kind) {
 float ViewDepth(vec3 p) { return -(uTDMats[TDCameraIndex()].cam * vec4(p, 1.)).z; }
 
 // colour + alpha of one vertex, as the prototype. age = grow - birth (birth units).
-void Shade(float age, float lv, float kind, float aG, float dim, float dz, out vec3 col, out float a, out float vis) {
+// Depth (25 Nov, "it does not look like a volume"): the fog runs over the container's own
+// thickness (the prototype's range, made for its orbit view, hardly changes from the top),
+// and with Depth Blur each vertex is split between a sharp near layer and a blurred deep one.
+void Shade(float age, float lv, float kind, float aG, float dim, vec3 p, out vec3 col, out float a, out float vis, out float dz) {
+    dz = ViewDepth(p);
     vis = kind > 1.5 ? 1. : smoothstep(-.02, .06, age);
     float tip = kind > 2.5 ? 0. : exp(-max(age, 0.) * 3.) * 1.2;
     float lb = lv < .5 ? .75 : lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3;
     if (kind > 0.5 && kind < 1.5) lb = 1.;
-    float r = length(uH), d = CamDist();
-    float fogk = mix(1., .08, smoothstep(d - r * .9, d + r * .9, dz) * uLook.y);
+    float d = uCam.x;
+    float fogk = mix(1., .08, smoothstep(d - uH.y, d + uH.y, dz) * uLook.y);
     col = vec3(1.) * (lb + tip);
     if (aG > -1e3) {
         float sg = 0.;
@@ -64,10 +70,13 @@ void Shade(float age, float lv, float kind, float aG, float dim, float dz, out v
     }
     a = vis * fogk * uLook.x * dim;
     if (kind < 1.5) a *= 1. - uScatter * .6;
+    float near = smoothstep(-uH.y, uH.y, p.y);           // 1 at the top of the volume
+    if (uSlice.x > .5) a *= uSlice.x < 1.5 ? near : 1. - near;
 }
 
-// dot size in pixels (prototype gl_PointSize)
+// dot size in pixels (prototype gl_PointSize; same size at the mid plane whatever the camera
+// distance, bigger above it with perspective)
 float DotSize(float lv, float kind, float dz, float vis) {
-    return clamp(uRes.y * (kind > 1.5 ? .016 : .04 * lv) / max(dz, .1), 1., 24.) * vis;
+    return clamp(uRes.y * (kind > 1.5 ? .016 : .04 * lv) / CamDist() * uCam.x / max(dz, .1), 1., 24.) * vis;
 }
 #endif

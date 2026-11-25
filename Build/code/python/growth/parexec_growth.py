@@ -2,6 +2,7 @@
 
 Growth page: Load / Next / Bake buttons, and a new network when Seed or Venue changes.
 Clock page: Regrow, Scatter Now, Signal Now (from a random grown hub), Mode buttons.
+Beats page: Beat Now (start a beat sprout).
 """
 
 import random
@@ -30,6 +31,8 @@ def onPulse(par):
         G.SetMode('gather' if G.Clock['mode'] == 'scatter' else 'scatter')
     elif n == 'Shrinknow':
         G.SetMode('shrink')
+    elif n == 'Beatnow':
+        G.FireBeat()
     elif n == 'Signalnow':
         dR = G.Arrays.get('dR')
         if dR is not None:

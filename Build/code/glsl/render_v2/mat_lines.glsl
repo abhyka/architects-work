@@ -14,8 +14,8 @@ void main() {
     vec4 Gs = texelFetch(sSigLines, TexAt(i), 0);
     float aG = e ? Gs.y : Gs.x;
     vec3 p = Scatter(P.xyz, C.x, C.y, C.z);
-    float vis;
-    Shade(uGrow - P.w, C.x, C.z, aG, 1., ViewDepth(p), oV.col, oV.a, vis);
+    float vis, dz;
+    Shade(uGrow - P.w, C.x, C.z, aG, 1., p, oV.col, oV.a, vis, dz);
     gl_Position = P.w > 1e8 ? vec4(2., 2., 2., 1.) : TDWorldToProj(vec4(p, 1.));
 }
 #endif

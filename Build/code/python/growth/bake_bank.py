@@ -25,6 +25,11 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   strand_c         (s, 4)    sB at start, sB at end, strand index, level (0 strand, 1 hypha)
   strand_pairs     (k, 2) str, strand_T (k,)
   keystones        (K, 3) generator positions; keystone_ids (K,) str
+  beat_a / beat_b  (b, 4)    beat sprout segments: start / end x, y, z, birth (from its point)
+  beat_c           (b, 4)    level, seed, kind, sprout index
+  beat_dots_a / _c (d, 4)    beat sprout dots: x, y, z, birth / size, seed, kind, sprout index
+  beat_pt          (B, 4)    per sprout: point x, y, z, max birth
+  beat_conn        (B, 6)    per sprout: up to 3 (hub, T) it reaches (hub -1 = none)
   meta_H (3,), meta_canvas (4,), meta_seed, meta_venue, meta_settings (json str), max_birth
 """
 
@@ -120,6 +125,27 @@ def pack(net, H, canvas, venue, seed, settings):
     out['strand_T'] = np.asarray(Ts, f32)
     out['keystones'] = np.asarray([k[1] for k in net['keystones']], f32).reshape(-1, 3)
     out['keystone_ids'] = np.asarray([k[0] for k in net['keystones']], dtype='<U16')
+
+    # beat sprouts (network_gen.beat_sprout): one new start per music beat, as segments + dots
+    ba, bb, bc, da, dc, bpt, bconn = [], [], [], [], [], [], []
+    for k, b in enumerate(net.get('beats', [])):
+        Lb = np.asarray(b['L'], f32).reshape(-1, 2, 3)
+        Db = np.asarray(b['D'], f32).reshape(-1, 2, 4)
+        ba.append(np.concatenate([Lb[:, 0], Db[:, 0, :1]], axis=1))
+        bb.append(np.concatenate([Lb[:, 1], Db[:, 1, :1]], axis=1))
+        bc.append(np.stack([Db[:, 0, 1], Db[:, 0, 2], Db[:, 0, 3], np.full(len(Db), k, f32)], axis=1))
+        P = np.asarray(b['PT'], f32).reshape(-1, 3)
+        Q = np.asarray(b['PD'], f32).reshape(-1, 4)
+        da.append(np.concatenate([P, Q[:, :1]], axis=1))
+        dc.append(np.stack([Q[:, 1], Q[:, 2], Q[:, 3], np.full(len(Q), k, f32)], axis=1))
+        bpt.append((*b['pt'], b['maxBirth']))
+        c = (list(b['conn']) + [(-1, 0.0)] * 3)[:3]
+        bconn.append([x for h, T in c for x in (h, T)])
+    cat = lambda xs: np.concatenate(xs).astype(f32) if xs else np.zeros((0, 4), f32)
+    out['beat_a'], out['beat_b'], out['beat_c'] = cat(ba), cat(bb), cat(bc)
+    out['beat_dots_a'], out['beat_dots_c'] = cat(da), cat(dc)
+    out['beat_pt'] = np.asarray(bpt, f32).reshape(-1, 4)
+    out['beat_conn'] = np.asarray(bconn, f32).reshape(-1, 6)
 
     out['meta_H'] = np.asarray(H, f32)
     out['meta_canvas'] = np.asarray(canvas, f32)

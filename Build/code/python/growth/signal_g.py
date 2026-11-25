@@ -44,12 +44,16 @@ class SignalG:
         self.n_dots = len(a['dots_a'])
 
     def hub_dist(self, sources):
-        """dijkstra over the hub graph from the source hubs (birth units along the links)."""
+        """dijkstra over the hub graph from the source hubs (birth units along the links).
+        sources: hub indices (start at 0) or a dict {hub: start distance} (a beat sprout
+        reaches its hubs after T birth units, as the prototype's touchNet)."""
         d = [np.inf] * self.n_hubs
         q = []
-        for s in sources:
-            d[s] = 0.0
-            q.append((0.0, s))
+        items = sources.items() if isinstance(sources, dict) else ((s, 0.0) for s in sources)
+        for s, d0 in items:
+            if d0 < d[s]:
+                d[s] = float(d0)
+                q.append((float(d0), s))
         heapq.heapify(q)
         while q:
             du, u = heapq.heappop(q)

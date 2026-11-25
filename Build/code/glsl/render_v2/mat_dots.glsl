@@ -12,8 +12,8 @@ void main() {
     vec4 C = texelFetch(sDotsC, TexAt(i), 0);             // size, seed, kind, 0
     float aG = texelFetch(sSigDots, TexAt(i), 0).x;
     vec3 p = Scatter(P.xyz, C.x, C.y, C.z);
-    float dz = ViewDepth(p), vis;
-    Shade(uGrow - P.w, C.x, C.z, aG, 1., dz, oV.col, oV.a, vis);
+    float dz, vis;
+    Shade(uGrow - P.w, C.x, C.z, aG, 1., p, oV.col, oV.a, vis, dz);
     float px = DotSize(C.x, C.z, dz, vis);
     vec4 cp = TDWorldToProj(vec4(p, 1.));
     cp.xy += TDPos().xy * px * 2. / uRes * cp.w;

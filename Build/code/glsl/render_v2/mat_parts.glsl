@@ -19,8 +19,8 @@ void main() {
     bool hide = n < 2 || P1.w > uGrow;
     vec3 p = mix(P0.xyz, P1.xyz, f) + B.xyz;
     p = Scatter(p, 0., B.w, 2.);
-    float dz = ViewDepth(p), vis;
-    Shade(1e9, 0., 2., -1e4, uLook.z * (.35 + uScatter * .9), dz, oV.col, oV.a, vis);
+    float dz, vis;
+    Shade(1e9, 0., 2., -1e4, uLook.z * (.35 + uScatter * .9), p, oV.col, oV.a, vis, dz);
     float px = DotSize(0., 2., dz, vis);
     vec4 cp = TDWorldToProj(vec4(p, 1.));
     cp.xy += TDPos().xy * px * 2. / uRes * cp.w;

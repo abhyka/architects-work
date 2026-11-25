@@ -20,8 +20,8 @@ void main() {
     float aB = K.y >= 0. ? K.y - sB : -1e9;
     float age = max(max(aA, aB), -1.);
     vec3 p = Scatter(P.xyz, C.w, C.z * .37, 0.);
-    float vis;
-    Shade(age, C.w, 0., -1e4, uStrandGain, ViewDepth(p), oV.col, oV.a, vis);
+    float vis, dz;
+    Shade(age, C.w, 0., -1e4, uStrandGain, p, oV.col, oV.a, vis, dz);
     oV.col *= mix(vec3(1.), ACCENT * 1.4, uLook.w);
     gl_Position = P.w > 1e8 ? vec4(2., 2., 2., 1.) : TDWorldToProj(vec4(p, 1.));
 }

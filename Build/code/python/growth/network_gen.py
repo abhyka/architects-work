@@ -470,9 +470,37 @@ def pair_strand(g, A, B, hyphae=True):
     return {'T': T, 'pts': pts, 'hyphae': hy}      # hyphae: list of paths of (pos, sA, sB, level)
 
 
-def build_venue_net(seed, H, keystones, settings=None):
+def beat_sprout(g, pt, hubs):
+    """The prototype's touchNet(): a new node at pt reaches out to the nearest hubs (the
+    nearest always, the 2nd / 3rd if within 2.6 m), grows side hyphae on those links and a
+    flower head at pt. Births count from pt (0) outward. Returns lines (L flat xyz per vertex,
+    D birth / level / seed / kind per vertex), dots (PT, PD), the hubs it reaches with the
+    distance in birth units (conn: [(hub, T)]) and max birth. Baked, so all hubs count as
+    grown; at runtime a sprout only fires once the hubs it reaches have grown."""
+    order = sorted(range(len(hubs)), key=lambda h: g.vlen(g.sub(hubs[h], pt)))
+    conns = [h for k, h in enumerate(order) if k == 0 or (k < 3 and g.vlen(g.sub(hubs[h], pt)) < 2.6)]
+    L, D, AN, seeds = [], [], [], []
+    A = {'E': [], 'S': [], 'B': [], 'H': [], 'ei': 0}
+    conn = []
+    for h in conns:
+        e = g.trace_edge(pt, hubs[h])
+        conn.append((h, e['T']))
+        g.push_edge(e, lambda s: s, g.rnd(), L, D, AN)
+        g.sprout(e, lambda s: s, seeds, A)
+    PT, PD = list(pt), [0, 3.2, g.rnd(), 1]
+    g.umbel(pt, (0, 1, 0), 0, PT, PD, L, D, AN)
+    sub = g.grow(seeds, budget=40000)
+    L, D = L + sub['L'], D + sub['D']
+    PT, PD = PT + sub['PT'], PD + sub['PD']
+    mb = max((D[i] for i in range(0, len(D), 4)), default=0.0)
+    return {'pt': tuple(pt), 'L': L, 'D': D, 'PT': PT, 'PD': PD, 'conn': conn, 'maxBirth': mb}
+
+
+def build_venue_net(seed, H, keystones, settings=None, n_beats=32):
     """The PoC / show network: keystones (id, (x, y, z) in generator coords) are fixed hubs,
-    and every keystone pair gets its own strand, baked separately from the idle web."""
+    and every keystone pair gets its own strand, baked separately from the idle web.
+    n_beats beat sprouts (beat_sprout) at random points inside the volume are baked last,
+    so they never change the web or the strands."""
     g = Gen(seed, H, settings)
     g.init_noise()
     net = g.build_net(fixed=[k[1] for k in keystones])
@@ -482,6 +510,11 @@ def build_venue_net(seed, H, keystones, settings=None):
             strands[(keystones[i][0], keystones[j][0])] = pair_strand(g, keystones[i][1], keystones[j][1])
     net['keystones'] = keystones
     net['strands'] = strands
+    hubs = net['v2']['hubs']
+    net['beats'] = []
+    for _ in range(n_beats):
+        pt = (g.rr(-0.92, 0.92) * H[0], g.rr(-0.8, 0.8) * H[1], g.rr(-0.92, 0.92) * H[2])
+        net['beats'].append(beat_sprout(g, pt, hubs))
     return net
 
 
