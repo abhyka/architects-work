@@ -495,3 +495,14 @@
 - **V4 page:** Mode (currents / corridors), Flow Field Speed, Corridor Width, Strength, Softness, Rim, Deflect. Working values: corridors, Haze 0.9, Trails 0.9, Drift 0.02, Glow 0.5, Corridor Width 0.07 m, Strength 25. Defaults left at currents until Halim decides.
 - **Cost:** the first mask blur ran at full resolution (8 ms GPU, ~40 fps). Now the mask renders and blurs at half resolution: ~0.8 ms in total, ~55 fps average on the dev Mac.
 - Result: `media/stills/2026-11-25_v4_corridors.png`.
+
+## 2026-11-25 — v4 corridors, second take: a stream that flows around the mycelium
+- **Halim:** not the swirling field (visual reference: teamLab's flowing particle water), and corridors were not meant as a mask: something cuts through the volume and the particles flow around it.
+- **Removed:** the corridor mask chain (`render_mask`, `blur_mask`, `glsl_corridors`) and the curl-noise swirls.
+- **Built:**
+  - **Laminar stream:** one direction (Flow Angle, default 180° = from the visitors toward the back wall) with a gentle Meander. Particles enter at the upstream edge and leave at the other side (40 s lives), so the trails draw continuous streamlines.
+  - **Branches as obstacles:** every living branch is an obstacle (distance measured from above, so it acts through the whole depth).
+  - **First version, full slide:** particles slid along the walls. That **trapped** the flow: the mycelium is a mesh of closed loops, so the stream piled up in front of the first branches and nothing got through (`media/stills/tuning/2026-11-25_v4_flow_obstacles.png`).
+  - **Now, like wood grain around a knot:** Deflect 0.85 of the motion into a branch is turned along it, the rest carries the particle across invisibly (`…_flow_grain.png`). The streamlines bend and crowd along the branches (bright ridges) and leave darker wakes behind them.
+  - Also found: with long trails an even flow is nearly black (each particle adds very little per frame), so the field needs Haze ≈ 2 (range raised to 5).
+- Result: `media/stills/2026-11-25_v4_flow_obstacles.png` (working values: corridors, Haze 2, Trails 0.93, Drift 0.01, Glow 0.4, Flow Speed 0.35, Meander 20°, Corridor Width 0.08, Deflect 0.85, Rim 0.5). Defaults still currents. To discuss: flow direction, how strongly the network should read, wake darkness.
