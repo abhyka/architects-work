@@ -13,6 +13,8 @@ Padding after the last item: birth / sA = 1e9, so it never becomes visible.
   null_out_pts / null_out_info  skeleton for v4 (x y z birth; start len weight G)
   null_out_strand_a / _b / _c   keystone pair strands (x y z sA; x y z sA; sB0 sB1 index level)
   null_out_sig_lines / _dots     signal distances G (start, end / per dot), from ClockExt
+  null_out_part_a / _b          v2 dust specks riding the links (made on load: path start,
+                                length, u0, speed / offset x y z, seed)
   null_out_net (table)          key, value: file, seed, counts, max_birth, H, canvas, strand pairs
 
 Coordinates: generator frame (container centred on the origin, x across, y up, z = depth
@@ -30,6 +32,8 @@ import numpy as np
 TEX = ('lines_a', 'lines_b', 'lines_c', 'dots_a', 'dots_c', 'pts', 'info',
        'strand_a', 'strand_b', 'strand_c')
 PAD_BIRTH = {'lines_a': 3, 'lines_b': 3, 'dots_a': 3, 'pts': 3, 'strand_a': 3, 'strand_b': 3}
+PARTS = ('part_a', 'part_b')        # v2 dust riding the links (made on load, see _parts)
+N_PARTS = 40000
 SIG = ('sig_lines', 'sig_dots')      # signal distances, written by ClockExt (padding -1e4 = never lit)
 WIDTH = 1024
 
@@ -81,6 +85,9 @@ class GrowthExt:
         z = np.load(path)
         self.arrays = {k: z[k] for k in z.files}
         self.images = {k: self._image(k, self.arrays.get(k)) for k in TEX}
+        pa, pb = self._parts(self.arrays, seed)
+        self.images['part_a'] = self._image('part_a', pa)
+        self.images['part_b'] = self._image('part_b', pb)
         a = self.arrays
         self.info = {
             'file': os.path.relpath(path, project.folder),
@@ -156,8 +163,31 @@ class GrowthExt:
         img[:n] = arr
         return np.ascontiguousarray(img.reshape(rows, WIDTH, 4), dtype=np.float32)
 
+    @staticmethod
+    def _parts(a, seed):
+        """The prototype's v2 particles: N_PARTS specks riding the links (weighted by
+        points), each with a start u, a speed of 4-14 points/s and a small offset (70 % within
+        1.5 cm, the rest 1.5-6 cm). part_a: path start in pts, path length, u0, speed;
+        part_b: offset x y z, seed. Rendered stateless on the GPU (mat_parts.glsl)."""
+        info = a.get('info')
+        if info is None or not len(info):
+            return np.zeros((0, 4), np.float32), np.zeros((0, 4), np.float32)
+        links = info[:, 2] > 0.99                       # weight 1 = link paths
+        st = np.unique(info[links, 0]).astype(np.int64)
+        ln = info[st, 1].astype(np.float64)
+        rng = np.random.default_rng(int(seed) * 7919 + 1)
+        k = rng.choice(len(st), N_PARTS, p=ln / ln.sum())
+        u0 = rng.random(N_PARTS) * ln[k]
+        sp = rng.uniform(4, 14, N_PARTS)
+        sr = np.where(rng.random(N_PARTS) < .7, rng.uniform(0, .015, N_PARTS), rng.uniform(.015, .06, N_PARTS))
+        d = rng.normal(size=(N_PARTS, 3))
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        pa = np.stack([st[k], ln[k], u0, sp], axis=1).astype(np.float32)
+        pb = np.concatenate([d * sr[:, None], rng.random((N_PARTS, 1))], axis=1).astype(np.float32)
+        return pa, pb
+
     def _cookTextures(self):
-        for k in TEX:
+        for k in TEX + PARTS:
             t = self.ownerComp.op('script_' + k)
             if t is not None:
                 t.cook(force=True)

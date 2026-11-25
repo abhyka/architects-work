@@ -146,6 +146,18 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 - Signals: in hold every Signal Min–Max s from a random grown hub, and from a keystone's hub (keystones = hubs 0..K−1) when it is touched.
 - Strands from `op.Network` connections: reach a→b at strength s → ga = s·T; pair → ga = gb = s·T/2. A growing pair never pulls a side back; otherwise a side slides back at most at Network Shrink Speed.
 
+## v2 renderer — `op.RenderV2` (P4)
+
+Draws the baked network from `op.Growth` (textures + clocks; no Python per frame). Top view,
+orthographic, covering the main canvas (back wall at the top of the image).
+
+| Output | What |
+| --- | --- |
+| `null_out_v2` (TOP, main canvas output resolution) | idle network (lines, flower + hub dots, dust riding the links) + live keystone strands (accent blue), with the prototype's glow (blur at 1/4 and 1/8), tone curve (1 − e^−x), vignette, gamma 0.9; opaque black background |
+
+- V2 page: Idle Network (lines / dots / dust on or off), Keystone Strands (on / off), Gain 0.5, Depth Fog 0.65, Dust 0.5, Strand Accent 0.6, Strand Gain 2.5, Glow 0.55, Vignette 1, Resolution (from the main canvas surface).
+- The two toggles are there to render the **idle loop** (idle only) and the **live strands** (strands only) separately.
+
 ## Layers per surface (bottom → top)
 
 - **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)

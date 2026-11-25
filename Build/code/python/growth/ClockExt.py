@@ -30,7 +30,7 @@ signalFromHub() and computeG() (reference/volumetric-mycelium.html).
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
                    3 gather 4 shrink), mode_time, scatter, sig_t, sig0, sig1, sig2, sig_amp,
-                   sig_hub, signals (count), seed
+                   sig_hub, signals (count), seed, time (s, wraps hourly), hx hy hz (meta_H)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order) ga, gb, T, strength
   null_out_sig_lines / null_out_sig_dots (TOP, via GrowthExt) G start, G end / G per dot
 
@@ -52,7 +52,8 @@ from signal_g import NEVER, SignalG  # noqa: E402
 
 MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'sig_t', 'sig0', 'sig1',
-               'sig2', 'sig_amp', 'sig_hub', 'signals', 'seed')
+               'sig2', 'sig_amp', 'sig_hub', 'signals', 'seed', 'time', 'hx', 'hy', 'hz')
+TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
 WIDTH = 1024
 
 
@@ -66,6 +67,7 @@ class ClockExt:
         self.scattered = False          # the hold after gather shrinks
         self.sig_t, self.sig_hub, self.sig_cool, self.signals = -1.0, -1, 2.0, 0
         self.strands = []               # dicts: a, b, T, ga, gb, strength
+        self.time = 0.0                 # running time for the shaders (wraps at TIME_WRAP)
         self.sg = None
         self._file = None               # the network file the clock was set up for
         self._touched = set()
@@ -135,6 +137,7 @@ class ClockExt:
         if self._info_file() != self._file:      # loaded without us (e.g. start-up order)
             self.OnLoad()
         dt = min(max(absTime.stepSeconds, 1e-4), 0.05)
+        self.time = (self.time + dt) % TIME_WRAP
         self._cycle(dt, p)
         self._signals(dt, p)
         self._strandClocks(dt)
@@ -144,9 +147,10 @@ class ClockExt:
         scriptOp.clear()
         if scriptOp.name == 'script_clock':
             s = self._sigvec()
+            H = self._arrays().get('meta_H', (2.0, 0.6, 2.0))
             vals = (self.grow_t, self._max_birth(), MODES.index(self.mode), self.mode_t, self.scat,
                     self.sig_t, s[0], s[1], s[2], s[3], self.sig_hub, self.signals,
-                    int(self.ownerComp.par.Seed.eval()))
+                    int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2])
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
