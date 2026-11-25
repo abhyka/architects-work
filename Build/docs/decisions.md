@@ -376,3 +376,13 @@
   - `render_v2` got the global shortcut `op.RenderV2`.
 - **Bug fixed:** since the depth-blur change, `render_v2`'s final image was 640 × 640. The composite took its size from the half-size deep layer. The composite and glow pass now use the canvas resolution (1280 × 1280 on the PoC). So the depth-cue sheet earlier today was rendered at half resolution; the comparison still holds, but it's softer than the real output.
 - **Cost (whole project, PoC):** 60 fps; the v2 chain is about 7 ms GPU per frame (render 3.5, deep layer 1.1, composite + blur about 2).
+
+## 2026-11-25 — visitor strands (people grow branches into the network)
+- **Why:** the biggest gap against the PoC (deliverable 1). The new visuals reacted to keystone touch only, not to people.
+- **Rules carried over** from the old version (23 Nov, with Halim): a visitor's branch grows from in front of them toward the network, keeps growing while they stay (~5 s to join), retracts when they leave, and starts again in front of them when they move on.
+- **How, in the pre-baked way:**
+  - **Baked:** a row of **entry anchors** along the visitors' edge of the main canvas (venue JSON `network.visitor_anchors`, PoC 12 = one per 0.33 m). Each anchor gets a strand (`pair_strand`, with side hyphae) to the nearest hub at least `network.visitor_reach` m away (PoC 1.2 m). With the plain nearest hub, most strands were 1–2 birth units long and stayed at the edge; now they're 2.4–3.2 and reach into the web.
+  - **Packing:** they're baked after the keystone strands, so the web is unchanged (network 1: 8757 segments), and go into the same strand arrays as `('V00', 'H<hub>')` …. So the renderer and the strand clock buffer needed no changes.
+  - **Live:** `ClockExt._visitorClocks` reads `op.Tracking` people. Each claims the anchor in front of them (nearest by floor x, with a 0.15 m switch margin so they don't flicker between neighbours). A claimed strand grows at 0.2 /s; unclaimed it shrinks at 0.4 /s. New **Visitors** page on `growth`.
+- **Checked with 3 stub walkers** (15 s log): claims follow each walker's x, strengths rise 0.2 /s while claimed and drop 0.4 /s after they move on. Strands-only render: `media/stills/2026-11-25_visitor_strands_only.png`. No errors.
+- **Notes:** the strand starts at the canvas edge. The feet clips (next) should bridge from the person's feet to that edge. Stub walkers wander a lot, so their strands restart often; real visitors standing still grow full ones. The strands read a bit dim next to the idle web: Strand Gain on `render_v2` (shared with the keystone strands) is the knob.

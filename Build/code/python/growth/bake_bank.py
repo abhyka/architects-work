@@ -24,6 +24,8 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   strand_c         (s, 4)    sB at start, sB at end, strand index, level (0 strand, 1 hypha)
   strand_pairs     (k, 2) str, strand_T (k,)
   keystones        (K, 3) generator positions; keystone_ids (K,) str
+  visitor_anchors  (V, 3)    entry points on the visitors' edge; their strands are the
+                             strand_pairs ('V00', 'H<hub>') ... after the keystone pairs
   meta_H (3,), meta_canvas (4,), meta_seed, meta_venue, meta_settings (json str), max_birth
 """
 
@@ -109,6 +111,7 @@ def pack(net, H, canvas, venue, seed, settings):
     out['strand_T'] = np.asarray(Ts, f32)
     out['keystones'] = np.asarray([k[1] for k in net['keystones']], f32).reshape(-1, 3)
     out['keystone_ids'] = np.asarray([k[0] for k in net['keystones']], dtype='<U16')
+    out['visitor_anchors'] = np.asarray(net.get('visitor_anchors', []), f32).reshape(-1, 3)
 
     out['meta_H'] = np.asarray(H, f32)
     out['meta_canvas'] = np.asarray(canvas, f32)
@@ -121,10 +124,12 @@ def pack(net, H, canvas, venue, seed, settings):
 
 def bake(venue, seed):
     H, ks = venue_setup(venue)
-    settings = {k: v for k, v in venue_network(venue).items() if k != 'thickness'}
+    settings = {k: v for k, v in venue_network(venue).items() if k not in ('thickness', 'visitor_anchors', 'visitor_reach')}
     v = json.load(open(os.path.join(ROOT, 'config', 'venue_%s.json' % venue)))
     c = next(s for s in v['surfaces'] if s['name'] == 'main_canvas')
-    net = build_venue_net(seed, H, [(k[0], k[1]) for k in ks], settings)
+    n_vis = int(v.get('network', {}).get('visitor_anchors', round(c['w'] / 0.33)))   # ~ one per 0.33 m
+    reach = float(v.get('network', {}).get('visitor_reach', 1.2))
+    net = build_venue_net(seed, H, [(k[0], k[1]) for k in ks], settings, n_visitors=n_vis, visitor_reach=reach)
     return pack(net, H, (c['x'], c['y'], c['w'], c['h']), venue, seed, settings)
 
 

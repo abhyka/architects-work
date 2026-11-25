@@ -138,11 +138,12 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 
 | Output | Channels |
 | --- | --- |
-| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size) |
+| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size), `visitors` (claimed visitor anchors) |
 | `null_out_strands` (CHOP, 1 sample per strand, `strand_pairs` order) | `ga`, `gb` (birth units grown from stone a / b; a strand point shows where sA ≤ ga or sB ≤ gb; −1 = nothing), `T`, `strength` |
 
 - Idle cycle: grow → hold → shrink → next network of the bank → grow (Auto Cycle, Speed, Hold Time, Shrink Factor, Cycle Bank). With **Scatter** on (off by default): grow → hold → scatter → gather → hold → shrink.
 - Strands from `op.Network` connections: reach a→b at strength s → ga = s·T; pair → ga = gb = s·T/2. A growing pair never pulls a side back; otherwise a side slides back at most at Network Shrink Speed.
+- **Visitor strands** (Visitors page): after the keystone pairs, `strand_pairs` holds `('V00', 'H<hub>')` …, one per entry anchor along the visitors' edge of the main canvas (`network.visitor_anchors` in the venue JSON, PoC 12 = one per 0.33 m), each traced to the nearest hub at least `network.visitor_reach` m away (PoC 1.2). Every person in `op.Tracking` `null_out_people` claims the anchor in front of them (nearest by floor x; switches only when another is **Switch Margin** 0.15 m closer). A claimed strand grows at **Visitor Grow** 0.2 /s (strength 1 = joined its hub, ~5 s) and keeps growing while they stay; unclaimed it shrinks at **Visitor Shrink** 0.4 /s. ga = strength · T, gb = −1. `null_out_clock` `visitors` = claimed anchors. Drawn by `op.RenderV2` like the keystone strands (Keystone Strands toggle, Strand Gain).
 
 ## v2 renderer — `op.RenderV2` (P4)
 

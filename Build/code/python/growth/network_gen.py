@@ -470,9 +470,19 @@ def pair_strand(g, A, B, hyphae=True):
     return {'T': T, 'pts': pts, 'hyphae': hy}      # hyphae: list of paths of (pos, sA, sB, level)
 
 
-def build_venue_net(seed, H, keystones, settings=None):
+def visitor_anchors(H, n):
+    """n entry points spread along the canvas edge that faces the interaction zone
+    (z = +H.z, the visitors' side), at mid thickness."""
+    return [(-H[0] + (i + 0.5) * 2 * H[0] / n, 0.0, H[2] * 0.98) for i in range(n)]
+
+
+def build_venue_net(seed, H, keystones, settings=None, n_visitors=0, visitor_reach=1.2):
     """The PoC / show network: keystones (id, (x, y, z) in generator coords) are fixed hubs,
-    and every keystone pair gets its own strand, baked separately from the idle web."""
+    and every keystone pair gets its own strand, baked separately from the idle web.
+    n_visitors visitor strands (ids V00, V01, ...) run from entry anchors along the
+    visitors' edge of the canvas to the nearest hub at least visitor_reach m away (so the
+    branch reaches into the web, not just the hub at the edge); a tracked person grows the
+    one in front of them. Baked last, so the web and the keystone strands don't change."""
     g = Gen(seed, H, settings)
     g.init_noise()
     net = g.build_net(fixed=[k[1] for k in keystones])
@@ -480,8 +490,15 @@ def build_venue_net(seed, H, keystones, settings=None):
     for i in range(len(keystones)):
         for j in range(i + 1, len(keystones)):
             strands[(keystones[i][0], keystones[j][0])] = pair_strand(g, keystones[i][1], keystones[j][1])
+    hubs = net['v2']['hubs']
+    anchors = visitor_anchors(H, n_visitors) if n_visitors else []
+    for i, A in enumerate(anchors):
+        far = [k for k in range(len(hubs)) if g.vlen(g.sub(hubs[k], A)) >= visitor_reach] or list(range(len(hubs)))
+        h = min(far, key=lambda k: g.vlen(g.sub(hubs[k], A)))
+        strands[('V%02d' % i, 'H%02d' % h)] = pair_strand(g, A, hubs[h])
     net['keystones'] = keystones
     net['strands'] = strands
+    net['visitor_anchors'] = anchors
     return net
 
 

@@ -22,12 +22,19 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    A strand point shows where sA <= ga or sB <= gb (-1 = nothing). Release shrinks it back.
    Smoothing: while a pair grows, neither side pulls back (a reach that turns into a pair
    keeps its half); otherwise a side slides back at most at op.Network Shrink Speed.
+3. Visitor strands (Visitors page): the baked strands ('V00', 'H<hub>') ... run from entry
+   anchors along the visitors' edge of the canvas to their nearest hub. Every tracked
+   person (op.Tracking null_out_people, floor metres) claims the anchor in front of them
+   (nearest by x; they only switch when another anchor is Switch Margin m closer). A
+   claimed strand grows at Visitor Grow per second (strength 0..1, 1 = joined its hub) and
+   keeps growing while they stay; unclaimed it shrinks at Visitor Shrink. ga = s * T.
 
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
                    3 gather 4 shrink), mode_time, scatter, seed, time (s, wraps hourly),
-                   hx hy hz (meta_H, container half size)
-  null_out_strands (CHOP, 1 sample per strand, strand_pairs order) ga, gb, T, strength
+                   hx hy hz (meta_H, container half size), visitors (claimed anchors)
+  null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
+                   visitor strands) ga, gb, T, strength
 
 Promoted: Tick() (every frame, execute_clock), SetMode(name), Regrow(), Clock (dict),
 Strands (list), OnCookChop(scriptOp), OnLoad().
@@ -37,7 +44,7 @@ import math
 
 MODES = ('grow', 'hold', 'scatter', 'gather', 'shrink')
 CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 'time',
-               'hx', 'hy', 'hz')
+               'hx', 'hy', 'hz', 'visitors')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
 
 
@@ -52,6 +59,7 @@ class ClockExt:
         self.strands = []               # dicts: a, b, T, ga, gb, strength
         self.time = 0.0                 # running time for the shaders (wraps at TIME_WRAP)
         self._file = None               # the network file the clock was set up for
+        self.claims = {}                # person id -> visitor strand index (in self.strands)
 
     def onInitTD(self):
         self.OnLoad()
@@ -65,7 +73,7 @@ class ClockExt:
 
     @property
     def Strands(self):
-        return [{k: v for k, v in s.items() if k != 'pair'} for s in self.strands]
+        return [{k: v for k, v in s.items() if k not in ('pair', 'visitor')} for s in self.strands]
 
     def OnLoad(self):
         """A network was (re)loaded: start growing it from 0, fresh strand list."""
@@ -75,10 +83,12 @@ class ClockExt:
         self.scat = self.scat_target = 0.0
         self.scattered = False
         self.strands = []
+        self.claims = {}
         if a and 'strand_pairs' in a:
             for (pa, pb), T in zip(a['strand_pairs'], a['strand_T']):
                 self.strands.append({'a': str(pa), 'b': str(pb), 'T': float(T),
-                                     'ga': -1.0, 'gb': -1.0, 'strength': 0.0, 'pair': 0.0})
+                                     'ga': -1.0, 'gb': -1.0, 'strength': 0.0, 'pair': 0.0,
+                                     'visitor': str(pa).startswith('V')})
         self._cookChops()
 
     def SetMode(self, name):
@@ -106,6 +116,7 @@ class ClockExt:
         self.time = (self.time + dt) % TIME_WRAP
         self._cycle(dt, p)
         self._strandClocks(dt)
+        self._visitorClocks(dt, p)
         self._cookChops()
 
     def OnCookChop(self, scriptOp):
@@ -113,7 +124,8 @@ class ClockExt:
         if scriptOp.name == 'script_clock':
             H = self._arrays().get('meta_H', (2.0, 0.6, 2.0))
             vals = (self.grow_t, self._max_birth(), MODES.index(self.mode), self.mode_t, self.scat,
-                    int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2])
+                    int(self.ownerComp.par.Seed.eval()), self.time, H[0], H[1], H[2],
+                    len(set(self.claims.values())))
             scriptOp.numSamples = 1
             for name, v in zip(CLOCK_CHANS, vals):
                 scriptOp.appendChan(name).vals = [float(v)]
@@ -179,6 +191,8 @@ class ClockExt:
         except Exception:
             shrink = 0.5
         for s in self.strands:
+            if s['visitor']:
+                continue
             T = s['T']
             ta = tb = 0.0
             st = pair = 0.0
@@ -202,6 +216,41 @@ class ClockExt:
                     g = max(target, prev - shrink * T * dt)
                 s[side] = g if g > 0 else -1.0
             s['strength'] = st
+
+    # ------------------------------------------------------------ visitor strands
+
+    def _visitorClocks(self, dt, p):
+        vis = [i for i, s in enumerate(self.strands) if s['visitor']]
+        if not vis:
+            return
+        a = self._arrays()
+        anchors = a.get('visitor_anchors')
+        canvas = a.get('meta_canvas')
+        claimed = set()
+        if p.Visitors.eval() and anchors is not None and canvas is not None and hasattr(op, 'Tracking'):
+            cx, cw = float(canvas[0]), float(canvas[2])
+            ax = [cx + cw / 2 + float(anchors[k][0]) for k in range(len(vis))]   # floor x
+            margin = float(p.Switchmargin.eval())
+            seen = {}
+            for r in op.Tracking.op('null_out_people').rows()[1:]:
+                pid, x = r[0].val, float(r[1].val)
+                near = min(range(len(ax)), key=lambda k: abs(ax[k] - x))
+                cur = self.claims.get(pid)
+                if cur is not None and abs(ax[cur] - x) <= abs(ax[near] - x) + margin:
+                    near = cur                       # stay on the current anchor
+                seen[pid] = near
+            self.claims = seen
+            claimed = set(seen.values())
+        else:
+            self.claims = {}
+        up, down = float(p.Visitorgrow.eval()), float(p.Visitorshrink.eval())
+        for k, i in enumerate(vis):
+            s = self.strands[i]
+            v = s['strength']
+            v = min(1.0, v + up * dt) if k in claimed else max(0.0, v - down * dt)
+            s['strength'] = v
+            s['ga'] = v * s['T'] if v > 0 else -1.0
+            s['gb'] = -1.0
 
     # ------------------------------------------------------------ helpers
 

@@ -104,6 +104,8 @@
     "twigs": 0.25,
     "umbel": 0.5,
     "fscale": 1.6,
-    "thickness": 1.2
+    "thickness": 1.2,
+    "visitor_anchors": 12,
+    "visitor_reach": 1.2
   }
 }
