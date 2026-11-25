@@ -426,3 +426,13 @@
 - **Checked:** a walker's ring grew from 0.2 to 1.75 with no branch, and at ~1.9 (halves met) the branch started at the ring edge (0.56) and grew on. A walker who left early had a half-grown ring that faded. Test view: a ring around the visitor with the branch leaving its front, across the seam into a hub (`media/stills/2026-11-25_feet_ring_test_view.png`). 60 fps.
 - **Found:** the ring materials took ~60 ms CPU per frame while their block-size uniform read a table cell (the material re-cooked every frame). Now it's a clock CHOP channel like the other uniforms: 0.04 ms.
 - **Open:** the ring sits at the person's claimed grid point (up to ~0.2 m off, plus the follow margin). Rings don't turn while someone stands still; a new ring starts when they move to another point.
+
+## 2026-11-25 — feet rings follow people smoothly
+- **Halim:** make the rings follow people smoothly as they walk. Until now they sat on the claimed grid point and jumped to a new ring + branch every ~0.35 m.
+- **Rings now belong to people, not grid points.**
+  - Each person's ring glides after their tracked position (**Ring Follow** 8 /s: about 0.1–0.15 m behind while walking, exactly on them when they stop). It turns smoothly toward their current branch (4 /s).
+  - It grows once, when they arrive, and fades where they were when they leave.
+- **Branches stay attached:** the branch is still baked from a grid point, so its base is now **dragged** to the person. Each frame `ClockExt` writes the offset (person − grid point) per strand (`null_out_strandoff`). The strand and strand-dust shaders move points by that offset, fully at the ring and fading out over **Drag Length** 0.9 m along the branch, so the branch bends to stay joined to the ring.
+- **Follow Margin** is now 0.5 m (was 0.35): with the drag, a branch can stretch further before a new one is needed. When they do switch, the new branch grows straight out of the already-closed ring, and the old one fades.
+- **Checked** with the stub walkers: the ring is 0.00 m from a standing person and 0.08–0.15 m behind a walking one. One walker crossed ~2 m and switched branch three times (28 → 53 → 77 → 102) under one continuous ring. Crop: `media/stills/2026-11-25_feet_rings_follow.png`. 60 fps, no errors.
+- **To check with real people (Kinect):** tracking noise may make the rings wobble; Ring Follow lower = calmer but more lag.

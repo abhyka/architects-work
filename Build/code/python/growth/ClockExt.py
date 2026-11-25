@@ -31,12 +31,17 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    to its hub. Unclaimed it keeps its length and FADES OUT over Fade Time s (Halim, 25 Nov:
    fade instead of shrink), then resets; claimed again while fading, it fades back in and
    grows on. ga = grown length, strength = ga / T, fade = opacity 0..1.
-   Feet ring (Halim, 25 Nov): a new visitor first gets a ring of mycelium around their feet
-   (a random baked variant, network_gen.feet_ring), turned so its front points where their
-   branch leaves; it grows from the back around both sides at Ring Speed, and when the
-   halves meet at the front the branch starts there (the part inside the ring is hidden:
-   hide = ring radius / VEL0). null_out_rings_a / _b (RING_SLOTS samples, newest first):
-   x y z angle / variant g fade active.
+   Feet ring (Halim, 25 Nov): every person gets a ring of mycelium around their feet (a
+   random baked variant, network_gen.feet_ring) that FOLLOWS THEM smoothly (Ring Follow)
+   and turns so its front points along their branch. It grows once, from the back around
+   both sides at Ring Speed; when the halves meet at the front their branch starts there
+   (the part inside the ring is hidden: hide = ring radius / VEL0). The branch's base is
+   dragged along with the person (null_out_strandoff: offset person - grid point, fading
+   out over Drag Length m along the branch), so ring and branch stay joined while they
+   walk; only when they move Follow Margin past another grid point does a new branch grow
+   from the ring (the old one fades). A person who leaves: their ring fades where they
+   were. null_out_rings_a / _b (RING_SLOTS samples, newest first): x y z angle / variant g
+   fade active.
 
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
@@ -46,6 +51,8 @@ Outputs:
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
                    visitor strands) ga, gb, fade (opacity, 1 for keystone strands), hide
                    (birth units hidden from end a: the part inside a feet ring), T, strength
+  null_out_strandoff (CHOP, 1 sample per strand) ox, oz (base offset, m), drag (birth units
+                   over which it fades out along the strand), pad
   null_out_dust    (CHOP, DUST_SLOTS samples) dust slots for the strands that are grown now
                    (most grown first): start (first main-strand segment in the strand
                    textures), nseg (main-strand segments; stored 3x, so segment j is at
@@ -81,6 +88,9 @@ class ClockExt:
         self._file = None               # the network file the clock was set up for
         self.claims = {}                # person id -> visitor strand index (in self.strands)
         self.main = []                  # per strand: (first main segment, main segment count)
+        self.people = {}                # person id -> feet ring state (follows them)
+        self._angles = {}               # visitor strand index -> ring angle toward it
+        self._serial = 0
 
     def onInitTD(self):
         self.OnLoad()
@@ -94,7 +104,7 @@ class ClockExt:
 
     @property
     def Strands(self):
-        return [{k: v for k, v in s.items() if k not in ('pair', 'visitor')} for s in self.strands]
+        return [{k: v for k, v in s.items() if k not in ('pair', 'visitor', 'ox', 'oz')} for s in self.strands]
 
     def OnLoad(self):
         """A network was (re)loaded: start growing it from 0, fresh strand list."""
@@ -105,12 +115,14 @@ class ClockExt:
         self.scattered = False
         self.strands = []
         self.claims = {}
+        self.people = {}
+        self._angles = {}
         self.main = self._mainRuns(a)
         if a and 'strand_pairs' in a:
             for (pa, pb), T in zip(a['strand_pairs'], a['strand_T']):
                 self.strands.append({'a': str(pa), 'b': str(pb), 'T': float(T),
                                      'ga': -1.0, 'gb': -1.0, 'fade': 1.0, 'hide': 0.0, 'strength': 0.0, 'pair': 0.0,
-                                     'ring': -1.0, 'variant': 0, 'angle': 0.0, 'born': 0.0,
+                                     'ox': 0.0, 'oz': 0.0,
                                      'visitor': str(pa).startswith('V')})
         self._cookChops()
 
@@ -160,6 +172,13 @@ class ClockExt:
             for c, name in enumerate(names):
                 off = 0 if scriptOp.name.endswith('_a') else 4
                 scriptOp.appendChan(name).vals = [float(r[off + c]) for r in rows]
+        elif scriptOp.name == 'script_strandoff':
+            n = len(self.strands)
+            drag = float(self.ownerComp.par.Draglength.eval()) / VEL0
+            scriptOp.numSamples = max(n, 1)
+            for name, vals in (('ox', [s['ox'] for s in self.strands]), ('oz', [s['oz'] for s in self.strands]),
+                               ('drag', [drag] * n), ('pad', [0.0] * n)):
+                scriptOp.appendChan(name).vals = vals if n else [0.0]
         elif scriptOp.name == 'script_dust':
             grown = sorted((i for i, s in enumerate(self.strands) if s['ga'] > 0 or s['gb'] > 0),
                            key=lambda i: -max(self.strands[i]['ga'], self.strands[i]['gb']))[:DUST_SLOTS]
@@ -257,96 +276,123 @@ class ClockExt:
                 s[side] = g if g > 0 else -1.0
             s['strength'] = st
 
-    # ------------------------------------------------------------ visitor strands
+    # ------------------------------------------------------------ visitor strands + feet rings
 
     def _visitorClocks(self, dt, p):
+        """People -> feet rings (one per person, following them) and visitor strands (one per
+        claimed grid point, its base dragged along with the person)."""
         vis = [i for i, s in enumerate(self.strands) if s['visitor']]
         if not vis:
             return
         a = self._arrays()
         anchors = a.get('visitor_anchors')
         canvas = a.get('meta_canvas')
-        claimed = set()
+        meta = a.get('ring_meta')
+        H = a.get('meta_H', (2.0, 0.6, 2.0))
+        present = {}
         if p.Visitors.eval() and anchors is not None and canvas is not None and hasattr(op, 'Tracking'):
             cx, cy, cw, ch = (float(v) for v in canvas[:4])
-            # grid points in floor metres (generator x, z -> floor x, y)
-            pts = [(cx + cw / 2 + float(anchors[k][0]), cy + ch / 2 + float(anchors[k][2]))
-                   for k in range(len(vis))]
             margin = float(p.Followmargin.eval())
             seen = {}
             for r in op.Tracking.op('null_out_people').rows()[1:]:
                 pid, x, y = r[0].val, float(r[1].val), float(r[2].val)
-                d = [math.hypot(px - x, py - y) for px, py in pts]
+                X, Z = x - cx - cw / 2, y - cy - ch / 2              # floor -> generator x, z
+                d = [math.hypot(float(A[0]) - X, float(A[2]) - Z) for A in anchors[:len(vis)]]
                 near = min(range(len(d)), key=d.__getitem__)
                 cur = self.claims.get(pid)
                 if cur is not None and d[cur] <= d[near] + margin:
                     near = cur                       # stay on the current point
                 seen[pid] = near
+                present[pid] = (X, Z)
             self.claims = seen
-            claimed = set(seen.values())
         else:
             self.claims = {}
         up = float(p.Visitorspeed.eval())
         rspeed = float(p.Ringspeed.eval())
+        follow = min(1.0, dt * float(p.Ringfollow.eval()))
+        turn = min(1.0, dt * 4.0)
         fade_out = dt / max(float(p.Fadetime.eval()), 0.05)
-        meta = a.get('ring_meta')
+        ring_y = 0.8 * float(H[1])
+
+        # feet rings: one per person, gliding after them
+        for pid, (X, Z) in present.items():
+            k = self.claims[pid]
+            per = self.people.get(pid)
+            if per is None:
+                import random
+                nvar = len(meta) if meta is not None else 1
+                self._serial += 1
+                v = random.randrange(nvar)
+                per = {'x': X, 'z': Z, 'variant': v, 'ring': 0.0, 'fade': 1.0, 'born': self._serial,
+                       'R': float(meta[v][1]) if meta is not None else 0.3,
+                       'front': float(meta[v][0]) if meta is not None else 0.0,
+                       'angle': self._exitAngle(k, anchors), 'alive': True}
+                self.people[pid] = per
+            per['alive'] = True
+            per['x'] += (X - per['x']) * follow
+            per['z'] += (Z - per['z']) * follow
+            per['fade'] = min(1.0, per['fade'] + dt * 2.0)
+            per['ring'] += rspeed * dt
+            per['k'] = k
+            target = self._exitAngle(k, anchors)                     # turn toward the branch
+            da = (target - per['angle'] + math.pi) % (2 * math.pi) - math.pi
+            per['angle'] += da * turn
+        for pid in list(self.people):
+            if pid not in present:                                   # left: fade where they were
+                per = self.people[pid]
+                per['alive'] = False
+                per['fade'] -= fade_out
+                if per['fade'] <= 0:
+                    del self.people[pid]
+
+        # visitor strands: claimed ones grow from their person's ring, base dragged along
+        owner = {per['k']: per for per in self.people.values() if per['alive']}
         for k, i in enumerate(vis):
             s = self.strands[i]
             g = max(s['ga'], 0.0)
-            if k in claimed:
-                if s['ring'] < 0:                                    # a new visitor here: new ring
-                    self._startRing(s, k, meta, anchors)
-                s['fade'] = min(1.0, s['fade'] + dt * 2.0)          # back in within 0.5 s
-                s['ring'] += rspeed * dt
-                front = float(meta[s['variant']][0]) if meta is not None else 0.0
-                if s['ring'] >= front:                               # ring closed: the branch grows
+            per = owner.get(k)
+            if per is not None:
+                s['fade'] = min(1.0, s['fade'] + dt * 2.0)
+                s['hide'] = per['R'] / VEL0
+                s['ox'], s['oz'] = per['x'] - float(anchors[k][0]), per['z'] - float(anchors[k][2])
+                if per['ring'] >= per['front']:                      # ring closed: the branch grows
                     g = min(s['T'], max(g, s['hide']) + up * dt)
-            elif g > 0 or s['ring'] >= 0:
+            elif g > 0:
                 s['fade'] -= fade_out                                # keep everything, fade out
                 if s['fade'] <= 0:
-                    g, s['fade'], s['ring'] = 0.0, 1.0, -1.0        # gone: reset
+                    g, s['fade'], s['ox'], s['oz'] = 0.0, 1.0, 0.0, 0.0
             s['ga'] = g if g > 0 else -1.0
             s['gb'] = -1.0
             s['strength'] = g / s['T'] if s['T'] > 0 else 0.0
+        self._ring_y = ring_y
 
-    def _startRing(self, s, k, meta, anchors):
-        """A random ring variant at this visitor point, turned so its front (local -z) points
-        where the branch leaves the ring; the branch inside the ring is hidden."""
-        import random
-        nvar = len(meta) if meta is not None else 1
-        s['variant'] = random.randrange(nvar)
-        R = float(meta[s['variant']][1]) if meta is not None else 0.3
-        s['hide'] = R / VEL0
-        s['ring'] = 0.0
-        self._ringSerial = getattr(self, '_ringSerial', 0) + 1
-        s['born'] = self._ringSerial
-        # exit direction: the main strand point at sA ~ hide, seen from the visitor point
+    def _exitAngle(self, k, anchors):
+        """Ring angle so its front (local -z) points where visitor strand k leaves a ring of
+        ~0.3 m: the main strand point at sA = 0.3 / VEL0, seen from its grid point."""
+        if k in self._angles:
+            return self._angles[k]
         a = self._arrays()
         sa = a.get('strand_a')
-        i = self.strands.index(s)
+        i = [j for j, s in enumerate(self.strands) if s['visitor']][k]
         st, n = self.main[i] if i < len(self.main) else (0, 0)
         A = anchors[k]
         dx, dz = 0.0, -1.0
         if sa is not None and n:
             seg = sa[st:st + 3 * n:3]
-            j = int(np.searchsorted(seg[:, 3], s['hide']))
+            j = int(np.searchsorted(seg[:, 3], 0.3 / VEL0))
             j = min(max(j, 0), len(seg) - 1)
             dx, dz = float(seg[j, 0] - A[0]), float(seg[j, 2] - A[2])
             L = math.hypot(dx, dz) or 1.0
             dx, dz = dx / L, dz / L
-        s['angle'] = math.atan2(-dx, -dz)                            # local -z -> (dx, dz)
+        self._angles[k] = math.atan2(-dx, -dz)                       # local -z -> (dx, dz)
+        return self._angles[k]
 
     def _ringSlots(self):
-        """Up to RING_SLOTS visible rings (newest first): x y z angle, variant g fade active."""
-        a = self._arrays()
-        anchors = a.get('visitor_anchors')
-        vis = [s for s in self.strands if s['visitor']]
-        live = [(k, s) for k, s in enumerate(vis) if s['ring'] >= 0]
-        live.sort(key=lambda ks: -ks[1]['born'])
-        rows = []
-        for k, s in live[:RING_SLOTS]:
-            A = anchors[k]
-            rows.append((A[0], A[1], A[2], s['angle'], s['variant'], s['ring'], s['fade'], 1))
+        """Up to RING_SLOTS rings (newest first): x y z angle, variant g fade active."""
+        live = sorted(self.people.values(), key=lambda per: -per['born'])[:RING_SLOTS]
+        y = getattr(self, '_ring_y', 0.48)
+        rows = [(per['x'], y, per['z'], per['angle'], per['variant'], per['ring'], per['fade'], 1)
+                for per in live]
         rows += [(0, 0, 0, 0, 0, -1, 0, 0)] * (RING_SLOTS - len(rows))
         return rows
 
@@ -385,7 +431,7 @@ class ClockExt:
         return float(mb) if mb is not None else 0.0
 
     def _cookChops(self):
-        for n in ('script_clock', 'script_strands', 'script_dust', 'script_rings_a', 'script_rings_b'):
+        for n in ('script_clock', 'script_strands', 'script_strandoff', 'script_dust', 'script_rings_a', 'script_rings_b'):
             o = self.ownerComp.op(n)
             if o is not None:
                 o.cook(force=True)

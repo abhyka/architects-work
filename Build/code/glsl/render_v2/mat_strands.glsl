@@ -5,6 +5,7 @@
 #include "v2_common"
 uniform sampler2D sStrandA, sStrandB, sStrandC;
 uniform samplerBuffer uStrands;
+uniform samplerBuffer uStrandOff;  // ox, oz, drag, -: visitor branch base follows its person
 uniform float uStrandGain;      // strands are single lines among triple-drawn links: lift them
 
 #ifdef TD_VERTEX_SHADER
@@ -20,7 +21,10 @@ void main() {
     float aB = K.y >= 0. ? K.y - sB : -1e9;
     float age = max(max(aA, aB), -1.);
     if (P.w < K.w) age = -1.;                            // inside a feet ring: hidden
-    vec3 p = Scatter(P.xyz, C.w, C.z * .37, 0.);
+    vec4 O = texelFetch(uStrandOff, int(C.z + .5));
+    vec3 q = P.xyz;
+    q.xz += O.xy * (1. - smoothstep(K.w, K.w + O.z, P.w));   // base dragged to the person's ring
+    vec3 p = Scatter(q, C.w, C.z * .37, 0.);
     float vis, dz;
     Shade(age, C.w, 0., uStrandGain * K.z, p, oV.col, oV.a, vis, dz);   // K.z: fade (visitors)
     gl_Position = P.w > 1e8 ? vec4(2., 2., 2., 1.) : TDWorldToProj(vec4(p, 1.));

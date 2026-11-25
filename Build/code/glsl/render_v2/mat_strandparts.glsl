@@ -8,6 +8,7 @@
 uniform sampler2D sStrandA, sStrandB, sStrandC;
 uniform samplerBuffer uStrands;   // ga, gb, fade, hide per strand
 uniform samplerBuffer uDust;      // start, nseg, strand, active per slot
+uniform samplerBuffer uStrandOff; // ox, oz, drag, - per strand (visitor branch base follows)
 uniform float uStrandGain;
 
 const int PER = 3000;
@@ -35,7 +36,9 @@ void main() {
     // offset like the prototype's particles: 70 % within 1.5 cm, the rest 1.5-6 cm
     float r = Hash(fi + 3.1) < .7 ? Hash(fi + 4.3) * .015 : mix(.015, .06, Hash(fi + 5.9));
     vec3 dir = normalize(vec3(Hash(fi + 6.1), Hash(fi + 7.7), Hash(fi + 8.3)) - .5 + 1e-4);
+    vec4 O = texelFetch(uStrandOff, int(D.z + .5));
     vec3 p = mix(A.xyz, B.xyz, f) + dir * r;
+    p.xz += O.xy * (1. - smoothstep(K.w, K.w + O.z, sA));
     p = Scatter(p, 0., Hash(fi + 9.1), 2.);
     float dz, vis;
     Shade(1e9, 0., 2., uLook.z * (.35 + uScatter * .9) * uStrandGain * K.z, p, oV.col, oV.a, vis, dz);
