@@ -386,3 +386,21 @@
   - **Live:** `ClockExt._visitorClocks` reads `op.Tracking` people. Each claims the anchor in front of them (nearest by floor x, with a 0.15 m switch margin so they don't flicker between neighbours). A claimed strand grows at 0.2 /s; unclaimed it shrinks at 0.4 /s. New **Visitors** page on `growth`.
 - **Checked with 3 stub walkers** (15 s log): claims follow each walker's x, strengths rise 0.2 /s while claimed and drop 0.4 /s after they move on. Strands-only render: `media/stills/2026-11-25_visitor_strands_only.png`. No errors.
 - **Notes:** the strand starts at the canvas edge. The feet clips (next) should bridge from the person's feet to that edge. Stub walkers wander a lot, so their strands restart often; real visitors standing still grow full ones. The strands read a bit dim next to the idle web: Strand Gain on `render_v2` (shared with the keystone strands) is the knob.
+
+## 2026-11-25 — visitor strands start at people's feet (correction)
+- **Halim:** growth starts at the visitors' feet, not at the canvas edge (as decided on 23 Nov). The first version above put the start at the canvas edge because the v2 render only covered the canvas. That was the wrong trade-off; this replaces it.
+- **Baked:**
+  - A **grid of start points across the interaction zone** (venue JSON `network.visitor_spacing` 0.33 m, so 12 × 9 = 108 on the PoC), at the top of the volume (the feet).
+  - Each strand runs to the hub nearest to where it enters the canvas, at least 1.2 m inside (2.5–8.6 birth units).
+  - They use their **own generator whose volume also covers the zone**: the web generator's walls push hard back into the canvas volume, and its hyphae stop outside it.
+  - The web is unchanged (network 1: 8757 segments). The bake now takes ~1 s per network (20 s for the bank, ~1 MB per file).
+- **Live:** each person claims the grid point under their feet (2D, Follow Margin 0.35 m so a small step doesn't restart it). The branch grows at **Visitor Speed** 1.2 birth units/s (~0.66 m/s, so someone further away takes longer to reach the web) and shrinks back toward the feet at 2.4.
+- **Rendering on both surfaces:** `render_v2` got a zone chain (`cam_zone`, `render_zone`, `render_zone_deep`, blur, glow, `null_out_zone`). It draws only the strands; `output` composites the feet rings over it (replacing the black background).
+  - `cam_zone` uses the canvas camera's eye (same height, lens and drift) with an **off-axis view window** (Window Y −1.167 on the PoC). Perspective and drift therefore line up at the seam; a branch crossing the boundary continues without a jump (checked: `media/stills/2026-11-25_visitor_strands_from_feet.png`).
+  - **Vignette** default 0, as it darkened both surfaces along the seam.
+- **Cost:** the zone chain adds ~2 ms GPU; 60 fps.
+- **Known limits:**
+  - The zone is assumed centred on the canvas in x (true on the PoC and Baseline).
+  - A person's branch starts at the nearest grid point, so up to ~0.2 m off (plus the follow margin when they shuffle).
+  - Visitor branches are faint next to the web (Strand Gain).
+  - Wandering stub walkers restart them often.

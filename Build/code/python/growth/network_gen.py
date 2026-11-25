@@ -470,19 +470,27 @@ def pair_strand(g, A, B, hyphae=True):
     return {'T': T, 'pts': pts, 'hyphae': hy}      # hyphae: list of paths of (pos, sA, sB, level)
 
 
-def visitor_anchors(H, n):
-    """n entry points spread along the canvas edge that faces the interaction zone
-    (z = +H.z, the visitors' side), at mid thickness."""
-    return [(-H[0] + (i + 0.5) * 2 * H[0] / n, 0.0, H[2] * 0.98) for i in range(n)]
+def visitor_anchors(H, zone, spacing):
+    """Visitor start points: a grid across the interaction zone, which lies beyond the
+    canvas edge on the visitors' side (z from +H.z to +H.z + zone depth), spacing m apart,
+    near the top of the volume (y = 0.8 H.y: at the visitors' feet). zone = (width, depth)
+    in metres; the zone is centred on the canvas in x."""
+    zw, zd = zone
+    nx, nz = max(1, round(zw / spacing)), max(1, round(zd / spacing))
+    return [(-zw / 2 + (i + 0.5) * zw / nx, 0.8 * H[1], H[2] + (j + 0.5) * zd / nz)
+            for j in range(nz) for i in range(nx)]
 
 
-def build_venue_net(seed, H, keystones, settings=None, n_visitors=0, visitor_reach=1.2):
+def build_venue_net(seed, H, keystones, settings=None, zone=None, visitor_spacing=0.33,
+                    visitor_reach=1.2):
     """The PoC / show network: keystones (id, (x, y, z) in generator coords) are fixed hubs,
     and every keystone pair gets its own strand, baked separately from the idle web.
-    n_visitors visitor strands (ids V00, V01, ...) run from entry anchors along the
-    visitors' edge of the canvas to the nearest hub at least visitor_reach m away (so the
-    branch reaches into the web, not just the hub at the edge); a tracked person grows the
-    one in front of them. Baked last, so the web and the keystone strands don't change."""
+    Visitor strands (ids V000, V001, ...; zone = (width, depth) of the interaction zone):
+    from every point of a grid across the zone (visitor_anchors) to the hub nearest to
+    where it enters the canvas, but at least visitor_reach m inside, so a branch grows
+    from a person's feet across the edge into the web. They use their own generator whose
+    volume also covers the zone (the web's generator walls would push them back), and are
+    baked last, so the web and the keystone strands don't change."""
     g = Gen(seed, H, settings)
     g.init_noise()
     net = g.build_net(fixed=[k[1] for k in keystones])
@@ -491,11 +499,16 @@ def build_venue_net(seed, H, keystones, settings=None, n_visitors=0, visitor_rea
         for j in range(i + 1, len(keystones)):
             strands[(keystones[i][0], keystones[j][0])] = pair_strand(g, keystones[i][1], keystones[j][1])
     hubs = net['v2']['hubs']
-    anchors = visitor_anchors(H, n_visitors) if n_visitors else []
-    for i, A in enumerate(anchors):
-        far = [k for k in range(len(hubs)) if g.vlen(g.sub(hubs[k], A)) >= visitor_reach] or list(range(len(hubs)))
-        h = min(far, key=lambda k: g.vlen(g.sub(hubs[k], A)))
-        strands[('V%02d' % i, 'H%02d' % h)] = pair_strand(g, A, hubs[h])
+    anchors = visitor_anchors(H, zone, visitor_spacing) if zone else []
+    if anchors:
+        zd = zone[1]
+        gv = Gen(seed + 7919, (H[0], H[1], H[2] + zd), settings)    # volume incl. the zone
+        gv.init_noise()
+        for i, A in enumerate(anchors):
+            edge = (A[0], 0.0, H[2])                                  # where it enters the canvas
+            far = [k for k in range(len(hubs)) if gv.vlen(gv.sub(hubs[k], edge)) >= visitor_reach]
+            h = min(far or range(len(hubs)), key=lambda k: gv.vlen(gv.sub(hubs[k], edge)))
+            strands[('V%03d' % i, 'H%02d' % h)] = pair_strand(gv, A, hubs[h])
     net['keystones'] = keystones
     net['strands'] = strands
     net['visitor_anchors'] = anchors

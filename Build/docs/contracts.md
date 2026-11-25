@@ -143,7 +143,7 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 
 - Idle cycle: grow → hold → shrink → next network of the bank → grow (Auto Cycle, Speed, Hold Time, Shrink Factor, Cycle Bank). With **Scatter** on (off by default): grow → hold → scatter → gather → hold → shrink.
 - Strands from `op.Network` connections: reach a→b at strength s → ga = s·T; pair → ga = gb = s·T/2. A growing pair never pulls a side back; otherwise a side slides back at most at Network Shrink Speed.
-- **Visitor strands** (Visitors page): after the keystone pairs, `strand_pairs` holds `('V00', 'H<hub>')` …, one per entry anchor along the visitors' edge of the main canvas (`network.visitor_anchors` in the venue JSON, PoC 12 = one per 0.33 m), each traced to the nearest hub at least `network.visitor_reach` m away (PoC 1.2). Every person in `op.Tracking` `null_out_people` claims the anchor in front of them (nearest by floor x; switches only when another is **Switch Margin** 0.15 m closer). A claimed strand grows at **Visitor Grow** 0.2 /s (strength 1 = joined its hub, ~5 s) and keeps growing while they stay; unclaimed it shrinks at **Visitor Shrink** 0.4 /s. ga = strength · T, gb = −1. `null_out_clock` `visitors` = claimed anchors. Drawn by `op.RenderV2` like the keystone strands (Keystone Strands toggle, Strand Gain).
+- **Visitor strands** (Visitors page): after the keystone pairs, `strand_pairs` holds `('V000', 'H<hub>')` …, one per point of a grid across the **interaction zone** (`visitor_anchors`, every `network.visitor_spacing` m = 0.33 on the PoC: 12 × 9 = 108; at the top of the volume, at the visitors' feet). Each runs from that point across the canvas edge to the hub nearest to where it enters the canvas, at least `network.visitor_reach` m inside (PoC 1.2). Every person in `op.Tracking` `null_out_people` claims the grid point under their feet (switches only when another is **Follow Margin** 0.35 m closer). A claimed strand grows from the feet at **Visitor Speed** 1.2 birth units/s and keeps growing while they stay, up to its hub; unclaimed it shrinks back at **Visitor Shrink Speed** 2.4. ga = grown length, gb = −1, strength = ga / T. `null_out_clock` `visitors` = claimed points. Drawn by `op.RenderV2` on both surfaces (canvas part in `null_out_v2`, zone part in `null_out_zone`).
 
 ## v2 renderer — `op.RenderV2` (P4)
 
@@ -157,11 +157,12 @@ orthographic, covering the main canvas (back wall at the top of the image).
 - V2 page: Idle Network (lines / dots / dust on or off), Keystone Strands (on / off), Gain 0.5, Depth Fog 0.85 (over the volume's thickness), Dust 0.5, Strand Gain 2.5, Glow 0.55, Vignette 1, Resolution (from the main canvas surface).
 - Depth (25 Nov): **Perspective** 0.6 (0 = orthographic; the camera comes closer and widens its angle so the mid plane still fills the canvas), **Camera Drift** 2.5° at **Drift Speed** 2 cycles/min (parallax), **Depth Blur** 12 px (the deep half of the volume is rendered separately at half size and blurred, blended smoothly by height; 0 = off).
 - The two toggles are there to render the **idle loop** (idle only) and the **live strands** (strands only) separately.
+- `null_out_zone` (TOP, tracked area output resolution): the same strands seen over the interaction zone, so visitor branches start at people's feet. `cam_zone` has the **same eye** as the canvas camera (height, lens, drift) with its view window shifted down onto the zone (Window Y = −(zone centre − canvas centre) / zone depth), so a branch crossing the boundary lines up between the two projectors. Same near/deep layers and glow as the canvas; draws only the strands. Vignette is 0 by default (it would darken both surfaces along the seam).
 
 ## Layers per surface (bottom → top)
 
 - **main_canvas:** `null_out_loop` (F6) → `null_out_network` (F4)
-- **tracked_area:** `null_out_feet` (F2) on black (pre-baked feet growth clips to come)
+- **tracked_area:** `op.RenderV2` `null_out_zone` (visitor strands from people's feet) → `null_out_feet` (F2) (pre-baked feet growth clips to come)
 
 Composited in the output COMP (`/project1/output`, `op.Output`), one output TOP per surface.
 The loop stays darker / lower in contrast so the network reads.
@@ -169,5 +170,5 @@ The loop stays darker / lower in contrast so the network reads.
 | Output | What |
 | --- | --- |
 | `null_out_main_canvas` (TOP) | projector image for the main canvas: `null_out_network` over `null_out_loop` |
-| `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` over black |
+| `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` over the zone strands (`op.RenderV2` `null_out_zone`) |
 | `null_out_test` (TOP, 1280 × 1280) | test / demo view: every surface to scale where it sits on the floor, the corridor LED strip (`op.Leds` preview) along the bottom, and a panel with the live state, counts, touched keystones, connections and LED / Art-Net status. Not for projection |

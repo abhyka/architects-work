@@ -22,12 +22,14 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    A strand point shows where sA <= ga or sB <= gb (-1 = nothing). Release shrinks it back.
    Smoothing: while a pair grows, neither side pulls back (a reach that turns into a pair
    keeps its half); otherwise a side slides back at most at op.Network Shrink Speed.
-3. Visitor strands (Visitors page): the baked strands ('V00', 'H<hub>') ... run from entry
-   anchors along the visitors' edge of the canvas to their nearest hub. Every tracked
-   person (op.Tracking null_out_people, floor metres) claims the anchor in front of them
-   (nearest by x; they only switch when another anchor is Switch Margin m closer). A
-   claimed strand grows at Visitor Grow per second (strength 0..1, 1 = joined its hub) and
-   keeps growing while they stay; unclaimed it shrinks at Visitor Shrink. ga = s * T.
+3. Visitor strands (Visitors page): the baked strands ('V000', 'H<hub>') ... start on a
+   grid across the interaction zone (visitor_anchors, every 0.33 m, at the visitors'
+   feet) and run across the canvas edge into the web. Every tracked person
+   (op.Tracking null_out_people, floor metres) claims the grid point under their feet
+   (they only switch when another point is Follow Margin m closer). A claimed strand grows
+   from the feet at Visitor Speed (birth units / s) and keeps growing while they stay, up
+   to its hub; unclaimed it shrinks back toward the feet at Visitor Shrink Speed.
+   ga = grown length, strength = ga / T.
 
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 scatter
@@ -228,29 +230,32 @@ class ClockExt:
         canvas = a.get('meta_canvas')
         claimed = set()
         if p.Visitors.eval() and anchors is not None and canvas is not None and hasattr(op, 'Tracking'):
-            cx, cw = float(canvas[0]), float(canvas[2])
-            ax = [cx + cw / 2 + float(anchors[k][0]) for k in range(len(vis))]   # floor x
-            margin = float(p.Switchmargin.eval())
+            cx, cy, cw, ch = (float(v) for v in canvas[:4])
+            # grid points in floor metres (generator x, z -> floor x, y)
+            pts = [(cx + cw / 2 + float(anchors[k][0]), cy + ch / 2 + float(anchors[k][2]))
+                   for k in range(len(vis))]
+            margin = float(p.Followmargin.eval())
             seen = {}
             for r in op.Tracking.op('null_out_people').rows()[1:]:
-                pid, x = r[0].val, float(r[1].val)
-                near = min(range(len(ax)), key=lambda k: abs(ax[k] - x))
+                pid, x, y = r[0].val, float(r[1].val), float(r[2].val)
+                d = [math.hypot(px - x, py - y) for px, py in pts]
+                near = min(range(len(d)), key=d.__getitem__)
                 cur = self.claims.get(pid)
-                if cur is not None and abs(ax[cur] - x) <= abs(ax[near] - x) + margin:
-                    near = cur                       # stay on the current anchor
+                if cur is not None and d[cur] <= d[near] + margin:
+                    near = cur                       # stay on the current point
                 seen[pid] = near
             self.claims = seen
             claimed = set(seen.values())
         else:
             self.claims = {}
-        up, down = float(p.Visitorgrow.eval()), float(p.Visitorshrink.eval())
+        up, down = float(p.Visitorspeed.eval()), float(p.Visitorshrink.eval())
         for k, i in enumerate(vis):
             s = self.strands[i]
-            v = s['strength']
-            v = min(1.0, v + up * dt) if k in claimed else max(0.0, v - down * dt)
-            s['strength'] = v
-            s['ga'] = v * s['T'] if v > 0 else -1.0
+            g = max(s['ga'], 0.0)
+            g = min(s['T'], g + up * dt) if k in claimed else max(0.0, g - down * dt)
+            s['ga'] = g if g > 0 else -1.0
             s['gb'] = -1.0
+            s['strength'] = g / s['T'] if s['T'] > 0 else 0.0
 
     # ------------------------------------------------------------ helpers
 

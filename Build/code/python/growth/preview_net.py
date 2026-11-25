@@ -30,7 +30,7 @@ def venue_network(venue):
     v = json.load(open(os.path.join(ROOT, 'config', 'venue_%s.json' % venue)))
     n = dict(v.get('network', {}))
     n.pop('note', None)
-    n.pop('visitor_anchors', None)
+    n.pop('visitor_spacing', None)
     n.pop('visitor_reach', None)
     return n
 
