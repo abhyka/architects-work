@@ -3,6 +3,7 @@
 #include "v4_common"
 uniform sampler2D sState, sLook;   // state (x y z life) / brightness on a strand (glsl_free_update buffer 1)
 uniform float uGain, uFog, uSize;
+uniform float uHaze;       // brightness of particles outside the currents (prototype 0.14)
 uniform vec3 uH;
 uniform vec4 uCam;
 #ifdef TD_VERTEX_SHADER
@@ -16,7 +17,7 @@ void main() {
     vec3 p = P.xyz;
     float dz = -(uTDMats[TDCameraIndex()].cam * vec4(p, 1.)).z;
     float fogk = mix(1., .1, smoothstep(uCam.x - uH.y, uCam.x + uH.y, dz) * uFog);
-    oV.col = vec3(1.) * (.14 + on * .75);
+    oV.col = vec3(1.) * (uHaze + on * .75);
     oV.a = fogk * smoothstep(0., 1., P.w) * uGain;
     gl_Position = TDWorldToProj(vec4(p, 1.));
     gl_PointSize = uSize;                       // one point sprite per particle (the prototype's points)

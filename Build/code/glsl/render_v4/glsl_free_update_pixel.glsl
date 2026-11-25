@@ -13,6 +13,7 @@
 uniform vec3 uH, uFieldN;
 uniform float uDt, uTime, uGrow, uCap, uFS, uTh, uDelay;
 uniform vec4 uCurrent;     // speed (m/s), lane width (m), seeding (0..1), skeleton points
+uniform float uDrift;      // noise drift (prototype 0.3): high = smoke, low = threads
 layout(location = 0) out vec4 fragColor[TD_NUM_COLOR_BUFFERS];
 vec4 S(int i) { return texelFetch(sTD2DInputs[3], ivec2(i % 1024, i / 1024), 0); }
 void main() {
@@ -30,7 +31,7 @@ void main() {
     vec3 nz = vec3(snoise(q), snoise(q + 17.1), snoise(q + 31.7));
     vec3 flow = normalize(B.xyz + 1e-5) * uCurrent.x * (.7 + .3 * B.w);   // along the growth
     vec3 mid = A.xyz / max(r, 1e-4) * clamp(r - th, 0., .3) * .35;       // gentle, not onto the line
-    vec3 v = nz * (.3 * (1. - .85 * cur) + .035) + cur * (flow + mid);
+    vec3 v = nz * (uDrift * (1. - .85 * cur) + .035 * uDrift / .3) + cur * (flow + mid);
     p += v * uDt;
     vec2 sd = gl_FragCoord.xy * .013 + fract(uTime * .731) * 91.;
     if (life < 0. || any(greaterThan(abs(p), uH * 1.03))) {

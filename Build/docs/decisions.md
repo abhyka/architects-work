@@ -471,3 +471,15 @@
   - Found while testing: the field's flow direction followed the growth, but a link grows from both ends, so two currents met head-on in its middle and made bright knots. The bake now gives every link one flow direction along its whole length (random per link, seeded); hyphae flow outward. Re-baked the bank.
   - Result: soft flowing streams with very few knots (a little brightness where a current runs out).
 - **Cost:** unchanged (v2 ≈ 55, v4 ≈ 53 fps average on the dev Mac).
+
+## 2026-11-25 — v4 looked like smoke: options toward mycelium
+- **Halim:** v4 looks more like smoke / ethereal than mycelium.
+- **Why:** every particle drifts on noise at ~0.3 m/s (it blurs the currents sideways into wisps), the currents are 0.35 m wide (soft bands, not threads), particles outside the currents still glow at 14 % (haze through the whole volume), and the long glow smears everything. Nothing marks the actual branch line.
+- **Added:** V4 **Drift** (noise speed; prototype 0.3) and **Haze** (brightness outside the currents; prototype 0.14).
+- **Options sheet** (`media/stills/tuning/2026-11-25_v4_mycelium_options.png`, same network fully grown):
+  - **A, as it was:** smoke.
+  - **B, threads:** Drift 0.04, Haze 0, Current Width 0.08 m, Current Speed 0.6, Trails 0.92, Glow 0.35, Seeding 0.7.
+  - **C:** B + bound particles (thicker, fuzzier strands).
+  - **D:** B over a faint (40 %) v2 web (crisp skeleton + flowing threads).
+  - B–D read as a network of threads.
+- The working values are set to **B** (defaults not changed yet) until Halim picks a direction. D needs a small build (v2 lines inside the v4 render) if chosen.
