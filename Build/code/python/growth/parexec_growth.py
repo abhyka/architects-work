@@ -1,11 +1,8 @@
 """parexec_growth.py - /growth/parexec_growth (parameterexecuteDAT)
 
 Growth page: Load / Next / Bake buttons, and a new network when Seed or Venue changes.
-Clock page: Regrow, Scatter Now, Signal Now (from a random grown hub), Mode buttons.
-Beats page: Beat Now (start a beat sprout).
+Clock page: Regrow, Scatter / Gather, Shrink Now.
 """
-
-import random
 
 
 def onValueChange(par, prev):
@@ -31,11 +28,4 @@ def onPulse(par):
         G.SetMode('gather' if G.Clock['mode'] == 'scatter' else 'scatter')
     elif n == 'Shrinknow':
         G.SetMode('shrink')
-    elif n == 'Beatnow':
-        G.FireBeat()
-    elif n == 'Signalnow':
-        dR = G.Arrays.get('dR')
-        if dR is not None:
-            born = [i for i, d in enumerate(dR) if d <= G.Clock['grow_t']] or list(range(len(dR)))
-            G.Signal(random.choice(born))
     return

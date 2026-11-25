@@ -2,7 +2,7 @@
 // One instance per segment of null_out_lines_*; the instanced geometry is a 2-point line
 // from x = 0 (segment start) to x = 1 (segment end).
 #include "v2_common"
-uniform sampler2D sLinesA, sLinesB, sLinesC, sSigLines;
+uniform sampler2D sLinesA, sLinesB, sLinesC;
 
 #ifdef TD_VERTEX_SHADER
 out V { vec3 col; float a; } oV;
@@ -11,11 +11,9 @@ void main() {
     bool e = TDPos().x > .5;
     vec4 P = e ? texelFetch(sLinesB, TexAt(i), 0) : texelFetch(sLinesA, TexAt(i), 0);
     vec4 C = texelFetch(sLinesC, TexAt(i), 0);          // level, seed, kind, anchor
-    vec4 Gs = texelFetch(sSigLines, TexAt(i), 0);
-    float aG = e ? Gs.y : Gs.x;
     vec3 p = Scatter(P.xyz, C.x, C.y, C.z);
     float vis, dz;
-    Shade(uGrow - P.w, C.x, C.z, aG, 1., p, oV.col, oV.a, vis, dz);
+    Shade(uGrow - P.w, C.x, C.z, 1., p, oV.col, oV.a, vis, dz);
     gl_Position = P.w > 1e8 ? vec4(2., 2., 2., 1.) : TDWorldToProj(vec4(p, 1.));
 }
 #endif

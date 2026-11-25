@@ -129,24 +129,19 @@ z = depth from the back wall); floor x = cx + w/2 + X, floor y = cy + h/2 + Z (c
 | `null_out_lines_c` | level (0 link … 2.5 flower stem), seed, kind, anchor |
 | `null_out_dots_a` / `_c` | flower + hub dots: x, y, z, birth / size, seed, kind, 0 |
 | `null_out_pts` / `null_out_info` | skeleton for v4 (links, then hyphae): x, y, z, birth / path start, path length, weight, G |
+| `null_out_part_a` / `_b` | v2 dust specks riding the links (made on load): path start, path length, u0, speed / offset x, y, z, seed |
 | `null_out_strand_a` / `_b` | keystone pair strand segments: x, y, z, sA (birth units from stone a) at start / end |
 | `null_out_strand_c` | sB at start, sB at end, strand index (row in `strand_pairs`), level (0 strand, 1 hypha) |
 | `null_out_net` (table) | `key, value`: file, seed, venue, max_birth, counts, `strand_pairs` (e.g. `K1-K2 …`, strand index order), `strand_T`, H, canvas |
-| `null_out_sig_lines` | signal distance G (birth units from the current signal's hub) at segment start, at end, 0, 0; -1e4 = not part of the signal |
-| `null_out_sig_dots` | G per dot (only hub dots take part), 0, 0, 0 |
 
 **Clocks (P3, `ClockExt`, Clock page).** No Python per frame in the renderers: they read these.
 
 | Output | Channels |
 | --- | --- |
-| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `sig_t`, `sig0`, `sig1`, `sig2` (three wave fronts in birth units: t·1.6, t·1.6 − 1.8, t·1.6 − 3.6), `sig_amp` (e^−0.07t; 0 = no signal), `sig_hub`, `signals`, `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size), `level` (music), `sig_beat` (beat sprout the signal came from, −1), `beats` (active), `bass`, `beat_count` |
-| `null_out_beats` (CHOP, 1 sample per beat sprout) | `g`: the sprout's clock in birth units (−1 = not active); a sprout point shows once g ≥ its birth |
-| `null_out_beat_a` / `_b` / `_c`, `null_out_beat_dots_a` / `_c` (TOPs) | beat sprout segments (x y z birth; level, seed, kind, sprout index) and dots (x y z birth; size, seed, kind, sprout index); birth 0 = the beat's point |
+| `null_out_clock` (CHOP, 1 sample) | `grow_t` (a point shows once grow_t ≥ its birth), `max_birth`, `mode` (0 grow, 1 hold, 2 scatter, 3 gather, 4 shrink), `mode_time`, `scatter` 0–1 (v4), `seed`, `time` (s, wraps hourly), `hx`, `hy`, `hz` (container half size) |
 | `null_out_strands` (CHOP, 1 sample per strand, `strand_pairs` order) | `ga`, `gb` (birth units grown from stone a / b; a strand point shows where sA ≤ ga or sB ≤ gb; −1 = nothing), `T`, `strength` |
 
 - Idle cycle: grow → hold → shrink → next network of the bank → grow (Auto Cycle, Speed, Hold Time, Shrink Factor, Cycle Bank). With **Scatter** on (off by default): grow → hold → scatter → gather → hold → shrink.
-- Beats (Beats page): Beat Source off / music (bass beats from Music File: bass above Beat Threshold × its running average + Beat Floor, Beat Cooldown) / metronome (BPM); Beat Now. Every beat starts a baked beat sprout (a new node at a random point in the volume reaching its nearest grown hubs) and, with Signal From Each Beat, a signal from it. Beat Life, Max Growing Beats. The music level brightens the render (Music Level Gain on `op.RenderV2`).
-- Signals: in hold every Signal Min–Max s from a random grown hub, and from a keystone's hub (keystones = hubs 0..K−1) when it is touched.
 - Strands from `op.Network` connections: reach a→b at strength s → ga = s·T; pair → ga = gb = s·T/2. A growing pair never pulls a side back; otherwise a side slides back at most at Network Shrink Speed.
 
 ## v2 renderer — `op.RenderV2` (P4)
@@ -156,9 +151,9 @@ orthographic, covering the main canvas (back wall at the top of the image).
 
 | Output | What |
 | --- | --- |
-| `null_out_v2` (TOP, main canvas output resolution) | idle network (lines, flower + hub dots, dust riding the links) + live keystone strands (accent blue), with the prototype's glow (blur at 1/4 and 1/8), tone curve (1 − e^−x), vignette, gamma 0.9; opaque black background |
+| `null_out_v2` (TOP, main canvas output resolution) | idle network (lines, flower + hub dots, dust riding the links) + live keystone strands, all white (no accent colour, no signal waves), with the prototype's glow (blur at 1/4 and 1/8), tone curve (1 − e^−x), vignette, gamma 0.9; opaque black background |
 
-- V2 page: Idle Network (lines / dots / dust on or off), Keystone Strands, Beat Sprouts (on / off), Gain 0.5 (+ music level × Music Level Gain 0.9), Depth Fog 0.85 (over the volume's thickness), Dust 0.5, Strand Accent 0.6, Strand Gain 2.5, Glow 0.55, Vignette 1, Resolution (from the main canvas surface).
+- V2 page: Idle Network (lines / dots / dust on or off), Keystone Strands (on / off), Gain 0.5, Depth Fog 0.85 (over the volume's thickness), Dust 0.5, Strand Gain 2.5, Glow 0.55, Vignette 1, Resolution (from the main canvas surface).
 - Depth (25 Nov): **Perspective** 0.6 (0 = orthographic; the camera comes closer and widens its angle so the mid plane still fills the canvas), **Camera Drift** 2.5° at **Drift Speed** 2 cycles/min (parallax), **Depth Blur** 12 px (the deep half of the volume is rendered separately at half size and blurred, blended smoothly by height; 0 = off).
 - The two toggles are there to render the **idle loop** (idle only) and the **live strands** (strands only) separately.
 

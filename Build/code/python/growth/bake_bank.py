@@ -20,16 +20,10 @@ Arrays (all float32 unless noted; "(n, 4)" rows become RGBA texels in TouchDesig
   info             (N, 4)    path start index, path length, weight (1 link, 0.55 hypha), G (= birth)
   hubs (H, 3), dR (H,), edges (E, 2) int32, edge_T (E,), edge_offset (E,) int32
   hy_anchor        (P, 2)    per hypha path: nearest link point index, birth at its start
-  root, v_edge, v_s, v_an, an_e, an_s, an_b, an_h   signal distances (signal_g.py)
   strand_a / strand_b (s, 4) keystone pair strands as segments: x, y, z, sA (birth-units from A)
   strand_c         (s, 4)    sB at start, sB at end, strand index, level (0 strand, 1 hypha)
   strand_pairs     (k, 2) str, strand_T (k,)
   keystones        (K, 3) generator positions; keystone_ids (K,) str
-  beat_a / beat_b  (b, 4)    beat sprout segments: start / end x, y, z, birth (from its point)
-  beat_c           (b, 4)    level, seed, kind, sprout index
-  beat_dots_a / _c (d, 4)    beat sprout dots: x, y, z, birth / size, seed, kind, sprout index
-  beat_pt          (B, 4)    per sprout: point x, y, z, max birth
-  beat_conn        (B, 6)    per sprout: up to 3 (hub, T) it reaches (hub -1 = none)
   meta_H (3,), meta_canvas (4,), meta_seed, meta_venue, meta_settings (json str), max_birth
 """
 
@@ -97,16 +91,6 @@ def pack(net, H, canvas, venue, seed, settings):
         o += len(pa['p'])
     out['edge_offset'] = np.asarray(offs, np.int32)
 
-    # signal distances (signal_g.py, the prototype's computeG): per vertex, how to find G
-    out['root'] = np.int64(v['root'])
-    out['v_edge'] = np.asarray(v['VE'], np.int32)          # link vertices (first nE): link index
-    out['v_s'] = np.asarray(v['VS'], f32)                  # ... and arc length along it
-    out['v_an'] = np.asarray(net['v2']['AN'], np.int32)     # every vertex: anchor index or -1
-    A = v['A']
-    out['an_e'] = np.asarray(A['E'], np.int32)              # anchor: link (-1 = hub anchor)
-    out['an_s'] = np.asarray(A['S'], f32)                   # ... arc length on that link
-    out['an_b'] = np.asarray(A['B'], f32)                   # ... birth at the anchor
-    out['an_h'] = np.asarray(A['H'], np.int32)              # ... hub index (-1 = link anchor)
 
     # keystone pair strands as segments (main strand level 0, its hyphae level 1)
     sa, sb, sc, pairs, Ts = [], [], [], [], []
@@ -125,27 +109,6 @@ def pack(net, H, canvas, venue, seed, settings):
     out['strand_T'] = np.asarray(Ts, f32)
     out['keystones'] = np.asarray([k[1] for k in net['keystones']], f32).reshape(-1, 3)
     out['keystone_ids'] = np.asarray([k[0] for k in net['keystones']], dtype='<U16')
-
-    # beat sprouts (network_gen.beat_sprout): one new start per music beat, as segments + dots
-    ba, bb, bc, da, dc, bpt, bconn = [], [], [], [], [], [], []
-    for k, b in enumerate(net.get('beats', [])):
-        Lb = np.asarray(b['L'], f32).reshape(-1, 2, 3)
-        Db = np.asarray(b['D'], f32).reshape(-1, 2, 4)
-        ba.append(np.concatenate([Lb[:, 0], Db[:, 0, :1]], axis=1))
-        bb.append(np.concatenate([Lb[:, 1], Db[:, 1, :1]], axis=1))
-        bc.append(np.stack([Db[:, 0, 1], Db[:, 0, 2], Db[:, 0, 3], np.full(len(Db), k, f32)], axis=1))
-        P = np.asarray(b['PT'], f32).reshape(-1, 3)
-        Q = np.asarray(b['PD'], f32).reshape(-1, 4)
-        da.append(np.concatenate([P, Q[:, :1]], axis=1))
-        dc.append(np.stack([Q[:, 1], Q[:, 2], Q[:, 3], np.full(len(Q), k, f32)], axis=1))
-        bpt.append((*b['pt'], b['maxBirth']))
-        c = (list(b['conn']) + [(-1, 0.0)] * 3)[:3]
-        bconn.append([x for h, T in c for x in (h, T)])
-    cat = lambda xs: np.concatenate(xs).astype(f32) if xs else np.zeros((0, 4), f32)
-    out['beat_a'], out['beat_b'], out['beat_c'] = cat(ba), cat(bb), cat(bc)
-    out['beat_dots_a'], out['beat_dots_c'] = cat(da), cat(dc)
-    out['beat_pt'] = np.asarray(bpt, f32).reshape(-1, 4)
-    out['beat_conn'] = np.asarray(bconn, f32).reshape(-1, 6)
 
     out['meta_H'] = np.asarray(H, f32)
     out['meta_canvas'] = np.asarray(canvas, f32)

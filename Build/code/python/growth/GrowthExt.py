@@ -12,9 +12,6 @@ Padding after the last item: birth / sA = 1e9, so it never becomes visible.
   null_out_dots_a / _c          flower + hub dots (x y z birth; size seed kind 0)
   null_out_pts / null_out_info  skeleton for v4 (x y z birth; start len weight G)
   null_out_strand_a / _b / _c   keystone pair strands (x y z sA; x y z sA; sB0 sB1 index level)
-  null_out_beat_a / _b / _c     beat sprouts (x y z birth; x y z birth; level seed kind index)
-  null_out_beat_dots_a / _c     beat sprout dots (x y z birth; size seed kind index)
-  null_out_sig_lines / _dots     signal distances G (start, end / per dot), from ClockExt
   null_out_part_a / _b          v2 dust specks riding the links (made on load: path start,
                                 length, u0, speed / offset x y z, seed)
   null_out_net (table)          key, value: file, seed, counts, max_birth, H, canvas, strand pairs
@@ -32,12 +29,10 @@ import os
 import numpy as np
 
 TEX = ('lines_a', 'lines_b', 'lines_c', 'dots_a', 'dots_c', 'pts', 'info',
-       'strand_a', 'strand_b', 'strand_c', 'beat_a', 'beat_b', 'beat_c', 'beat_dots_a', 'beat_dots_c')
-PAD_BIRTH = {'lines_a': 3, 'lines_b': 3, 'dots_a': 3, 'pts': 3, 'strand_a': 3, 'strand_b': 3,
-             'beat_a': 3, 'beat_b': 3, 'beat_dots_a': 3}
+       'strand_a', 'strand_b', 'strand_c')
+PAD_BIRTH = {'lines_a': 3, 'lines_b': 3, 'dots_a': 3, 'pts': 3, 'strand_a': 3, 'strand_b': 3}
 PARTS = ('part_a', 'part_b')        # v2 dust riding the links (made on load, see _parts)
 N_PARTS = 40000
-SIG = ('sig_lines', 'sig_dots')      # signal distances, written by ClockExt (padding -1e4 = never lit)
 WIDTH = 1024
 
 
@@ -100,7 +95,6 @@ class GrowthExt:
             'hubs': len(a['hubs']), 'links': len(a['edges']),
             'line_segments': len(a['lines_a']), 'dots': len(a['dots_a']), 'skeleton_points': len(a['pts']),
             'strands': len(a['strand_T']), 'strand_segments': len(a['strand_a']),
-            'beat_sprouts': len(a.get('beat_pt', ())), 'beat_segments': len(a.get('beat_a', ())),
             'strand_pairs': ' '.join('%s-%s' % tuple(x) for x in a['strand_pairs']),
             'strand_T': ' '.join('%.2f' % t for t in a['strand_T']),
             'H': ' '.join('%.3f' % v for v in a['meta_H']),
@@ -112,7 +106,7 @@ class GrowthExt:
         self._cookTextures()
         ce = getattr(self.ownerComp.ext, 'ClockExt', None)
         if ce is not None:
-            ce.OnLoad()               # restart the clock on the new network (also sets sig_*)
+            ce.OnLoad()               # restart the clock on the new network
         return True
 
     def Next(self):
@@ -133,13 +127,6 @@ class GrowthExt:
         print(r.stdout[-2000:], r.stderr[-2000:])
         return r.returncode == 0
 
-    def SetImage(self, name, arr):
-        """Replaces one texture (used by ClockExt for the signal distances) and cooks it."""
-        self.images[name] = self._image(name, arr)
-        t = self.ownerComp.op('script_' + name)
-        if t is not None:
-            t.cook(force=True)
-
     def OnCookTex(self, scriptOp):
         name = scriptOp.name[len('script_'):]
         img = self.images.get(name)
@@ -147,8 +134,6 @@ class GrowthExt:
             img = np.zeros((1, WIDTH, 4), np.float32)
             if name in PAD_BIRTH:
                 img[..., PAD_BIRTH[name]] = 1e9
-            if name in SIG:
-                img[..., :2] = -1e4
         scriptOp.copyNumpyArray(img)
 
     # ------------------------------------------------------------ helpers
@@ -162,8 +147,6 @@ class GrowthExt:
         img = np.zeros((rows * WIDTH, 4), np.float32)
         if name in PAD_BIRTH:
             img[:, PAD_BIRTH[name]] = 1e9
-        if name in SIG:
-            img[:, :2] = -1e4
         img[:n] = arr
         return np.ascontiguousarray(img.reshape(rows, WIDTH, 4), dtype=np.float32)
 
