@@ -13,12 +13,13 @@ void main() {
     ivec2 ts = textureSize(sState, 0);
     ivec2 c = ivec2(id % ts.x, id / ts.x);
     vec4 P = texelFetch(sState, c, 0);
-    float on = texelFetch(sLook, c, 0).r;
+    vec2 look = texelFetch(sLook, c, 0).rg;          // brightness on a current / edge, visibility
+    float on = look.r;
     vec3 p = P.xyz;
     float dz = -(uTDMats[TDCameraIndex()].cam * vec4(p, 1.)).z;
     float fogk = mix(1., .1, smoothstep(uCam.x - uH.y, uCam.x + uH.y, dz) * uFog);
     oV.col = vec3(1.) * (uHaze + on * .75);
-    oV.a = fogk * smoothstep(0., 1., P.w) * uGain;
+    oV.a = fogk * smoothstep(0., 1., P.w) * uGain * look.g;    // 0 inside a corridor
     gl_Position = TDWorldToProj(vec4(p, 1.));
     gl_PointSize = uSize;                       // one point sprite per particle (the prototype's points)
 }

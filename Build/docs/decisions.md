@@ -483,3 +483,15 @@
   - **D:** B over a faint (40 %) v2 web (crisp skeleton + flowing threads).
   - B–D read as a network of threads.
 - The working values are set to **B** (defaults not changed yet) until Halim picks a direction. D needs a small build (v2 lines inside the v4 render) if chosen.
+
+## 2026-11-25 — v4 corridors: the mycelium as black corridors through a flow field
+- **Halim:** what if there's a full flow field, and the mycelium is what cuts through it, like black corridors?
+- **First try (physics):** push particles out of a lane around each branch and deflect the flow around it. That didn't read: the pushed particles piled up along the walls (bright streaks), and the plain noise flow converged into streams, leaving large random voids that competed with the corridors (`media/stills/tuning/2026-11-25_v4_corridors.png`).
+- **Built instead:**
+  - **Flow field:** divergence-free 2D curl noise in the floor plane, so particles stay evenly spread and the trails draw even, swirling streaks over the whole volume.
+  - **Corridors cut in the image:** `render_mask` renders the v2 web lines with the same camera, `blur_mask` softens them to Corridor Width, and `glsl_corridors` multiplies them out of the particle image, with an optional faint rim on the walls.
+  - Corridors have the exact mycelium shape (links, side hyphae, flower stems) and open / close with growth and the lifetime fade, for free.
+  - Mask from lines only: with the flower dots included, only the dots cut holes, because blurred 1-px lines were too faint next to them (`…_corridors_mask.png`; lines only: `…_corridors_lines.png`).
+- **V4 page:** Mode (currents / corridors), Flow Field Speed, Corridor Width, Strength, Softness, Rim, Deflect. Working values: corridors, Haze 0.9, Trails 0.9, Drift 0.02, Glow 0.5, Corridor Width 0.07 m, Strength 25. Defaults left at currents until Halim decides.
+- **Cost:** the first mask blur ran at full resolution (8 ms GPU, ~40 fps). Now the mask renders and blurs at half resolution: ~0.8 ms in total, ~55 fps average on the dev Mac.
+- Result: `media/stills/2026-11-25_v4_corridors.png`.
