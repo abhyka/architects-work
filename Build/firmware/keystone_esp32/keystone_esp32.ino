@@ -61,6 +61,11 @@ const int RECAL_PIN = 0;                                     // the BOOT button:
 const float TOUCH_ON  = 0.20;    // touched when the reading moved 20 % from the baseline
 const float TOUCH_OFF = 0.12;    // released again below 12 %
 const float VALUE_FULL = 0.60;   // a 60 % change = value 1.0
+// stuck touch: a hand always wobbles; a "touch" that stays dead steady is something else (a bag
+// leaning on the stone, a wet coating, a pad squashed onto metal). After STUCK_MS within
+// +-STUCK_BAND the current level becomes the new baseline and the keystone releases.
+const float STUCK_BAND = 0.02;
+const uint32_t STUCK_MS = 20000;
 
 const uint32_t SEND_MS = 50;       // value messages, 20 per second
 const uint32_t HEARTBEAT_MS = 500; // resend touch state, in case a packet got lost
@@ -71,6 +76,8 @@ WiFiUDP udp;
 Adafruit_NeoPixel strip(NUM_LEDS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
 float baseline[NUM_PADS];
 float change[NUM_PADS];
+float stuckRef[NUM_PADS];          // level at the start of the current steady stretch
+uint32_t stuckSince[NUM_PADS];
 bool touched[NUM_PADS];
 uint32_t lastSend = 0, lastBeat = 0, lastPrint = 0;
 
@@ -207,6 +214,7 @@ void setup() {
   if (TEST_BUTTON_PIN >= 0) pinMode(TEST_BUTTON_PIN, INPUT_PULLUP);
   pinMode(RECAL_PIN, INPUT_PULLUP);
   calibrate();
+  for (int k = 0; k < NUM_PADS; k++) sendTouch(k);   // initial state (all released)
   if (USE_WIFI) {
     connectWifi();
     udp.begin(0);
@@ -226,6 +234,7 @@ void loop() {
 
   if (digitalRead(RECAL_PIN) == LOW) {          // BOOT pressed: new baselines
     calibrate();
+    for (int k = 0; k < NUM_PADS; k++) { touched[k] = false; sendTouch(k); }
     while (digitalRead(RECAL_PIN) == LOW) delay(10);
   }
 
@@ -247,6 +256,17 @@ void loop() {
       touched[k] = t;
       sendTouch(k);
       Serial.printf("%s %s\n", PAD_ID[k], t ? "TOUCHED" : "released");
+    }
+    if (!touched[k] || (k == 0 && button) || fabsf(change[k] - stuckRef[k]) > STUCK_BAND) {
+      stuckRef[k] = change[k];                  // not touched, or it moved: start a new stretch
+      stuckSince[k] = now;
+    } else if (now - stuckSince[k] > STUCK_MS) {
+      baseline[k] = raw;                        // steady for too long: not a hand
+      change[k] = 0;
+      touched[k] = false;
+      sendTouch(k);
+      Serial.printf("%s released (stuck %lus: new baseline %.0f)\n", PAD_ID[k],
+                    (unsigned long)(STUCK_MS / 1000), raw);
     }
   }
   showPads();

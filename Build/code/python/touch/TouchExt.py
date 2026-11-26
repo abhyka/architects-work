@@ -40,9 +40,11 @@ class TouchExt:
         self.time = 0.0
         self.serial_touch = {}    # id -> 0/1, last /keystone/<id>/touch line from the cable
         self.SerialValues = {}    # id -> 0..1, last /keystone/<id>/value line
+        self.serial_seen = -1e9   # self.time of the last line of any kind (the board prints 4/s)
         self._write([])
 
     def SerialLine(self, text):
+        self.serial_seen = self.time
         parts = str(text).strip().split()
         if len(parts) != 2 or not parts[0].startswith('/keystone/'):
             return                                    # tuning lines etc. from the firmware
@@ -75,8 +77,11 @@ class TouchExt:
             touched |= self._random(ids, dt)
         if p.Osc.eval():
             touched |= self._osc(ids)
-        if p.Serial.eval():
+        if p.Serial.eval() and self.time - self.serial_seen < 2.0:
             touched |= {k for k in ids if self.serial_touch.get(k)}
+        else:                                         # off, unplugged or re-flashing: forget
+            self.serial_touch.clear()
+            self.SerialValues.clear()
 
         for k in list(self.held):
             if k not in touched:

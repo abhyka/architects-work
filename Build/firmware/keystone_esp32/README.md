@@ -126,6 +126,9 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 3. Touch the **K1 foil** (or press the button): K1's LEDs turn **bright white**, the monitor prints
    `K1 TOUCHED` (USB mode also `/keystone/K1/touch 1`), and in TD (USB mode: Serial on) K1 lights up and its reaches grow.
 4. **BOOT** = recalibrate (hands off) after moving pads or swapping materials.
+5. **Stuck touch:** a "touch" that stays dead steady (within ±0.02) for 20 s is not a hand
+   (bag, wet coating, pad squashed onto metal): the board takes that level as the new baseline and
+   prints `K1 released (stuck 20s: …)`. `STUCK_BAND` / `STUCK_MS` at the top of the sketch.
 
 ## Tuning per material
 
