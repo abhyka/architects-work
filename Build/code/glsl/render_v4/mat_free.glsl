@@ -6,6 +6,8 @@ uniform float uGain, uFog, uSize;
 uniform float uHaze;       // brightness of particles outside the currents (prototype 0.14)
 uniform vec3 uH;
 uniform vec4 uCam;
+uniform vec4 uDepth;       // depth of field for a floor view (26 Nov): x = extra sprite size at the
+                           // bottom of the volume (0 = off), y = depth fog strength (0..1)
 #ifdef TD_VERTEX_SHADER
 out V { vec3 col; float a; } oV;
 void main() {
@@ -17,15 +19,21 @@ void main() {
     float on = look.r;
     vec3 p = P.xyz;
     float dz = -(uTDMats[TDCameraIndex()].cam * vec4(p, 1.)).z;
-    float fogk = mix(1., .1, smoothstep(uCam.x - uH.y, uCam.x + uH.y, dz) * uFog);
+    float deep = smoothstep(uCam.x - uH.y, uCam.x + uH.y, dz);   // 0 at the top, 1 at the bottom
+    float fogk = mix(1., .1, deep * uFog) * mix(1., .25, deep * uDepth.y);
+    float grow = 1. + uDepth.x * deep;          // deeper = bigger, softer: out of focus
     oV.col = vec3(1.) * (uHaze + on * .75);
-    oV.a = fogk * smoothstep(0., 1., P.w) * uGain * look.g;    // 0 inside a corridor
+    oV.a = fogk * smoothstep(0., 1., P.w) * uGain * look.g / (grow * grow);   // same light, spread out
     gl_Position = TDWorldToProj(vec4(p, 1.));
-    gl_PointSize = uSize;                       // one point sprite per particle (the prototype's points)
+    gl_PointSize = uSize * grow;                // one point sprite per particle
 }
 #endif
 #ifdef TD_PIXEL_SHADER
 in V { vec3 col; float a; } iV;
 layout(location = 0) out vec4 oColor;
-void main() { TDCheckDiscard(); oColor = TDOutputSwizzle(vec4(iV.col * iV.a, iV.a)); }
+void main() {
+    TDCheckDiscard();
+    float w = 1.5 * smoothstep(.5, .1, length(gl_PointCoord - .5));   // soft round dot (~same total light)
+    oColor = TDOutputSwizzle(vec4(iV.col * iV.a * w, iV.a * w));
+}
 #endif
