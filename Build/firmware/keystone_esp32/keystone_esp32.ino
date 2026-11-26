@@ -131,6 +131,11 @@ static float padChange(int k, float raw) {
 
 static void calibrate() {
   Serial.println("Calibrating: hands off the pads...");
+  // the S3 touch sensor reads far too high for its first moments after power-up: warm up first
+  for (uint32_t t0 = millis(); millis() - t0 < 1500;) {
+    for (int k = 0; k < NUM_PADS; k++) readPad(k);
+    delay(10);
+  }
   for (int k = 0; k < NUM_PADS; k++) baseline[k] = 0;
   const int N = 40;
   for (int s = 0; s < N; s++) {
@@ -229,6 +234,13 @@ void loop() {
   for (int k = 0; k < NUM_PADS; k++) {
     float raw = readPad(k);
     change[k] = padChange(k, raw);
+    // follow slow drift while untouched (temperature, humidity, a pad moved): quickly when the
+    // reading moved away from "touched", very slowly when a little toward it
+    if (!touched[k]) {
+      float target = raw;
+      if (change[k] < 0) baseline[k] += (target - baseline[k]) * 0.05f;
+      else if (change[k] < TOUCH_OFF * 0.5f) baseline[k] += (target - baseline[k]) * 0.001f;
+    }
     bool t = touched[k] ? (change[k] > TOUCH_OFF) : (change[k] > TOUCH_ON);
     if (k == 0 && button) { t = true; change[k] = VALUE_FULL; }
     if (t != touched[k]) {                       // changed: tell TD right away

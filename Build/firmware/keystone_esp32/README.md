@@ -86,7 +86,10 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 1. Arduino IDE 2 with **esp32 by Espressif Systems** (installed: 3.3.12) and the
    **Adafruit NeoPixel** library (installed: 1.15.5; else Library Manager).
 2. Open `firmware/keystone_esp32/keystone_esp32.ino`.
-3. **Tools → Board → esp32 → ESP32S3 Dev Module.** Flash Size **16MB**, PSRAM **OPI PSRAM**.
+3. **Tools → Board → esp32 → ESP32S3 Dev Module** (not an auto-picked "4D Systems gen4":
+   wrong flash settings = endless reset loop). Flash Size **16MB**, PSRAM **OPI PSRAM**, Flash
+   Mode **QIO 80MHz**. Same from Terminal: `arduino-cli compile --upload -p <port> --fqbn
+   "esp32:esp32:esp32s3:FlashSize=16M,PSRAM=opi,FlashMode=qio" .`
 4. Plug the USB-C port marked **COM / UART** into the Mac. Tools → Port: the
    `/dev/cu.usbserial…` / `/dev/cu.wchusbserial…` one. (Using the other USB-C port: set
    Tools → **USB CDC On Boot: Enabled** to see the Serial Monitor.)
