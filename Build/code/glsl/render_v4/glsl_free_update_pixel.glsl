@@ -87,6 +87,17 @@ void main() {
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
         v *= 1. - uCalm2.w * near;                     // linger along the branches: light gathers
+        // where flows along different branches meet (hubs, branch ends) particles pile up into
+        // hot spots / short bright dashes: a stalled or sinking particle fades out fast and is
+        // reborn elsewhere (26 Nov)
+        float stall = 1. - smoothstep(.15, .5, length(v) / max(uCalm.x, 1e-4));
+        // a sink: where the along-branch flows of several branches point into one spot (hubs),
+        // particles keep their speed but flip back and forth; look 6 cm ahead: if the branch
+        // flow there points back, it is a sink
+        vec3 ahead = p + normalize(v + 1e-6) * .06;
+        vec3 tA = normalize(Field(sTD2DInputs[2], (ahead + uH) / (2. * uH), uFieldN).xyz + 1e-5);
+        float sink = still * (1. - smoothstep(-.2, .5, dot(tA, t)));
+        life -= uDt * 6. * max(stall, sink);
         cur = near * uCalm2.x;                         // ribbons
         float aura = open * exp(-r / max(uCalm2.y, .01));   // lit by the living network
         vis = smoothstep(0., 1.5, maxLife - life) * smoothstep(0., 2., life)    // fade in / out
