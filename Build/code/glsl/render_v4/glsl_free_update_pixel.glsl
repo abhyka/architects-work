@@ -77,9 +77,13 @@ void main() {
         float open = uCap * born * Alive(age);
         float W = uCurrent.y * (.6 + .4 * B.w);
         float near = open * smoothstep(W * 3., W, r);
+        // the network must not swirl (Halim, 26 Nov: "then it looks like a fluid sim"): in a
+        // zone around living branches the flow runs only along them, steady; the swirl lives
+        // only in the dark fluid further out
+        float still = open * smoothstep(W * 8., W * 2., r);
         vec3 n = -A.xyz / max(r, 1e-4);                // away from the branch
         vec3 t = normalize(B.xyz + 1e-5);              // along it, in its growth direction
-        v = mix(v, t * uCalm.x * (1. + .3 * B.w), near * uCalm.z);
+        v = mix(v, t * uCalm.x * (1. + .3 * B.w), max(near * uCalm.z, still));
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
         v *= 1. - uCalm2.w * near;                     // linger along the branches: light gathers
