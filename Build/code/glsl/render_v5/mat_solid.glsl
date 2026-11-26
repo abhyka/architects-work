@@ -14,9 +14,10 @@ uniform vec4 uSolid;      // x = element size (m), y = px per metre at distance 
 uniform vec4 uShade;      // x = ambient, y = key, z = depth darkening (0..1), w = current brightness boost
 uniform vec4 uCam;        // x = camera distance to the volume centre
 uniform vec4 uForm;       // x = shape (0 sphere, 1 slab), y = size variation (0..1), z = slab width (0..1), w = bevel
+uniform vec4 uTilt;       // x = random tilt of every element (0 = all face up): each catches the light differently
 float Hash(uint n) { n = (n ^ 61u) ^ (n >> 16u); n *= 9u; n ^= n >> 4u; n *= 0x27d4eb2du; n ^= n >> 15u; return float(n) / 4294967295.; }
 #ifdef TD_VERTEX_SHADER
-out V { float lit; float bright; float ang; } oV;
+out V { float lit; float bright; float ang; vec2 tilt; } oV;
 void main() {
     int id = TDInstanceID();
     ivec2 ts = textureSize(sState, 0);
@@ -33,13 +34,14 @@ void main() {
     oV.lit = 1. - uShade.z * deep;
     oV.bright = 1. + uShade.w * look.r;
     oV.ang = look.b;
+    oV.tilt = (vec2(Hash(uint(id) * 7u + 3u), Hash(uint(id) * 13u + 11u)) * 2. - 1.) * uTilt.x;
     gl_Position = TDWorldToProj(vec4(P.xyz, 1.));
     gl_PointSize = s * uSolid.y / dz;
     if (gl_PointSize < .7) gl_Position = vec4(2., 2., 2., 1.);   // too small: not drawn
 }
 #endif
 #ifdef TD_PIXEL_SHADER
-in V { float lit; float bright; float ang; } iV;
+in V { float lit; float bright; float ang; vec2 tilt; } iV;
 layout(location = 0) out vec4 oColor;
 void main() {
     TDCheckDiscard();
@@ -60,6 +62,7 @@ void main() {
         vec2 tilt = b.x * d + b.y * vec2(-d.y, d.x);             // back to sprite space
         n = normalize(vec3(tilt.x, -tilt.y, 1.2));
     }
+    n = normalize(n + vec3(iV.tilt, 0.));                       // every element sits at its own angle
     vec3 L = normalize(vec3(-.35, .45, uSolid.w));               // key light: above, a little from the side
     float diff = max(dot(n, L), 0.);
     float rim = pow(1. - n.z, 3.) * .15;
