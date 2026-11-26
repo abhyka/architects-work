@@ -30,7 +30,7 @@
 // top by render_strands (Web Lines).
 // Inputs: 0 state (feedback), 1 field_a, 2 field_b (tiled slices, see v4_common), 3 pts.
 // Outputs: buffer 0 = state (x y z life), buffer 1 = brightness on a current / corridor edge
-// (r) and visibility (g: 0 inside a corridor).
+// (r), visibility (g: 0 inside a corridor), direction of motion from above (b, radians).
 #include "v4_common"
 uniform vec3 uH, uFieldN;
 uniform float uDt, uTime, uGrow, uCap, uFS, uTh, uDelay;
@@ -201,5 +201,6 @@ void main() {
     float on = cur * (.75 + .25 * B.w) + edge + wall;
     if (uMode > 1.5 && life == maxLife) vis = 0.;      // just respawned: start invisible
     fragColor[0] = TDOutputSwizzle(vec4(p, life));
-    fragColor[1] = TDOutputSwizzle(vec4(on, vis, 0., 1.));
+    // b = direction of motion seen from above (atan of z over x): render_v5 turns its slabs with it
+    fragColor[1] = TDOutputSwizzle(vec4(on, vis, atan(v.z, v.x + 1e-6), 1.));
 }
