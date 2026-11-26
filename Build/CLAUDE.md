@@ -132,7 +132,7 @@ Each feature goes **stub → prototype → show** behind its fixed contract. One
 - [x] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
 - [x] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
 - [x] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
-- [x] **Step 7 — F5 LEDs:** LED map from config (corridor only for now), corridor = white with running dark signals, Art-Net out (6 universes on Baseline, GRB). Tested on localhost; real node/strip still to test.
+- [x] **Step 7 — F5 LEDs:** LED map from config (corridor only for now), corridor = white with running dark signals, Art-Net out (6 universes on Baseline, GRB). Tested on localhost; corridor tested on a real WS2812B strip over USB (26 Nov); a real Art-Net node still to test.
 - Each feature's tests and "done when" live in the feature list.
 
 Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, what we rejected).

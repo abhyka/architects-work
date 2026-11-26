@@ -67,6 +67,7 @@ interaction zone 4 × 3 m in front of it (set by one Kinect v1 at 5 m tracking a
 
 - Keystone positions are NOT in this table: they come from `op.Config` (`null_out_keystones`), joined on `id`.
 - Show input: ESP32 OSC `/keystone/<id>/touch` (0/1) and `/keystone/<id>/value` (0–1 raw level).
+- Desk input (26 Nov): the same addresses as text lines over USB serial, 115200 (`/keystone/K1/touch 1`), read by `touch/serial_keystones`. Back over the same cable: corridor LED frames `0xA5 0x5A n (r g b)×n checksum` from `leds` (USB Strip).
 
 ## F4 Networking — `op.Network`
 
