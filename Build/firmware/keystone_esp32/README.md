@@ -91,7 +91,10 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
    `/dev/cu.usbserial…` / `/dev/cu.wchusbserial…` one. (Using the other USB-C port: set
    Tools → **USB CDC On Boot: Enabled** to see the Serial Monitor.)
 5. At the top of the sketch:
-   - Wi-Fi: copy `secrets.h.example` to **`secrets.h`** (same folder) and fill in
+   - `USE_WIFI`: **false** (default) = USB mode: no Wi-Fi, the messages go over the cable as
+     text lines (`/keystone/K1/touch 1`, `/keystone/K1/value 0.420`), good for a first desk
+     test. **true** = OSC over Wi-Fi (needs the two settings below).
+   - Wi-Fi (only with `USE_WIFI = true`): copy `secrets.h.example` to **`secrets.h`** (same folder) and fill in
      `WIFI_SSID` / `WIFI_PASS`: a **phone hotspot or home router**, **2.4 GHz** (not
      eduroam). The Mac must be on the same network. Git ignores `secrets.h`, so the password
      stays out of the repo.
@@ -110,11 +113,13 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 
 ## Test, step by step
 
-1. Board on, hands off the pads. Serial Monitor: the baselines, then the Wi-Fi status.
-   On-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi.
+1. Board on, hands off the pads. Serial Monitor: the baselines, then "USB mode" (or the
+   Wi-Fi status). On-board RGB LED: white = USB mode; blue = joining Wi-Fi, green =
+   connected, red = no Wi-Fi.
 2. The strip shows **dim white** (all keystones at rest).
 3. Touch the **K1 foil** (or press the button): K1's LEDs turn **bright white**, the monitor prints
-   `K1 TOUCHED`, and in TD K1 lights up and its reaches grow.
+   `K1 TOUCHED` (USB mode also `/keystone/K1/touch 1`), and in TD (Wi-Fi mode for now; USB
+   into TD needs a Serial DAT, still to build) K1 lights up and its reaches grow.
 4. **BOOT** = recalibrate (hands off) after moving pads or swapping materials.
 
 ## Tuning per material

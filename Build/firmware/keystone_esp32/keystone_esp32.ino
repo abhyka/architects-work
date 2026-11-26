@@ -19,7 +19,10 @@
       keystone owns LEDS_PER_PAD LEDs; dim white at rest, bright white while touched
       (brighter the firmer the touch; no accent colour since 25 Nov 2026). Library: Adafruit NeoPixel (Library Manager)
     - the TEST BUTTON (optional) acts as K1
-    - on-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi
+    - LINK: USE_WIFI = false sends the same messages as text lines over the USB cable
+      ("/keystone/K1/touch 1", read in TD with a Serial DAT): no Wi-Fi needed for a desk test
+    - on-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi,
+      white = USB mode
     - Serial Monitor (115200): raw readings, to tune TOUCH_ON / TOUCH_OFF per material
 */
 
@@ -28,6 +31,8 @@
 #include <Adafruit_NeoPixel.h>
 
 // ------------------------------------------------------------ edit these
+const bool USE_WIFI = false;       // false = USB cable (text lines on Serial), true = OSC over Wi-Fi
+
 // Wi-Fi: put your network in secrets.h next to this file (copy secrets.h.example; git
 // ignores secrets.h so the password never ends up in the repo)
 #if __has_include("secrets.h")
@@ -94,14 +99,20 @@ static void oscSend(const char *address, char type, int32_t i, float f) {
 static void sendTouch(int k) {
   char a[40];
   snprintf(a, sizeof a, "/keystone/%s/touch", PAD_ID[k]);
-  oscSend(a, 'i', touched[k] ? 1 : 0, 0);
+  if (USE_WIFI) oscSend(a, 'i', touched[k] ? 1 : 0, 0);
+  else Serial.printf("%s %d\n", a, touched[k] ? 1 : 0);
 }
 
 static void sendValue(int k) {
   char a[40];
   snprintf(a, sizeof a, "/keystone/%s/value", PAD_ID[k]);
   float v = change[k] / VALUE_FULL;
-  oscSend(a, 'f', 0, v < 0 ? 0 : (v > 1 ? 1 : v));
+  v = v < 0 ? 0 : (v > 1 ? 1 : v);
+  if (USE_WIFI) { oscSend(a, 'f', 0, v); return; }
+  static float lastV[NUM_PADS];                 // USB: only when it changed (keeps the monitor readable)
+  if (fabsf(v - lastV[k]) < 0.02f && !(v == 0 && lastV[k] != 0)) return;
+  lastV[k] = v;
+  Serial.printf("%s %.3f\n", a, v);
 }
 
 // ---- touch ----
@@ -191,14 +202,19 @@ void setup() {
   if (TEST_BUTTON_PIN >= 0) pinMode(TEST_BUTTON_PIN, INPUT_PULLUP);
   pinMode(RECAL_PIN, INPUT_PULLUP);
   calibrate();
-  connectWifi();
-  udp.begin(0);
+  if (USE_WIFI) {
+    connectWifi();
+    udp.begin(0);
+  } else {
+    Serial.println("USB mode: messages go over this cable (USE_WIFI = false)");
+    status(15, 15, 15);
+  }
 }
 
 void loop() {
   uint32_t now = millis();
 
-  if (WiFi.status() != WL_CONNECTED) {          // lost Wi-Fi: try again every few seconds
+  if (USE_WIFI && WiFi.status() != WL_CONNECTED) {          // lost Wi-Fi: try again every few seconds
     static uint32_t lastTry = 0;
     if (now - lastTry > 5000) { lastTry = now; connectWifi(); }
   }
@@ -227,7 +243,7 @@ void loop() {
     lastSend = now;
     for (int k = 0; k < NUM_PADS; k++) sendValue(k);
   }
-  if (now - lastBeat >= HEARTBEAT_MS) {
+  if (USE_WIFI && now - lastBeat >= HEARTBEAT_MS) {   // UDP can drop packets; the cable doesn't
     lastBeat = now;
     for (int k = 0; k < NUM_PADS; k++) sendTouch(k);
   }
