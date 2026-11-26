@@ -102,7 +102,9 @@ void main() {
         still *= 1. - pastEnd;
         // never fully steady: ~15 % of the slow swirl stays everywhere, so no trajectory is
         // ruler-straight (wide steady zones drew straight streaks around hubs, 26 Nov)
-        v = mix(v, t * uCalm.x * (1. + .3 * B.w), min(.85, max(near * uCalm.z, still)));
+        // the currents run 1.6x faster than the swirl around them: in motion the network reads
+        // as moving streams in calmer smoke (26 Nov, 'needs more')
+        v = mix(v, t * uCalm.x * 1.6 * (1. + .3 * B.w), min(.85, max(near * uCalm.z, still)));
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
         // seen from above in perspective, any up / down motion draws a straight line toward
