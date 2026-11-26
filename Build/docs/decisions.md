@@ -530,3 +530,11 @@
 - **Last:** the demo recording.
 - **Still open from the plan:** a real Art-Net node test; the show PC for P8.
 - **Demo first (Halim):** the target is a smaller-scale demo, not placed like the venue. USB strip + USB keystones are the demo path; Art-Net node test is not needed for the demo.
+
+## 26 Nov 2026 — v4 calm mode: Refik Anadol fidelity, monochrome, slow swirls
+
+- **Ask (Halim):** Anadol's visual fidelity + flow field + mycelium; slow swirls OK, monochrome, calm (nothing chaotic).
+- **Built:** `render_v4` Mode **calm**: a divergence-free curl-noise flow (moves like an incompressible fluid: large slow swirls, no clumps or holes), flatter vertically; every grown, living branch turns the flow along it and blocks crossing, so the network shows as bright silky ribbons inside the drift. Per-particle life (Calm Life 14 s, spread ±40 %) with fade in / out.
+- **Tuning steps:** first pass looked grainy (short hairs, network unreadable) → Density 0.6 → 1.5 (~390k particles, still ~59 fps on the dev Mac), Trails 0.95 → 0.975 (silky streaks), Swirl Size 1.2 → 2 m, ribbons brighter → too grey/foggy → Haze 1.0 → 0.45. Result: `media/stills/2026-11-26_v4_calm.png`.
+- **Working values:** calm, Calm Speed 0.12, Swirl Size 2, Follow 0.8, Life 14, Density 1.5, Trails 0.975, Haze 0.45 (Density / Trails / Haze are shared with the other modes).
+- **Next ideas:** offline high-quality render for the idle loop (more particles, supersampling), slow camera drift for depth, tone/exposure curve tuned for projection.

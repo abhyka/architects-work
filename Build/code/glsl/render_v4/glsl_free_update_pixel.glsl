@@ -18,6 +18,12 @@
 // loops would otherwise trap the flow), and while crossing it is invisible: a dark corridor.
 // Obstacles appear as the network grows and dissolve as its parts fade (Alive). Streamlines
 // squeezed along a wall can be a little brighter (Corridor Rim).
+// CALM mode (Halim, 26 Nov: Refik Anadol's fidelity, monochrome, slow swirls, nothing chaotic):
+// a slow divergence-free (curl-noise) flow, so the particles move like an incompressible fluid
+// (large slow swirls, no clumps, no holes). Every grown, living branch organises it: near a
+// branch the flow turns to run along it (Calm Follow) and cannot cross it, so the network
+// shows as silky ribbons inside the calm drift. Particles live Calm Life s (per-particle
+// spread) and fade in / out (buffer 1 g), so nothing pops.
 // Inputs: 0 state (feedback), 1 field_a, 2 field_b (tiled slices, see v4_common), 3 pts.
 // Outputs: buffer 0 = state (x y z life), buffer 1 = brightness on a current / corridor edge
 // (r) and visibility (g: 0 inside a corridor).
@@ -29,6 +35,15 @@ uniform float uDrift;      // noise drift (prototype 0.3): high = smoke, low = t
 uniform float uMode;       // 0 currents, 1 corridors
 uniform vec4 uCorr;        // corridors: width (m), deflect (0..1), rim, flow speed (m/s)
 uniform vec4 uFlow;        // corridors: flow angle (rad, 0 = +z toward the visitors), meander (rad)
+uniform vec4 uCalm;        // calm: speed (m/s), swirl size (m), follow (0..1), life (s)
+vec3 Potential(vec3 q) { return vec3(snoise(q), snoise(q + vec3(31.4, 7.1, 2.3)), snoise(q + vec3(-5.7, 19.2, 41.9))); }
+vec3 Curl(vec3 q) {                                    // divergence-free: an incompressible flow
+    const float e = .08;
+    vec3 dx = (Potential(q + vec3(e, 0, 0)) - Potential(q - vec3(e, 0, 0))) / (2. * e);
+    vec3 dy = (Potential(q + vec3(0, e, 0)) - Potential(q - vec3(0, e, 0))) / (2. * e);
+    vec3 dz = (Potential(q + vec3(0, 0, e)) - Potential(q - vec3(0, 0, e))) / (2. * e);
+    return vec3(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x);
+}
 layout(location = 0) out vec4 fragColor[TD_NUM_COLOR_BUFFERS];
 vec4 S(int i) { return texelFetch(sTD2DInputs[3], ivec2(i % 1024, i / 1024), 0); }
 void main() {
@@ -49,7 +64,22 @@ void main() {
     vec3 v = nz * (uDrift * (1. - .85 * cur) + .035 * uDrift / .3) + cur * (flow + mid);
     float vis = 1., edge = 0.;   // vis: 0 while crossing a corridor
     float wall = 0.;
-    if (uMode > .5) {                                  // corridors: laminar flow around the mycelium
+    float maxLife = uCalm.w * (.6 + .8 * h1(gl_FragCoord.xy * .37));   // calm: per-particle life
+    if (uMode > 1.5) {                                 // calm: slow fluid organised by the mycelium
+        vec3 q = p / max(uCalm.y, .05) + vec3(0., uTime * .02, uTime * .013);
+        v = Curl(q) * uCalm.x * .35;
+        v.y *= .6;                                     // flatter: drifts more across than up / down
+        float open = uCap * born * Alive(age);
+        float W = uCurrent.y * (.6 + .4 * B.w);
+        float near = open * smoothstep(W * 3., W, r);
+        vec3 n = -A.xyz / max(r, 1e-4);                // away from the branch
+        vec3 t = normalize(B.xyz + 1e-5);              // along it, in its growth direction
+        v = mix(v, t * uCalm.x * (1. + .3 * B.w), near * uCalm.z);
+        float vn = dot(v, n);
+        if (vn < 0.) v -= n * vn * near;               // slides along, never through
+        cur = near * 1.6;                              // ribbons: the network reads clearly
+        vis = smoothstep(0., 1.5, maxLife - life) * smoothstep(0., 2., life);   // fade in / out
+    } else if (uMode > .5) {                                  // corridors: laminar flow around the mycelium
         float ang = uFlow.x + uFlow.y * snoise(vec3(p.x * .22, p.z * .22, uTime * .015));
         vec2 U = vec2(sin(ang), cos(ang)) * uCorr.w;   // (x, z)
         v = vec3(U.x, 0., U.y) + nz * uDrift * .3;
@@ -72,7 +102,8 @@ void main() {
     if (life < 0. || any(greaterThan(abs(p), uH * 1.03))) {
         p = (vec3(h1(sd), h1(sd + 3.1), h1(sd + 7.7)) * 2. - 1.) * uH;
         life = 3. + h1(sd + 1.3) * 7.;
-        if (uMode > .5) {                              // corridors: enter at the upstream edge
+        if (uMode > 1.5) life = maxLife;               // calm: own life, full fade-in
+        else if (uMode > .5) {                         // corridors: enter at the upstream edge
             vec2 d = vec2(sin(uFlow.x), cos(uFlow.x));
             vec2 t = (sign(-d) * uH.xz - p.xz) / (-d + sign(-d) * 1e-5);   // ray back to the box
             p.xz -= d * max(min(t.x, t.y), 0.) * .999;
@@ -86,6 +117,7 @@ void main() {
         }
     }
     float on = cur * (.75 + .25 * B.w) + edge + wall;
+    if (uMode > 1.5 && life == maxLife) vis = 0.;      // just respawned: start invisible
     fragColor[0] = TDOutputSwizzle(vec4(p, life));
     fragColor[1] = TDOutputSwizzle(vec4(on, vis, 0., 1.));
 }
