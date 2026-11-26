@@ -50,6 +50,17 @@ vec3 Curl(vec3 q) {                                    // divergence-free: an in
     return vec3(dy.z - dz.y, dz.x - dx.z, dx.y - dy.x);
 }
 layout(location = 0) out vec4 fragColor[TD_NUM_COLOR_BUFFERS];
+// PCG3D (Jarzynski & Olano 2020): proper per-particle randomness for rebirth positions. The
+// old fract(sin()) hash put neighbouring particles' new positions on planes in space, which
+// showed as fixed straight streaks once the fill was bright (26 Nov).
+uvec3 Pcg3d(uvec3 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return v;
+}
+vec3 Rand3(uvec3 v) { return vec3(Pcg3d(v)) * (1. / 4294967295.); }
 vec4 S(int i) { return texelFetch(sTD2DInputs[3], ivec2(i % 1024, i / 1024), 0); }
 void main() {
     vec4 P = texelFetch(sTD2DInputs[0], ivec2(gl_FragCoord.xy), 0);
@@ -83,9 +94,19 @@ void main() {
         float still = open * smoothstep(W * 8., W * 2., r);
         vec3 n = -A.xyz / max(r, 1e-4);                // away from the branch
         vec3 t = normalize(B.xyz + 1e-5);              // along it, in its growth direction
+        // beyond a branch end the nearest branch point lies along the branch, not across it:
+        // no steady along-flow there (it drew straight streaks out to the wall from the
+        // keystone hubs, which sit at the same place in every network, 26 Nov)
+        float pastEnd = smoothstep(.55, .9, abs(dot(n, t)));
+        near *= 1. - pastEnd;
+        still *= 1. - pastEnd;
         v = mix(v, t * uCalm.x * (1. + .3 * B.w), max(near * uCalm.z, still));
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
+        // seen from above in perspective, any up / down motion draws a straight line toward
+        // the image centre (a radial streak); with the taller network (2.4 m) that showed as
+        // long straight streaks near the edges: damp vertical motion everywhere (26 Nov)
+        v.y *= .3;
         v *= 1. - uCalm2.w * near;                     // linger along the branches: light gathers
         // where flows along different branches meet (hubs, branch ends) particles pile up into
         // hot spots / short bright dashes: a stalled or sinking particle fades out fast and is
@@ -123,7 +144,8 @@ void main() {
     p += v * uDt;
     vec2 sd = gl_FragCoord.xy * .013 + fract(uTime * .731) * 91.;
     if (life < 0. || any(greaterThan(abs(p), uH * 1.03))) {
-        p = (vec3(h1(sd), h1(sd + 3.1), h1(sd + 7.7)) * 2. - 1.) * uH;
+        uvec3 seed = uvec3(uvec2(gl_FragCoord.xy), floatBitsToUint(uTime));
+        p = (Rand3(seed) * 2. - 1.) * uH;
         life = 3. + h1(sd + 1.3) * 7.;
         if (uMode > 1.5) life = maxLife;               // calm: own life, full fade-in
         else if (uMode > .5) {                         // corridors: enter at the upstream edge
