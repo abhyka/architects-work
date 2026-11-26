@@ -98,6 +98,11 @@ void main() {
         // no steady along-flow there (it drew straight streaks out to the wall from the
         // keystone hubs, which sit at the same place in every network, 26 Nov)
         float pastEnd = smoothstep(.55, .9, abs(dot(n, t)));
+        // more reliable (hubs blend several branch directions): if following the branch
+        // direction 8 cm takes the particle further from the network, it is leaving it
+        vec3 aheadT = p + t * .08;
+        float rAhead = length(Field(sTD2DInputs[1], (aheadT + uH) / (2. * uH), uFieldN).xyz);
+        pastEnd = max(pastEnd, smoothstep(.01, .05, rAhead - r));
         near *= 1. - pastEnd;
         still *= 1. - pastEnd;
         // never fully steady: ~15 % of the slow swirl stays everywhere, so no trajectory is
