@@ -18,3 +18,4 @@ desktop.ini
 
 # Pre-baked networks: deterministic, rebuilt by Build/code/python/growth/bake_bank.py
 Build/code/data/networks/**/*.npz
+Build/firmware/keystone_esp32/secrets.h

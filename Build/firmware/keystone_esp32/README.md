@@ -2,7 +2,7 @@
 
 Prototype for **F3 touch**: up to 4 touch pads on one ESP32-S3 act as keystones K1–K4 and
 send the OSC messages TouchDesigner already listens for (`docs/contracts.md`). An
-**addressable LED strip** shows each keystone: dim white at rest, the blue accent while
+**addressable LED strip** shows each keystone: dim white at rest, bright white while
 touched (brighter the firmer the touch).
 
 | Message | Type | When |
@@ -72,6 +72,8 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 - **Direction of the strip:** data flows one way. Connect to the end marked **DIN** (arrows
   printed on the strip point away from it). The end marked DO / DOUT doesn't work as input.
 - **Capacitor polarity matters:** the stripe on the can marks the **minus** leg → blue rail.
+- **A longer strip** (the BTF-LIGHTING WS2812B roll): no need to cut it for the test. The
+  sketch only drives the first `NUM_LEDS` (8); the rest stay dark.
 - **Power:** the board's 5Vin pin gives the USB's 5 V. Fine for a few LEDs at the low
   brightness the sketch uses (`STRIP_BRIGHTNESS 40`). More LEDs or full brightness → a
   separate 5 V supply for the strip, with its GND joined to the board's GND.
@@ -81,7 +83,7 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 
 ## Arduino IDE
 
-1. Arduino IDE 2 with **esp32 by Espressif Systems** (installed: 3.3.8) and the
+1. Arduino IDE 2 with **esp32 by Espressif Systems** (installed: 3.3.12) and the
    **Adafruit NeoPixel** library (installed: 1.15.5; else Library Manager).
 2. Open `firmware/keystone_esp32/keystone_esp32.ino`.
 3. **Tools → Board → esp32 → ESP32S3 Dev Module.** Flash Size **16MB**, PSRAM **OPI PSRAM**.
@@ -89,9 +91,12 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
    `/dev/cu.usbserial…` / `/dev/cu.wchusbserial…` one. (Using the other USB-C port: set
    Tools → **USB CDC On Boot: Enabled** to see the Serial Monitor.)
 5. At the top of the sketch:
-   - `WIFI_SSID` / `WIFI_PASS`: a **phone hotspot or home router**, **2.4 GHz** (not eduroam).
-     The Mac must be on the same network.
-   - `TD_HOST`: the Mac's IP: in Terminal `ipconfig getifaddr en0`.
+   - Wi-Fi: copy `secrets.h.example` to **`secrets.h`** (same folder) and fill in
+     `WIFI_SSID` / `WIFI_PASS`: a **phone hotspot or home router**, **2.4 GHz** (not
+     eduroam). The Mac must be on the same network. Git ignores `secrets.h`, so the password
+     stays out of the repo.
+   - `TD_HOST`: the Mac's IP: in Terminal `ipconfig getifaddr en0` (set to 192.168.129.5 on
+     26 Nov; it changes when the Mac joins another network, e.g. the phone hotspot).
    - `LEDS_PER_PAD`: LEDs per keystone (2 by default = 8 LEDs for K1–K4; 1 = one each).
 6. ✓ **Verify**, then → **Upload**. Stuck on "Connecting…": hold **BOOT**, tap **RST**,
    release BOOT, upload again.
@@ -108,7 +113,7 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 1. Board on, hands off the pads. Serial Monitor: the baselines, then the Wi-Fi status.
    On-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi.
 2. The strip shows **dim white** (all keystones at rest).
-3. Touch the **K1 foil** (or press the button): K1's LEDs turn **blue**, the monitor prints
+3. Touch the **K1 foil** (or press the button): K1's LEDs turn **bright white**, the monitor prints
    `K1 TOUCHED`, and in TD K1 lights up and its reaches grow.
 4. **BOOT** = recalibrate (hands off) after moving pads or swapping materials.
 
@@ -119,7 +124,7 @@ The monitor prints each pad's change every 0.25 s (`K1 +0.31*`: +31 %, `*` = tou
 - Touched above `TOUCH_ON` (0.20), released below `TOUCH_OFF` (0.12). A material that only
   reaches +0.12 when touched → lower both (e.g. 0.08 / 0.05). Triggers without a touch →
   raise them, shorten the pad wire.
-- `VALUE_FULL` (0.60): the change that counts as value 1.0 (and full blue).
+- `VALUE_FULL` (0.60): the change that counts as value 1.0 (and full brightness).
 
 ## If something goes wrong
 

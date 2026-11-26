@@ -16,8 +16,8 @@
         /keystone/<id>/touch  int   0/1   on every change + every HEARTBEAT_MS
         /keystone/<id>/value  float 0..1  how strongly it is touched, SEND_MS apart
     - an ADDRESSABLE LED strip (WS2812B / SK6812 "NeoPixel", 5 V) on one data pin: every
-      keystone owns LEDS_PER_PAD LEDs; dim white at rest, the blue accent while touched
-      (brighter the firmer the touch). Library: Adafruit NeoPixel (Library Manager)
+      keystone owns LEDS_PER_PAD LEDs; dim white at rest, bright white while touched
+      (brighter the firmer the touch; no accent colour since 25 Nov 2026). Library: Adafruit NeoPixel (Library Manager)
     - the TEST BUTTON (optional) acts as K1
     - on-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi
     - Serial Monitor (115200): raw readings, to tune TOUCH_ON / TOUCH_OFF per material
@@ -28,9 +28,15 @@
 #include <Adafruit_NeoPixel.h>
 
 // ------------------------------------------------------------ edit these
+// Wi-Fi: put your network in secrets.h next to this file (copy secrets.h.example; git
+// ignores secrets.h so the password never ends up in the repo)
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
 const char *WIFI_SSID = "your-network";      // a phone hotspot or home router (not eduroam)
 const char *WIFI_PASS = "your-password";
-IPAddress TD_HOST(192, 168, 1, 100);          // the Mac running TouchDesigner (README: how to find it)
+#endif
+IPAddress TD_HOST(192, 168, 129, 5);          // the Mac running TouchDesigner (26 Nov: en0; README: how to find it)
 const uint16_t TD_PORT = 7000;                // touch COMP OSC In port
 
 const int NUM_PADS = 4;
@@ -138,9 +144,10 @@ static void showPads() {
   for (int k = 0; k < NUM_PADS; k++) {
     uint32_t c;
     if (touched[k]) {
-      float v = change[k] / VALUE_FULL;                     // firmer touch = brighter blue
+      float v = change[k] / VALUE_FULL;                     // firmer touch = brighter white
       v = v < 0.3f ? 0.3f : (v > 1.0f ? 1.0f : v);
-      c = strip.Color((uint8_t)(40 * v), (uint8_t)(110 * v), (uint8_t)(255 * v));
+      uint8_t w = (uint8_t)(255 * v);
+      c = strip.Color(w, w, w);
     } else {
       c = strip.Color(IDLE_WHITE, IDLE_WHITE, IDLE_WHITE);
     }
