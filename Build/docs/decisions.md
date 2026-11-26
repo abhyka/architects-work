@@ -514,3 +514,4 @@
 - **Board settings:** the IDE auto-picked "4D Systems gen4-ESP32" → endless reset loop in the bootloader. ESP32S3 Dev Module, 16 MB, OPI PSRAM, QIO fixes it.
 - **Touch warm-up:** the S3 touch sensor reads far too high for its first moments after power-up (all pads −0.83 after calibrating); 1.5 s warm-up before the baseline, and the baseline follows slow drift while untouched.
 - **Result:** foil pad K1 rests at 0.00, a touch reads about +0.8 (threshold 0.20 on / 0.12 off). In TD: K1 touched → 3 reach connections → state interacting.
+- **Stuck touch on a metal table:** crumpled foil straight on a metal table read +1.68 forever after the first press (pressing flattened it closer to the metal, it stayed flat). On a cork coaster it touches and releases cleanly. For the real keystones (Irina): the electrode must be rigid (not squash when pressed) and sit away from metal, or on a fixed non-conductive spacer.
