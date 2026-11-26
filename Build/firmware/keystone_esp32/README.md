@@ -137,9 +137,10 @@ jumper back to 5V0, or give the strip its own 5 V supply with its GND joined to 
 3. Touch the **K1 foil** (or press the button): K1's LEDs turn **bright white**, the monitor prints
    `K1 TOUCHED` (USB mode also `/keystone/K1/touch 1`), and in TD (USB mode: Serial on) K1 lights up and its reaches grow.
 4. **BOOT** = recalibrate (hands off) after moving pads or swapping materials.
-5. **Stuck touch:** a "touch" with no jump bigger than 0.05 for 20 s (slow creep allowed) is not a hand
-   (bag, wet coating, pad squashed onto metal): the board takes that level as the new baseline and
-   prints `K1 released (stuck 20s: …)`. `STUCK_BAND` / `STUCK_MS` at the top of the sketch.
+5. **Stuck touch:** a stone touched for 60 s (`MAX_HOLD_MS`) releases and takes that level as its
+   new baseline (bag, wet coating, pad squashed onto metal) and prints `K1 released (held 60s: …)`.
+   A hand that is really still there just touches again. Touch at +0.15, release below +0.07,
+   80 ms debounce (`TOUCH_ON`, `TOUCH_OFF`, `DEBOUNCE_MS`).
 
 ## Tuning per material
 

@@ -64,15 +64,15 @@ const uint8_t IDLE_WHITE = 60;         // dim white at rest, before STRIP_BRIGHT
 const int RECAL_PIN = 0;                                     // the BOOT button: recalibrate
 
 // thresholds as a share of the baseline (tune with the Serial Monitor per material)
-const float TOUCH_ON  = 0.20;    // touched when the reading moved 20 % from the baseline
-const float TOUCH_OFF = 0.12;    // released again below 12 %
+const float TOUCH_ON  = 0.15;    // touched when the reading moved 15 % from the baseline
+const float TOUCH_OFF = 0.07;    // released again below 7 % (wide gap: no flicker, 26 Nov)
+const uint32_t DEBOUNCE_MS = 80; // a change has to last this long before it counts
 const float VALUE_FULL = 0.60;   // a 60 % change = value 1.0
-// stuck touch: a hand always wobbles; a "touch" that stays dead steady is something else (a bag
-// leaning on the stone, a wet coating, a pad squashed onto metal). The level is followed slowly
-// (an object settles and creeps); a jump of more than STUCK_BAND away from it = a hand, start
-// over. No such jump for STUCK_MS: the current level becomes the new baseline, it releases.
-const float STUCK_BAND = 0.05;
-const uint32_t STUCK_MS = 20000;
+// stuck touch: a stone that stays touched for MAX_HOLD_MS releases and takes its current level
+// as the new baseline (a bag leaning on it, a wet coating, a pad squashed onto metal). A hand
+// that is really still there just touches again. (26 Nov: "is it steady?" checks failed both
+// ways: a calm hand looked stuck, and pad noise looked like a hand.)
+const uint32_t MAX_HOLD_MS = 60000;
 
 const uint32_t SEND_MS = 50;       // value messages, 20 per second
 const uint32_t HEARTBEAT_MS = 500; // resend touch state, in case a packet got lost
@@ -83,8 +83,8 @@ WiFiUDP udp;
 Adafruit_NeoPixel strip(NUM_LEDS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
 float baseline[NUM_PADS];
 float change[NUM_PADS];
-float stuckRef[NUM_PADS];          // slowly followed level of the current touch
-uint32_t stuckSince[NUM_PADS];
+uint32_t touchedSince[NUM_PADS];             // start of the current touch
+uint32_t pendingSince[NUM_PADS];             // debounce: when the reading first crossed over
 bool touched[NUM_PADS];
 uint32_t lastSend = 0, lastBeat = 0, lastPrint = 0;
 uint8_t corridor[CORRIDOR_LEDS * 3];       // last corridor frame from TD (r g b)
@@ -311,22 +311,22 @@ void loop() {
     }
     bool t = touched[k] ? (change[k] > TOUCH_OFF) : (change[k] > TOUCH_ON);
     if (k == 0 && button) { t = true; change[k] = VALUE_FULL; }
+    if (t == touched[k]) pendingSince[k] = now;  // debounce: only a change that lasts counts
+    else if (now - pendingSince[k] < DEBOUNCE_MS) t = touched[k];
     if (t != touched[k]) {                       // changed: tell TD right away
       touched[k] = t;
       sendTouch(k);
       Serial.printf("%s %s\n", PAD_ID[k], t ? "TOUCHED" : "released");
     }
-    if (touched[k]) stuckRef[k] += (change[k] - stuckRef[k]) * 0.02f;   // follows creep (~0.5 s)
-    if (!touched[k] || (k == 0 && button) || fabsf(change[k] - stuckRef[k]) > STUCK_BAND) {
-      if (!touched[k]) stuckRef[k] = change[k];  // not touched, or a hand moved: start over
-      stuckSince[k] = now;
-    } else if (now - stuckSince[k] > STUCK_MS) {
+    if (!touched[k] || (k == 0 && button)) {
+      touchedSince[k] = now;
+    } else if (now - touchedSince[k] > MAX_HOLD_MS) {
       baseline[k] = raw;                        // steady for too long: not a hand
       change[k] = 0;
       touched[k] = false;
       sendTouch(k);
-      Serial.printf("%s released (stuck %lus: new baseline %.0f)\n", PAD_ID[k],
-                    (unsigned long)(STUCK_MS / 1000), raw);
+      Serial.printf("%s released (held %lus: new baseline %.0f)\n", PAD_ID[k],
+                    (unsigned long)(MAX_HOLD_MS / 1000), raw);
     }
   }
   showPads();
