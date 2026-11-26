@@ -521,3 +521,11 @@
 - **Stuck touch = 60 s hold limit** (replaces the steadiness checks): a fixed ±band released two calmly held stones after 20 s, and a "jitter = hand" check failed because pad noise (±0.04 on these pads) looks like a hand. Now any stone touched for 60 s releases and re-baselines; a hand still on it touches again. Touch on +0.15 / off +0.07 with 80 ms debounce (the 0.20 / 0.12 band flickered with two stones).
 - **Kinect at the desk (26 Nov):** Freenect1 colour + depth work. Tracking Source depth, Mount front; new empty-room background (98 % of the view has depth, back wall ~1.8 m), so Front Far 3.0 → 1.7 m to use the whole walkable depth. One person tracked with a stable id; visitor strand grows from their position into the web.
 - **Front mount direction:** the desk Kinect stands at the canvas looking out at visitors, so near now maps to the canvas edge and far to the corridor edge (walking toward the Kinect moved the ring away from the canvas before).
+
+## 26 Nov 2026 — scope after the sanity check (Halim)
+
+- **Skipped:** touch on the canvas / a touchscreen (PoC goal 2 is met by the keystones + Kinect).
+- **Not now:** Wi-Fi/OSC for the keystones (USB at the desk; wired at the show).
+- **Later:** choose the visuals (v2 / v4, corridors feedback), then render the idle loop (`loop` Source movie).
+- **Last:** the demo recording.
+- **Still open from the plan:** a real Art-Net node test; the show PC for P8.
