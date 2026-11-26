@@ -15,6 +15,7 @@ uniform vec4 uShade;      // x = ambient, y = key, z = depth darkening (0..1), w
 uniform vec4 uCam;        // x = camera distance to the volume centre
 uniform vec4 uForm;       // x = shape (0 sphere, 1 slab), y = size variation (0..1), z = slab width (0..1), w = bevel
 uniform vec4 uTilt;       // x = random tilt of every element (0 = all face up): each catches the light differently
+uniform vec4 uFill;       // x = brightness of the fill away from the network (0..1), y = v4 Calm Far (the fill's visibility)
 float Hash(uint n) { n = (n ^ 61u) ^ (n >> 16u); n *= 9u; n ^= n >> 4u; n *= 0x27d4eb2du; n ^= n >> 15u; return float(n) / 4294967295.; }
 #ifdef TD_VERTEX_SHADER
 out V { float lit; float bright; float ang; vec2 tilt; } oV;
@@ -32,7 +33,10 @@ void main() {
     float vary = mix(1., .45 + 2.2 * h * h * h, uForm.y);        // most small, a few large
     float s = uSolid.x * vary * smoothstep(uSolid.z, 1., vis);   // away from the network: smaller
     oV.lit = 1. - uShade.z * deep;
-    oV.bright = 1. + uShade.w * look.r;
+    // fill vs tubes (26 Nov: darker fill so the mycelium stands out): visibility runs from Calm
+    // Far (far from the network) to 1 (in and near the tubes)
+    float core = smoothstep(uFill.y, 1., vis);
+    oV.bright = (1. + uShade.w * look.r) * mix(uFill.x, 1., core);
     oV.ang = look.b;
     oV.tilt = (vec2(Hash(uint(id) * 7u + 3u), Hash(uint(id) * 13u + 11u)) * 2. - 1.) * uTilt.x;
     gl_Position = TDWorldToProj(vec4(P.xyz, 1.));
