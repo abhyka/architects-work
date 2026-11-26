@@ -91,7 +91,7 @@ void main() {
         // the network must not swirl (Halim, 26 Nov: "then it looks like a fluid sim"): in a
         // zone around living branches the flow runs only along them, steady; the swirl lives
         // only in the dark fluid further out
-        float still = open * smoothstep(W * 8., W * 2., r);
+        float still = open * smoothstep(W * 5., W * 1.5, r);
         vec3 n = -A.xyz / max(r, 1e-4);                // away from the branch
         vec3 t = normalize(B.xyz + 1e-5);              // along it, in its growth direction
         // beyond a branch end the nearest branch point lies along the branch, not across it:
@@ -100,7 +100,9 @@ void main() {
         float pastEnd = smoothstep(.55, .9, abs(dot(n, t)));
         near *= 1. - pastEnd;
         still *= 1. - pastEnd;
-        v = mix(v, t * uCalm.x * (1. + .3 * B.w), max(near * uCalm.z, still));
+        // never fully steady: ~15 % of the slow swirl stays everywhere, so no trajectory is
+        // ruler-straight (wide steady zones drew straight streaks around hubs, 26 Nov)
+        v = mix(v, t * uCalm.x * (1. + .3 * B.w), min(.85, max(near * uCalm.z, still)));
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
         // seen from above in perspective, any up / down motion draws a straight line toward
