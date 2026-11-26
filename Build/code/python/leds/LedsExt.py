@@ -32,6 +32,13 @@ keystone rings, hanging rings; universes count up from Start Universe (dmx_routi
 The LED data image (script_leddata, W x rows, float): r = u, g = v, b = pulse 0-1 or the
 direct white level, a = 1 sample the canvas / 2 use b as a white level / 0 padding.
 W <= 1024 keeps it under the Non-Commercial limit.
+
+USB Strip (page USB Strip, desk test 26 Nov): the corridor also goes to the keystone board's
+strip over the USB cable (op.Touch serial_keystones, which must be open: touch Serial on), as
+binary frames 0xA5 0x5A n (r g b) x n checksum, Strip Rate per second, scaled by Strip Level
+(the board also limits current). Order along the strip: the left side from its far end to the
+exit gap, then the right side from the gap outward, so it reads like the real corridor.
+Firmware: firmware/keystone_esp32 (CORRIDOR_LEDS after the keystone LEDs).
 """
 
 import math
@@ -61,6 +68,7 @@ class LedsExt:
         self.next_signal = 2.0
         self._dist_range = (0.0, 0.0)
         self._key = None
+        self._strip_t = 0.0
         self.Rebuild()
 
     # ------------------------------------------------------------ promoted
@@ -193,6 +201,36 @@ class LedsExt:
         oc.op('script_dmx').cook(force=True)
         if p.Preview.eval():
             oc.op('script_preview').cook(force=True)
+        self._sendStrip(dt)
+
+    # ------------------------------------------------------------ USB strip
+
+    def _stripOrder(self):
+        idx = np.arange(self.Count)
+        cor = self.group == 0
+        left = idx[cor & (self.side == -1)][::-1]           # far end -> gap
+        right = idx[cor & (self.side == 1)]                 # gap -> far end
+        return np.concatenate([left, right]).astype(int)
+
+    def _sendStrip(self, dt):
+        p = self.ownerComp.par
+        if not p.Usbstrip.eval():
+            return
+        self._strip_t += dt
+        if self._strip_t < 1.0 / max(1.0, float(p.Striprate.eval())):
+            return
+        self._strip_t = 0.0
+        ser = op.Touch.op('serial_keystones')
+        rgb = self._pixelColours()
+        if ser is None or rgb is None or not ser.par.active.eval():
+            return
+        order = self._stripOrder()[:int(p.Stripleds.eval())][:255]
+        vals = np.round(np.clip(rgb[order] * float(p.Striplevel.eval()), 0.0, 1.0) * 255.0)
+        data = bytes(vals.astype(np.uint8).reshape(-1))
+        try:
+            ser.sendBytes(bytes([0xA5, 0x5A, len(order)]) + data + bytes([sum(data) & 0xFF]))
+        except Exception:
+            pass                                             # port just closed / unplugged
 
     def OnCook(self, scriptOp):
         """script_leddata: the LED data image for the sampling shader."""

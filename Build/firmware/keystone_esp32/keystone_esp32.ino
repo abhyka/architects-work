@@ -21,6 +21,10 @@
     - the TEST BUTTON (optional) acts as K1
     - LINK: USE_WIFI = false sends the same messages as text lines over the USB cable
       ("/keystone/K1/touch 1", read in TD with a Serial DAT): no Wi-Fi needed for a desk test
+    - CORRIDOR (USB mode): LEDs after the keystone LEDs show the corridor animation that
+      TouchDesigner (leds COMP, USB Strip) sends over the same cable as binary frames:
+      0xA5 0x5A, count n, n x (r g b), checksum (sum of the r g b bytes & 0xFF). No frame for
+      a second = corridor off. A current limit (MAX_MA) scales the whole strip down.
     - on-board RGB LED: blue = joining Wi-Fi, green = connected, red = no Wi-Fi,
       white = USB mode
     - Serial Monitor (115200): raw readings, to tune TOUCH_ON / TOUCH_OFF per material
@@ -52,7 +56,9 @@ const int TEST_BUTTON_PIN = 21;                              // button to GND = 
 // addressable LED strip (data in through a 330 ohm resistor)
 const int STRIP_PIN = 15;          // GPIO -> 330 ohm -> strip DIN
 const int LEDS_PER_PAD = 2;        // K1 = LEDs 0-1, K2 = 2-3, ... (1 = one LED per keystone)
-const int NUM_LEDS = NUM_PADS * LEDS_PER_PAD;
+const int CORRIDOR_LEDS = 60;      // LEDs after the keystone LEDs that show the corridor from TD
+const int NUM_LEDS = NUM_PADS * LEDS_PER_PAD + CORRIDOR_LEDS;
+const int MAX_MA = 250;            // current limit for the whole strip (powered from 3V3 now: keep low)
 const uint8_t STRIP_BRIGHTNESS = 40;   // 0-255; keep low while powered from USB (current)
 const uint8_t IDLE_WHITE = 60;         // dim white at rest, before STRIP_BRIGHTNESS (60 x 40/255 = 9; 0 = off)
 const int RECAL_PIN = 0;                                     // the BOOT button: recalibrate
@@ -81,6 +87,8 @@ float stuckRef[NUM_PADS];          // slowly followed level of the current touch
 uint32_t stuckSince[NUM_PADS];
 bool touched[NUM_PADS];
 uint32_t lastSend = 0, lastBeat = 0, lastPrint = 0;
+uint8_t corridor[CORRIDOR_LEDS * 3];       // last corridor frame from TD (r g b)
+uint32_t lastFrame = 0;                    // millis() of the last good frame (0 = none yet)
 
 // ---- OSC: just enough to send one int or one float (no library needed) ----
 static int oscPad(uint8_t *buf, int n) {        // zero-pad to a multiple of 4
@@ -164,6 +172,30 @@ static void status(uint8_t r, uint8_t g, uint8_t b) {
 }
 
 // ---- LED strip ----
+// ---- corridor frames from TD over USB: 0xA5 0x5A n (r g b) x n checksum ----
+static void readFrames() {
+  static uint8_t buf[3 + 255 * 3 + 1];
+  static int got = 0, need = 0;
+  while (Serial.available()) {
+    uint8_t c = Serial.read();
+    if (got == 0 && c != 0xA5) continue;                   // wait for the start
+    if (got == 1 && c != 0x5A) { got = (c == 0xA5); continue; }
+    buf[got++] = c;
+    if (got == 3) need = 3 + buf[2] * 3 + 1;
+    if (got >= 3 && got == need) {
+      int n = buf[2];
+      uint8_t sum = 0;
+      for (int i = 0; i < n * 3; i++) sum += buf[3 + i];
+      if (sum == buf[3 + n * 3]) {
+        memset(corridor, 0, sizeof corridor);
+        memcpy(corridor, buf + 3, min(n, CORRIDOR_LEDS) * 3);
+        lastFrame = millis();
+      }
+      got = 0;
+    }
+  }
+}
+
 static void showPads() {
   for (int k = 0; k < NUM_PADS; k++) {
     uint32_t c;
@@ -177,6 +209,19 @@ static void showPads() {
     }
     for (int i = 0; i < LEDS_PER_PAD; i++) strip.setPixelColor(k * LEDS_PER_PAD + i, c);
   }
+  bool live = lastFrame && millis() - lastFrame < 1000;
+  for (int i = 0; i < CORRIDOR_LEDS; i++) {
+    const uint8_t *q = corridor + i * 3;
+    strip.setPixelColor(NUM_PADS * LEDS_PER_PAD + i, live ? strip.Color(q[0], q[1], q[2]) : 0);
+  }
+  // current limit: ~20 mA per colour channel at full, after the global brightness
+  uint32_t sum = 0;
+  for (int i = 0; i < NUM_LEDS; i++) {
+    uint32_t c = strip.getPixelColor(i);
+    sum += ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+  }
+  uint32_t ma = sum * 20 * STRIP_BRIGHTNESS / (255UL * 255UL);
+  strip.setBrightness(ma > (uint32_t)MAX_MA ? (uint8_t)(STRIP_BRIGHTNESS * MAX_MA / ma) : STRIP_BRIGHTNESS);
   strip.show();
 }
 
@@ -201,6 +246,7 @@ static void connectWifi() {
 }
 
 void setup() {
+  Serial.setRxBufferSize(2048);    // corridor frames from TD
   Serial.begin(115200);
   delay(300);
   Serial.println("\nOrganic Connections keystone");
@@ -216,7 +262,7 @@ void setup() {
   const uint32_t test[4] = {strip.Color(255, 0, 0), strip.Color(0, 255, 0), strip.Color(0, 0, 255),
                             strip.Color(255, 255, 255)};
   for (int i = 0; i < 4; i++) {
-    strip.fill(test[i]);
+    strip.fill(test[i], 0, NUM_PADS * LEDS_PER_PAD);   // keystone LEDs only (current)
     strip.show();
     delay(400);
   }
@@ -237,6 +283,8 @@ void setup() {
 
 void loop() {
   uint32_t now = millis();
+
+  if (!USE_WIFI) readFrames();
 
   if (USE_WIFI && WiFi.status() != WL_CONNECTED) {          // lost Wi-Fi: try again every few seconds
     static uint32_t lastTry = 0;

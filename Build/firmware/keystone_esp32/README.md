@@ -122,6 +122,8 @@ jumper back to 5V0, or give the strip its own 5 V supply with its GND joined to 
 - USB mode (`USE_WIFI = false`): `touch` COMP **Serial (USB)** on, **Serial Port** = the board's
   port (`ls /dev/cu.*`). Close the Arduino Serial Monitor first (one program per port); turn
   Serial off in TD before uploading from the Arduino IDE.
+- Corridor on the strip: `leds` COMP, page **USB Strip**: USB Strip on (needs touch Serial on).
+  LEDs 9–68 show the corridor (white, a dark signal now and then; Signal Now starts one).
 - Wi-Fi mode: `touch` COMP: **Osc** on, **OSC Port** 7000 (both default).
 - macOS asks whether TouchDesigner may accept incoming network connections: **Allow**.
 - Test without the board: `python3 code/tools/osc_send.py /keystone/K1/touch 1`.
