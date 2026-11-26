@@ -110,7 +110,10 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
 
 ## TouchDesigner
 
-- `touch` COMP: **Osc** on, **OSC Port** 7000 (both default).
+- USB mode (`USE_WIFI = false`): `touch` COMP **Serial (USB)** on, **Serial Port** = the board's
+  port (`ls /dev/cu.*`). Close the Arduino Serial Monitor first (one program per port); turn
+  Serial off in TD before uploading from the Arduino IDE.
+- Wi-Fi mode: `touch` COMP: **Osc** on, **OSC Port** 7000 (both default).
 - macOS asks whether TouchDesigner may accept incoming network connections: **Allow**.
 - Test without the board: `python3 code/tools/osc_send.py /keystone/K1/touch 1`.
 
@@ -121,8 +124,7 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
    connected, red = no Wi-Fi.
 2. The strip shows **dim white** (all keystones at rest).
 3. Touch the **K1 foil** (or press the button): K1's LEDs turn **bright white**, the monitor prints
-   `K1 TOUCHED` (USB mode also `/keystone/K1/touch 1`), and in TD (Wi-Fi mode for now; USB
-   into TD needs a Serial DAT, still to build) K1 lights up and its reaches grow.
+   `K1 TOUCHED` (USB mode also `/keystone/K1/touch 1`), and in TD (USB mode: Serial on) K1 lights up and its reaches grow.
 4. **BOOT** = recalibrate (hands off) after moving pads or swapping materials.
 
 ## Tuning per material

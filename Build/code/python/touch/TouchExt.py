@@ -13,8 +13,13 @@ Sources, combined (any of them touching = touched):
              Random Hold s), so F4 combinations can be tested without anyone.
   OSC      - the show input from the ESP32s: any OSC In channel ending in
              "<id>/touch" (e.g. /keystone/K1/touch) > 0.5 counts as touched.
+  Serial   - the same messages as text lines over a USB cable (keystone firmware with
+             USE_WIFI = false): "/keystone/K1/touch 1", "/keystone/K1/value 0.420", read by
+             serial_keystones (Serial Port, 115200). Close the Arduino Serial Monitor first:
+             only one program can hold the port. Off by default for the same reason.
 
-Promoted: Tick() (every frame), Touched (list of touched ids), Reset().
+Promoted: Tick() (every frame), Touched (list of touched ids), Reset(), SerialLine(text)
+(called by serial_callbacks for every received line), SerialValues (id -> 0..1 strength).
 """
 
 import random
@@ -33,7 +38,25 @@ class TouchExt:
         self.held = {}            # id -> seconds held (only while touched)
         self.random_until = {}    # id -> time until which a random touch lasts
         self.time = 0.0
+        self.serial_touch = {}    # id -> 0/1, last /keystone/<id>/touch line from the cable
+        self.SerialValues = {}    # id -> 0..1, last /keystone/<id>/value line
         self._write([])
+
+    def SerialLine(self, text):
+        parts = str(text).strip().split()
+        if len(parts) != 2 or not parts[0].startswith('/keystone/'):
+            return                                    # tuning lines etc. from the firmware
+        addr = parts[0].split('/')                    # ['', 'keystone', 'K1', 'touch']
+        if len(addr) != 4:
+            return
+        try:
+            v = float(parts[1])
+        except ValueError:
+            return
+        if addr[3] == 'touch':
+            self.serial_touch[addr[2]] = v > 0.5
+        elif addr[3] == 'value':
+            self.SerialValues[addr[2]] = v
 
     @property
     def Touched(self):
@@ -52,6 +75,8 @@ class TouchExt:
             touched |= self._random(ids, dt)
         if p.Osc.eval():
             touched |= self._osc(ids)
+        if p.Serial.eval():
+            touched |= {k for k in ids if self.serial_touch.get(k)}
 
         for k in list(self.held):
             if k not in touched:

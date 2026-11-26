@@ -506,3 +506,11 @@
   - **Now, like wood grain around a knot:** Deflect 0.85 of the motion into a branch is turned along it, the rest carries the particle across invisibly (`…_flow_grain.png`). The streamlines bend and crowd along the branches (bright ridges) and leave darker wakes behind them.
   - Also found: with long trails an even flow is nearly black (each particle adds very little per frame), so the field needs Haze ≈ 2 (range raised to 5).
 - Result: `media/stills/2026-11-25_v4_flow_obstacles.png` (working values: corridors, Haze 2, Trails 0.93, Drift 0.01, Glow 0.4, Flow Speed 0.35, Meander 20°, Corridor Width 0.08, Deflect 0.85, Rim 0.5). Defaults still currents. To discuss: flow direction, how strongly the network should read, wake darkness.
+
+## 26 Nov 2026 — first real keystone over USB
+
+- **USB before Wi-Fi for the desk test** (Halim): the firmware got `USE_WIFI` (false = the same messages as text lines over the cable, `/keystone/K1/touch 1`). Fewer things that can fail (network, password, 2.4 GHz, IP); the show uses wired Ethernet (ESP32-PoE) anyway.
+- **TD side:** `touch` COMP has a Serial source (`serial_keystones`, Serial DAT per line, 115200, DTR/RTS off) next to OSC; `TouchExt.SerialLine` parses the lines, other lines (tuning output) are ignored. Off by default, because it holds the port (Arduino uploads and Serial Monitor fail while it is on).
+- **Board settings:** the IDE auto-picked "4D Systems gen4-ESP32" → endless reset loop in the bootloader. ESP32S3 Dev Module, 16 MB, OPI PSRAM, QIO fixes it.
+- **Touch warm-up:** the S3 touch sensor reads far too high for its first moments after power-up (all pads −0.83 after calibrating); 1.5 s warm-up before the baseline, and the baseline follows slow drift while untouched.
+- **Result:** foil pad K1 rests at 0.00, a touch reads about +0.8 (threshold 0.20 on / 0.12 off). In TD: K1 touched → 3 reach connections → state interacting.
