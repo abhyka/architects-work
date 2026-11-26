@@ -81,6 +81,15 @@ All on the left-header breadboard. Left header, top to bottom: `3V3 3V3 RST 4 5 
   this works with WS2812B / SK6812 in practice. If the LEDs flicker or show wrong colours:
   shorten the data wire, or add a level shifter (74AHCT125) later.
 
+## Power for the strip: 5V0 gives nothing by default (26 Nov)
+
+On this ESP32-S3 clone the **5V0 pin is input-only** while the board runs from USB (a diode; the
+**IN-OUT** solder pads next to the RGB LED bypass it). Symptom: strip completely dark, everything
+else fine. For the desk test the strip runs from **3V3** (8 LEDs at brightness 40 is fine; never
+connect 3V3 and 5V0 together). For real 5 V: bridge IN-OUT with a blob of solder and move the red
+jumper back to 5V0, or give the strip its own 5 V supply with its GND joined to the board's GND
+(needed anyway for longer strips). `firmware/led_pin_test/` finds the data pin if a strip stays dark.
+
 ## Arduino IDE
 
 1. Arduino IDE 2 with **esp32 by Espressif Systems** (installed: 3.3.12) and the

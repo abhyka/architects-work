@@ -54,7 +54,7 @@ const int STRIP_PIN = 15;          // GPIO -> 330 ohm -> strip DIN
 const int LEDS_PER_PAD = 2;        // K1 = LEDs 0-1, K2 = 2-3, ... (1 = one LED per keystone)
 const int NUM_LEDS = NUM_PADS * LEDS_PER_PAD;
 const uint8_t STRIP_BRIGHTNESS = 40;   // 0-255; keep low while powered from USB (current)
-const uint8_t IDLE_WHITE = 12;         // dim white at rest (0 = off)
+const uint8_t IDLE_WHITE = 60;         // dim white at rest, before STRIP_BRIGHTNESS (60 x 40/255 = 9; 0 = off)
 const int RECAL_PIN = 0;                                     // the BOOT button: recalibrate
 
 // thresholds as a share of the baseline (tune with the Serial Monitor per material)
@@ -210,6 +210,16 @@ void setup() {
   }
   strip.begin();
   strip.setBrightness(STRIP_BRIGHTNESS);
+  strip.clear();
+  strip.show();
+  Serial.println("LED test: red, green, blue, white");   // the strip works if you see all four
+  const uint32_t test[4] = {strip.Color(255, 0, 0), strip.Color(0, 255, 0), strip.Color(0, 0, 255),
+                            strip.Color(255, 255, 255)};
+  for (int i = 0; i < 4; i++) {
+    strip.fill(test[i]);
+    strip.show();
+    delay(400);
+  }
   strip.clear();
   strip.show();
   if (TEST_BUTTON_PIN >= 0) pinMode(TEST_BUTTON_PIN, INPUT_PULLUP);
