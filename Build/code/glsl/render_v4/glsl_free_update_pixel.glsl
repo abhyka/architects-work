@@ -24,6 +24,10 @@
 // branch the flow turns to run along it (Calm Follow) and cannot cross it, so the network
 // shows as silky ribbons inside the calm drift. Particles live Calm Life s (per-particle
 // spread) and fade in / out (buffer 1 g), so nothing pops.
+// The mycelium is the centre (Halim, 26 Nov): the fluid is lit by its distance to living
+// branches (Calm Aura, bright near, Calm Far dim far away), particles linger along branches
+// (Calm Linger) so the light gathers in ribbons (Calm Ribbon); the web's own lines are drawn on
+// top by render_strands (Web Lines).
 // Inputs: 0 state (feedback), 1 field_a, 2 field_b (tiled slices, see v4_common), 3 pts.
 // Outputs: buffer 0 = state (x y z life), buffer 1 = brightness on a current / corridor edge
 // (r) and visibility (g: 0 inside a corridor).
@@ -36,6 +40,7 @@ uniform float uMode;       // 0 currents, 1 corridors
 uniform vec4 uCorr;        // corridors: width (m), deflect (0..1), rim, flow speed (m/s)
 uniform vec4 uFlow;        // corridors: flow angle (rad, 0 = +z toward the visitors), meander (rad)
 uniform vec4 uCalm;        // calm: speed (m/s), swirl size (m), follow (0..1), life (s)
+uniform vec4 uCalm2;       // calm: ribbon brightness, aura radius (m), far brightness (0..1), linger (0..1)
 vec3 Potential(vec3 q) { return vec3(snoise(q), snoise(q + vec3(31.4, 7.1, 2.3)), snoise(q + vec3(-5.7, 19.2, 41.9))); }
 vec3 Curl(vec3 q) {                                    // divergence-free: an incompressible flow
     const float e = .08;
@@ -77,8 +82,11 @@ void main() {
         v = mix(v, t * uCalm.x * (1. + .3 * B.w), near * uCalm.z);
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
-        cur = near * 1.6;                              // ribbons: the network reads clearly
-        vis = smoothstep(0., 1.5, maxLife - life) * smoothstep(0., 2., life);   // fade in / out
+        v *= 1. - uCalm2.w * near;                     // linger along the branches: light gathers
+        cur = near * uCalm2.x;                         // ribbons
+        float aura = open * exp(-r / max(uCalm2.y, .01));   // lit by the living network
+        vis = smoothstep(0., 1.5, maxLife - life) * smoothstep(0., 2., life)    // fade in / out
+            * mix(uCalm2.z, 1., aura);
     } else if (uMode > .5) {                                  // corridors: laminar flow around the mycelium
         float ang = uFlow.x + uFlow.y * snoise(vec3(p.x * .22, p.z * .22, uTime * .015));
         vec2 U = vec2(sin(ang), cos(ang)) * uCorr.w;   // (x, z)
