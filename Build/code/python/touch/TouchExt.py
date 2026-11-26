@@ -19,7 +19,8 @@ Sources, combined (any of them touching = touched):
              only one program can hold the port. Off by default for the same reason.
 
 Promoted: Tick() (every frame), Touched (list of touched ids), Reset(), SerialLine(text)
-(called by serial_callbacks for every received line), SerialValues (id -> 0..1 strength).
+(called by serial_callbacks for every received line), SerialValues (id -> 0..1 strength),
+SerialEvents (last touched / released lines from the board, for debugging).
 """
 
 import random
@@ -40,12 +41,16 @@ class TouchExt:
         self.time = 0.0
         self.serial_touch = {}    # id -> 0/1, last /keystone/<id>/touch line from the cable
         self.SerialValues = {}    # id -> 0..1, last /keystone/<id>/value line
+        self.SerialEvents = []    # last 20 'K1 TOUCHED' / 'K1 released ...' lines, with time
         self.serial_seen = -1e9   # self.time of the last line of any kind (the board prints 4/s)
         self._write([])
 
     def SerialLine(self, text):
         self.serial_seen = self.time
-        parts = str(text).strip().split()
+        line = str(text).strip()
+        if ' TOUCHED' in line or ' released' in line:
+            self.SerialEvents = (self.SerialEvents + ['%.1f  %s' % (self.time, line)])[-20:]
+        parts = line.split()
         if len(parts) != 2 or not parts[0].startswith('/keystone/'):
             return                                    # tuning lines etc. from the firmware
         addr = parts[0].split('/')                    # ['', 'keystone', 'K1', 'touch']

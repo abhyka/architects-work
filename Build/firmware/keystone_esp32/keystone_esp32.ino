@@ -62,9 +62,10 @@ const float TOUCH_ON  = 0.20;    // touched when the reading moved 20 % from the
 const float TOUCH_OFF = 0.12;    // released again below 12 %
 const float VALUE_FULL = 0.60;   // a 60 % change = value 1.0
 // stuck touch: a hand always wobbles; a "touch" that stays dead steady is something else (a bag
-// leaning on the stone, a wet coating, a pad squashed onto metal). After STUCK_MS within
-// +-STUCK_BAND the current level becomes the new baseline and the keystone releases.
-const float STUCK_BAND = 0.02;
+// leaning on the stone, a wet coating, a pad squashed onto metal). The level is followed slowly
+// (an object settles and creeps); a jump of more than STUCK_BAND away from it = a hand, start
+// over. No such jump for STUCK_MS: the current level becomes the new baseline, it releases.
+const float STUCK_BAND = 0.05;
 const uint32_t STUCK_MS = 20000;
 
 const uint32_t SEND_MS = 50;       // value messages, 20 per second
@@ -76,7 +77,7 @@ WiFiUDP udp;
 Adafruit_NeoPixel strip(NUM_LEDS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
 float baseline[NUM_PADS];
 float change[NUM_PADS];
-float stuckRef[NUM_PADS];          // level at the start of the current steady stretch
+float stuckRef[NUM_PADS];          // slowly followed level of the current touch
 uint32_t stuckSince[NUM_PADS];
 bool touched[NUM_PADS];
 uint32_t lastSend = 0, lastBeat = 0, lastPrint = 0;
@@ -257,8 +258,9 @@ void loop() {
       sendTouch(k);
       Serial.printf("%s %s\n", PAD_ID[k], t ? "TOUCHED" : "released");
     }
+    if (touched[k]) stuckRef[k] += (change[k] - stuckRef[k]) * 0.02f;   // follows creep (~0.5 s)
     if (!touched[k] || (k == 0 && button) || fabsf(change[k] - stuckRef[k]) > STUCK_BAND) {
-      stuckRef[k] = change[k];                  // not touched, or it moved: start a new stretch
+      if (!touched[k]) stuckRef[k] = change[k];  // not touched, or a hand moved: start over
       stuckSince[k] = now;
     } else if (now - stuckSince[k] > STUCK_MS) {
       baseline[k] = raw;                        // steady for too long: not a hand
