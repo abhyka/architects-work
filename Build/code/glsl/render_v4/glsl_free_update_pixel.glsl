@@ -41,6 +41,8 @@ uniform vec4 uCorr;        // corridors: width (m), deflect (0..1), rim, flow sp
 uniform vec4 uFlow;        // corridors: flow angle (rad, 0 = +z toward the visitors), meander (rad)
 uniform vec4 uCalm;        // calm: speed (m/s), swirl size (m), follow (0..1), life (s)
 uniform vec4 uCalm2;       // calm: ribbon brightness, aura radius (m), far brightness (0..1), linger (0..1)
+uniform vec4 uGather;      // calm, for render_v5 (0 = off, v4 unchanged): x = share of rebirths on a living
+                           // branch, y = tube radius (m), z = pull into the tube (1/s)
 vec3 Potential(vec3 q) { return vec3(snoise(q), snoise(q + vec3(31.4, 7.1, 2.3)), snoise(q + vec3(-5.7, 19.2, 41.9))); }
 vec3 Curl(vec3 q) {                                    // divergence-free: an incompressible flow
     const float e = .08;
@@ -123,6 +125,10 @@ void main() {
         v = mix(v, t * uCalm.x * 1.6 * (1. + .3 * B.w), min(.85, max(near * uCalm.z, still)));
         float vn = dot(v, n);
         if (vn < 0.) v -= n * vn * near;               // slides along, never through
+        // v5 step 2 (26 Nov): the mycelium as a sculpture: particles near a living branch are
+        // pulled into a tube of Tube Radius around it, then flow along it
+        float capture = open * step(.001, uGather.x) * smoothstep(uGather.y * 6., uGather.y * 1.5, r);
+        v += (A.xyz / max(r, 1e-4)) * clamp(r - uGather.y, 0., .3) * uGather.z * capture;
         // seen from above in perspective, any up / down motion draws a straight line toward
         // the image centre (a radial streak); with the taller network (2.4 m) that showed as
         // long straight streaks near the edges: damp vertical motion everywhere (26 Nov)
@@ -168,6 +174,17 @@ void main() {
         p = (Rand3(seed) * 2. - 1.) * uH;
         life = 3. + h1(sd + 1.3) * 7.;
         if (uMode > 1.5) life = maxLife;               // calm: own life, full fade-in
+        if (uMode > 1.5 && uGather.x > 0. && uCurrent.w > 0.) {   // v5: reborn inside a branch tube
+            vec3 rr = Rand3(seed ^ uvec3(911u, 7u, 1301u));
+            if (rr.x < uGather.x) {
+                vec4 k = S(int(rr.y * uCurrent.w));
+                float ka = uGrow - k.w;
+                if (ka > 0. && Alive(ka) > .5) {
+                    vec3 o = Rand3(seed ^ uvec3(3u, 1709u, 29u)) * 2. - 1.;
+                    p = k.xyz + normalize(o + 1e-4) * uGather.y * sqrt(rr.z);
+                }
+            }
+        }
         else if (uMode > .5) {                         // corridors: enter at the upstream edge
             vec2 d = vec2(sin(uFlow.x), cos(uFlow.x));
             vec2 t = (sign(-d) * uH.xz - p.xz) / (-d + sign(-d) * 1e-5);   // ray back to the box
