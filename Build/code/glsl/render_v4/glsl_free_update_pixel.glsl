@@ -103,8 +103,19 @@ void main() {
         vec3 aheadT = p + t * .08;
         float rAhead = length(Field(sTD2DInputs[1], (aheadT + uH) / (2. * uH), uFieldN).xyz);
         pastEnd = max(pastEnd, smoothstep(.01, .05, rAhead - r));
-        near *= 1. - pastEnd;
-        still *= 1. - pastEnd;
+        // a junction (hub): several branches meet at an angle, so the branch direction 8 cm
+        // ahead points clearly elsewhere (forwards or backwards). There particles piled up
+        // into hot spots and short dashes: no steady flow, no ribbon light, no lingering,
+        // and they fade faster, so the slow swirl disperses them (26 Nov)
+        vec3 tAh = normalize(Field(sTD2DInputs[2], (aheadT + uH) / (2. * uH), uFieldN).xyz + 1e-5);
+        vec3 tBh = normalize(Field(sTD2DInputs[2], (p - t * .08 + uH) / (2. * uH), uFieldN).xyz + 1e-5);
+        float junction = open * (1. - smoothstep(.55, .9, min(dot(tAh, t), dot(tBh, t))));
+        // a steep (nearly vertical) branch: from above, streaming along it is up / down motion,
+        // which perspective draws as a straight line toward the image centre (26 Nov)
+        float steep = smoothstep(.45, .8, abs(t.y));
+        float off = max(max(pastEnd, junction), steep);
+        near *= 1. - off;
+        still *= 1. - off;
         // never fully steady: ~15 % of the slow swirl stays everywhere, so no trajectory is
         // ruler-straight (wide steady zones drew straight streaks around hubs, 26 Nov)
         // the currents run 1.6x faster than the swirl around them: in motion the network reads
@@ -127,7 +138,7 @@ void main() {
         vec3 ahead = p + normalize(v + 1e-6) * .06;
         vec3 tA = normalize(Field(sTD2DInputs[2], (ahead + uH) / (2. * uH), uFieldN).xyz + 1e-5);
         float sink = still * (1. - smoothstep(-.2, .5, dot(tA, t)));
-        life -= uDt * 6. * max(stall, sink);
+        life -= uDt * 6. * max(max(stall, sink), junction);
         cur = near * uCalm2.x;                         // ribbons
         float aura = open * exp(-r / max(uCalm2.y, .01));   // lit by the living network
         vis = smoothstep(0., 1.5, maxLife - life) * smoothstep(0., 2., life)    // fade in / out
