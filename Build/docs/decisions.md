@@ -529,3 +529,4 @@
 - **Later:** choose the visuals (v2 / v4, corridors feedback), then render the idle loop (`loop` Source movie).
 - **Last:** the demo recording.
 - **Still open from the plan:** a real Art-Net node test; the show PC for P8.
+- **Demo first (Halim):** the target is a smaller-scale demo, not placed like the venue. USB strip + USB keystones are the demo path; Art-Net node test is not needed for the demo.
