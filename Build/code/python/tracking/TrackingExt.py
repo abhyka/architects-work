@@ -24,8 +24,10 @@ Sources (custom par Source):
                              3.3 m lands right above the feet (Flip / Swap for how the
                              camera is turned);
                    front   = image across -> x (with the camera's field of view), distance
-                             from the camera -> depth into the tracked area (Near -> the
-                             corridor edge, Far -> the canvas edge): for testing at a desk.
+                             from the camera -> depth into the tracked area: the camera stands
+                             at the canvas looking out at the visitors, so Near -> the canvas
+                             edge, Far -> the corridor edge (walking toward the camera = toward
+                             the canvas; was reversed until 26 Nov). For testing at a desk.
 
 Every source gives "observations" (a source key + x, y in metres). This extension turns
 them into people: a stable id per key, smoothed position (Smoothing, s), velocity from
@@ -275,7 +277,7 @@ class TrackingExt:
                 lateral = (u - 0.5) * 2.0 * half * b['z']            # metres left/right of the camera axis
                 near, far = float(p.Frontnear.eval()), float(p.Frontfar.eval())
                 t = min(max((b['z'] - near) / max(far - near, 1e-3), 0.0), 1.0)
-                x, y = ax + aw * 0.5 + lateral, ay + ah * (1.0 - t)  # near = corridor edge
+                x, y = ax + aw * 0.5 + lateral, ay + ah * t          # near = canvas edge (26 Nov)
             else:
                 # perspective-correct: the blob is at depth z, straight above its feet
                 hx = math.tan(math.radians(float(p.Fov.eval()) * 0.5))
