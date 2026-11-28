@@ -167,7 +167,9 @@ class Gen:
         return abs(p[0]) < H[0] + t and abs(p[1]) < H[1] + t and abs(p[2]) < H[2] + t
 
     # ------------------------------------------------------------ grow (hyphae, twigs, flowers)
-    def grow(self, seeds, budget=600000):
+    def grow(self, seeds, budget=600000, gen=0, hl=1.0, PA=None):
+        """gen / hl / PA: the v9 additions (opt.gen = further generations of side hyphae,
+        opt.hl = hyphae length, PA = the anchor of every flower point). Defaults = v2."""
         S = self.S
         L, D, PT, PD, paths, AN = [], [], [], [], [], []
         inert = (0.975, 0.9, 0.8, 0.985)
@@ -189,6 +191,7 @@ class Gen:
             birth = b['birth']
             length = 0.0
             lv = b['lv']
+            gn = b.get('gn', 0)
             path = {'p': [p], 'b': [birth]} if lv < 2 else None
             sd = self.rnd()
             while length < b['max']:
@@ -218,26 +221,30 @@ class Gen:
                 if lv < 3 and self.rnd() < pB[lv] * ds[lv]:
                     pp = self.perp(d)
                     cd = self.norm(self.add(d, self.mul(pp, math.tan(ang[lv] * self.rr(0.5, 1.2)))))
-                    cl = min(self.rr(0.05, 0.22) if lv == 2 else (b['max'] - length) * self.rr(0.25, 0.6) + 0.2,
-                             0.25 if lv == 2 else 2.5)
-                    q.append({'p': p, 'd': cd, 'birth': birth, 'lv': lv + 1, 'max': cl, 'an': an})
+                    cl = min(self.rr(0.05, 0.22) if lv == 2 else ((b['max'] - length) * self.rr(0.25, 0.6) + 0.2) * (hl if lv == 1 else 1),
+                             0.25 if lv == 2 else 2.5 * hl)
+                    q.append({'p': p, 'd': cd, 'birth': birth, 'lv': lv + 1, 'max': cl, 'an': an, 'gn': gn})
                     if lv == 2 and self.rnd() < 0.5:
                         dd = self.norm(self.add(d, self.mul(self.perp(d), 0.9)))
                         q.append({'p': p, 'd': dd, 'birth': birth, 'lv': 3, 'max': self.rr(0.04, 0.15), 'an': an})
+                if gen and lv == 2 and gn < gen and length > 0.15 and self.rnd() < 1.6 * S['branch'] * ds[lv]:
+                    cd2 = self.norm(self.add(d, self.mul(self.perp(d), math.tan(self.rr(0.35, 0.8)))))
+                    q.append({'p': p, 'd': cd2, 'birth': birth, 'lv': 2,
+                              'max': min(2, (b['max'] - length) * self.rr(0.4, 0.8) + 0.25 * hl), 'an': an, 'gn': gn + 1})
                 if pT[lv] and self.rnd() < pT[lv] * ds[lv]:
                     pp = self.perp(d)
                     td = self.norm(self.add(d, self.mul(pp, math.tan(self.rr(0.35, 0.9)))))
                     q.append({'p': p, 'd': td, 'birth': birth, 'lv': 3, 'max': self.rr(0.06, 0.45 if lv == 0 else 0.3), 'an': an})
                 if lv == 1 and self.rnd() < S['umbel'] * 0.25 * ds[lv]:
-                    self.umbel(p, d, birth, PT, PD, L, D, AN, an)
+                    self.umbel(p, d, birth, PT, PD, L, D, AN, an, PA)
             if (lv == 1 or lv == 2) and self.rnd() < S['umbel'] * 0.45:
-                self.umbel(p, d, birth, PT, PD, L, D, AN, an)
+                self.umbel(p, d, birth, PT, PD, L, D, AN, an, PA)
             if path and len(path['p']) > 4:
                 paths.append(path)
         mb = max((D[i] for i in range(0, len(D), 4)), default=0.0)
         return {'AN': AN, 'L': L, 'D': D, 'PT': PT, 'PD': PD, 'paths': paths, 'maxBirth': mb}
 
-    def umbel(self, p, d, birth, PT, PD, L, D, AN, an=-1):
+    def umbel(self, p, d, birth, PT, PD, L, D, AN, an=-1, PA=None):
         n = math.floor(self.rr(7, 18))
         r = self.rr(0.05, 0.11)
         sd = self.rnd()
@@ -252,8 +259,12 @@ class Gen:
                 AN.extend((an, an))
             PT.extend(e)
             PD.extend((b2, self.rr(0.7, 1.3), sd, 1))
+            if PA is not None:
+                PA.append(an)
         PT.extend(p)
         PD.extend((birth + 0.2, 1.6, sd, 1))
+        if PA is not None:
+            PA.append(an)
 
     # ------------------------------------------------------------ v2 network
     def trace_edge(self, A, B):
@@ -295,7 +306,7 @@ class Gen:
                     d[v] = d[u] + w
         return d
 
-    def sprout(self, e, bOf, seeds, A):
+    def sprout(self, e, bOf, seeds, A, hyl=1.0):
         S = self.S
         ds = 0.03
         for i in range(1, len(e['pts']) - 2):
@@ -314,7 +325,7 @@ class Gen:
             if hy:
                 pp = self.perp(d)
                 seeds.append({'p': p, 'd': self.norm(self.add(d, self.mul(pp, math.tan(self.rr(0.4, 0.9))))),
-                              'birth': b0, 'lv': 1, 'max': self.rr(0.3, 1.4), 'an': an})
+                              'birth': b0, 'lv': 1, 'max': self.rr(0.3, 1.4) * hyl, 'an': an})
             if tw:
                 pp = self.perp(d)
                 seeds.append({'p': p, 'd': self.norm(self.add(d, self.mul(pp, math.tan(self.rr(0.35, 0.9))))),
@@ -337,10 +348,12 @@ class Gen:
                     VS.extend((e['s'][i], e['s'][i + 1]))
         return path
 
-    def build_net(self, fixed=None):
+    def build_net(self, fixed=None, v9=False):
         """fixed: optional list of hub positions placed FIRST (keystones); the other hubs are
         spread around them with the same best-candidate rule. Without it, identical to the
-        browser's buildNet (seed parity)."""
+        browser's buildNet (seed parity). v9=True: the study's v9 build (all neighbour links,
+        hyphae length S['hyl'], S['gens'] generations of side hyphae, budget 900k, flower anchors
+        in v2['PA'])."""
         S, H = self.S, self.H
         N = S['nodes']
         hubs = [tuple(f) for f in (fixed or [])]
@@ -387,7 +400,7 @@ class Gen:
             if ra != rb:
                 par[ra] = rb
                 E.append(c)
-            elif c[2] < sp * 2.2 and self.rnd() < S['conn']:
+            elif c[2] < sp * 2.2 and self.rnd() < (1 if v9 else S['conn']):
                 E.append(c)
         tr = []
         for a, b, _dd in E:
@@ -409,9 +422,9 @@ class Gen:
             bOf = (lambda a, b, T: (lambda s: min(dR[a] + s, dR[b] + T - s)))(a, b, T)
             paths.append(self.push_edge(e, bOf, self.rnd(), L, D, AN, VE, VS, ei))
             A['ei'] = ei
-            self.sprout(e, bOf, seeds, A)
+            self.sprout(e, bOf, seeds, A, S.get('hyl', 1.6) if v9 else 1.0)
         nE = len(L) // 3
-        PT, PD = [], []
+        PT, PD, PAh = [], [], []
         for i, h in enumerate(hubs):
             PT.extend(h)
             PD.extend((dR[i] + 0.1, 4, self.rnd(), 1))
@@ -422,14 +435,18 @@ class Gen:
             A['B'].append(dR[i])
             A['H'].append(i)
             dirv = self.norm((self.rnd() - 0.5, self.rnd() - 0.5, self.rnd() - 0.5))
-            self.umbel(h, dirv, dR[i], PT, PD, L, D, AN, an)
-        sub = self.grow(seeds, budget=450000)
+            self.umbel(h, dirv, dR[i], PT, PD, L, D, AN, an, PAh)
+        subPA = []
+        if v9:
+            sub = self.grow(seeds, budget=900000, gen=int(S.get('gens', 2)), hl=S.get('hyl', 1.6), PA=subPA)
+        else:
+            sub = self.grow(seeds, budget=450000)
         Lf, Df, ANf = L + sub['L'], D + sub['D'], AN + sub['AN']
         PTf, PDf = PT + sub['PT'], PD + sub['PD']
         mb = max((Df[i] for i in range(0, len(Df), 4)), default=0.0)
         return {'L': Lf, 'D': Df, 'PT': PTf, 'PD': PDf, 'paths': paths, 'maxBirth': mb,
                 'v2': {'hy': sub['paths'], 'N': N, 'hubs': hubs, 'tr': tr, 'adj': adj, 'dR': dR,
-                       'root': root, 'nE': nE, 'VE': VE, 'VS': VS, 'AN': ANf, 'A': A}}
+                       'root': root, 'nE': nE, 'VE': VE, 'VS': VS, 'AN': ANf, 'A': A, 'PA': PAh + subPA}}
 
 
 def build_net(seed, shape='wall', H=None, settings=None):

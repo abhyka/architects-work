@@ -64,7 +64,8 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 │   ├── python/growth/network_gen.py     # network generator (runs outside TD too)
 │   ├── python/growth/bake_bank.py       # bakes a venue's bank of networks to .npz
 │   ├── data/networks/<venue>/<seed>.npz # pre-baked networks (v2/v4 bank: poc/)
-│   └── data/networks/v9/v9_floor7_seed<seed>.npz  # v9 networks exported from the study (git-ignored)
+│   ├── python/growth/network_v9.py      # v9 networks for any floor size (bit for bit with the study)
+│   └── data/networks/v9/                # v9 networks: study exports (v9_floor7_seed<n>.npz) + per venue (poc/poc_seed<n>.npz), git-ignored
 ├── tools/export_v9_bank.py              # exports v9 networks from the study (headless Chrome + Playwright)
 ├── config/
 │   ├── venue_poc.json                   # PoC: canvas 4 x 4 m + interaction zone 4 x 3 m (Kinect at 5 m)
@@ -108,7 +109,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 
 ## 4. The growth system
 
-**Update 28 Nov 2026: the chosen visual is v9 · Adaptive network** (v2's look on the 7 × 7 m floor, with keystones, links that strengthen with use, fade, have a lifetime and die back from root to head, blue signal waves). **Active plan: `docs/td-port-plan-v9.md`** (when it and the study disagree, the study wins). Example networks: `code/data/networks/v9/` (seeds 1201, 2402, 3603: 40 nodes, 6 keystones, ~120 links, ~190–235k segments, floor ±3.5 m, 2 m deep); more with `tools/export_v9_bank.py` or `__dbg.export9()` in the study. Split: network geometry baked outside TD (changes only on regrow), per-link / per-node state in a small numpy extension (every frame), the look in one GLSL MAT on instanced quads. Open: the demo is smaller than 7 × 7 m with 4 keystones (`venue_poc.json`), so either use the 7 m networks as they are or export demo-size ones (and later place keystones at the config positions). v5 (particle sculpture) and v4 are parked alternatives; everything below is background for the generator, the bank and the clocks.
+**Update 28 Nov 2026: the chosen visual is v9 · Adaptive network** (v2's look on the 7 × 7 m floor, with keystones, links that strengthen with use, fade, have a lifetime and die back from root to head, blue signal waves). **Active plan: `docs/td-port-plan-v9.md`** (when it and the study disagree, the study wins). Example networks: `code/data/networks/v9/` (seeds 1201, 2402, 3603: 40 nodes, 6 keystones, ~120 links, ~190–235k segments, floor ±3.5 m, 2 m deep); more with `tools/export_v9_bank.py` or `__dbg.export9()` in the study. Split: network geometry baked outside TD (changes only on regrow), per-link / per-node state in a small numpy extension (every frame), the look in one GLSL MAT on instanced quads. **Adjustable size (28 Nov):** `code/python/growth/network_v9.py` generates v9 networks for any floor from the venue config: node count = density × floor area (same spacing as the study), keystones = fixed nodes at the config positions (`--venue poc` → 13 nodes on 4 × 4 m, K1–K4 = nodes 0–3). v5 (particle sculpture) and v4 are parked alternatives; everything below is background for the generator, the bank and the clocks.
 
 ### Background: pre-baked network, two renderers (25 Nov 2026)
 
@@ -165,6 +166,5 @@ Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, 
 - Performance budget on the chosen show PC.
 - TouchDesigner licence tier (pending Derivative's reply).
 - ~~Which renderer is the show default.~~ Decided 28 Nov 2026: v9 (adaptive network).
-- v9 at demo scale: the exported networks are 7 × 7 m with 6 keystones; the demo is smaller (4 × 4 m, K1–K4 in `venue_poc.json`). Export demo-size networks, and later make the generator place keystones at the config positions.
 - Pre-baked data + live strands vs fully pre-rendered clips for interactions (try the first, decide on the results).
 - 3D textures from a Script TOP (v4 free-particle field) and POP availability in our TD build (port plan section 4).

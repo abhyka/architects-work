@@ -132,6 +132,8 @@ Each phase ends with a check Claude Code can run itself: `get_errors`, sample va
 
 ## 5. Making more networks
 
+- **In Python, any size (28 Nov, the default):** `code/python/growth/network_v9.py` is a port of the study's v9 build on top of `network_gen.Gen`, bit for bit (seed 1201 at 7 × 7 × 2 m with 40 nodes gives exactly the exported file). The floor size and keystones come from the venue config, and the **node count follows the floor area** (density 0.816 nodes / m² = the study's 40 on 49 m²), so a new floor gets the same spacing: `python3 code/python/growth/network_v9.py --venue poc --seeds 1-10` (TD's Python, needs numpy) → `code/data/networks/v9/poc/poc_seed<n>.npz`. Height and density: `network.v9` in the venue JSON. Keystones are fixed nodes at the pedestal positions (placed first, so their indices are 0..k−1).
+
 - In the study, open `#v9`, set the sliders (Nodes, Branching, Twigs, Generations, Hyphae length), then in the browser console: `__dbg.buildSeed(1234)` and `copy(JSON.stringify(__dbg.export9()))`. The arrays come base64-encoded (float32).
 - Or run `tools/export_v9_bank.py` (headless Chrome + Playwright), which writes the `.npz` files directly for a list of seeds.
 - **Keystone positions:** the study picks keystones as the six nodes furthest apart. In the real installation the pedestals are fixed, so before the event the generator must place the six keystone nodes at the positions from `config/venue_*.json`. Until then, place the pedestals from each network's `keystones` (fine for the PoC).
