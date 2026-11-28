@@ -117,7 +117,7 @@ Each phase ends with a check Claude Code can run itself: `get_errors`, sample va
 | # | Phase | Done when |
 |---|---|---|
 | P0 | Copy `reference/volumetric-mycelium.html`, this plan, the 3 `.npz` files into `code/data/networks/v9/` | Files in place, CLAUDE.md links here |
-| P1 | **Loader:** `.npz` → data textures (Script TOP) | Texture sizes match the arrays; sampled texels equal the file |
+| P1 | **Loader:** `.npz` → data textures (Script TOP) | Texture sizes match the arrays; sampled texels equal the file — **done 28 Nov**: `render_v9/V9Ext` (1024 wide, not 2048: Non-Commercial cap 1280), 8 textures per segment / point / node / link (layout in `code/python/render_v9/V9Ext.py`), all texels equal the file (poc seed 1: 64,306 segments; study seed 1201: 220,183) |
 | P2 | **Static render:** instanced quads + GLSL MAT, with every link forced fully grown (`ga = T`, `w = 1`, `h = 8`) | Top view looks like the study's fully grown network for the same seed |
 | P3 | **State extension:** growth, strength, exploration, lifetime, die-back, simulated visitors | The network grows from the keystones, main veins form within ~2 min, links die back root-to-head |
 | P4 | **Signals and touch:** flood, two-keystone route; mouse touches from `input_sim` | Blue waves match the study; reinforcement visible |
