@@ -18,7 +18,7 @@ uniform vec4 uTilt;       // x = random tilt of every element (0 = all face up):
 uniform vec4 uFill;       // x = brightness of the fill away from the network (0..1), y = v4 Calm Far (the fill's visibility)
 float Hash(uint n) { n = (n ^ 61u) ^ (n >> 16u); n *= 9u; n ^= n >> 4u; n *= 0x27d4eb2du; n ^= n >> 15u; return float(n) / 4294967295.; }
 #ifdef TD_VERTEX_SHADER
-out V { float lit; float bright; float ang; vec2 tilt; } oV;
+out V { float lit; float bright; float ang; vec2 tilt; float dz; float rad; } oV;
 void main() {
     int id = TDInstanceID();
     ivec2 ts = textureSize(sState, 0);
@@ -38,6 +38,8 @@ void main() {
     float core = smoothstep(uFill.y, 1., vis);
     oV.bright = (1. + uShade.w * look.r) * mix(uFill.x, 1., core);
     oV.ang = look.b;
+    oV.dz = dz;
+    oV.rad = .5 * s;
     oV.tilt = (vec2(Hash(uint(id) * 7u + 3u), Hash(uint(id) * 13u + 11u)) * 2. - 1.) * uTilt.x;
     gl_Position = TDWorldToProj(vec4(P.xyz, 1.));
     gl_PointSize = s * uSolid.y / dz;
@@ -45,8 +47,9 @@ void main() {
 }
 #endif
 #ifdef TD_PIXEL_SHADER
-in V { float lit; float bright; float ang; vec2 tilt; } iV;
+in V { float lit; float bright; float ang; vec2 tilt; float dz; float rad; } iV;
 layout(location = 0) out vec4 oColor;
+layout(location = 1) out vec4 oData;   // surface mode (26 Nov): r = depth of the element's surface (m), g = its brightness
 void main() {
     TDCheckDiscard();
     vec2 q = gl_PointCoord * 2. - 1.;                            // y down = +z from above
@@ -72,5 +75,7 @@ void main() {
     float rim = pow(1. - n.z, 3.) * .15;
     float v = (uShade.x + uShade.y * diff + rim) * iV.lit * iV.bright;
     oColor = TDOutputSwizzle(vec4(vec3(v), 1.));
+    // depth of this point of the element (a sphere bulges toward the camera) for the smooth surface
+    oData = TDOutputSwizzle(vec4(iV.dz - n.z * iV.rad, iV.lit * iV.bright, 0., 1.));
 }
 #endif
