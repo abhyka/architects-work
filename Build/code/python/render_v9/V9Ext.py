@@ -106,3 +106,6 @@ class V9Ext:
         t.clear()
         for k, v in self.Info.items():
             t.appendRow([k, json.dumps(v) if isinstance(v, (list, dict)) else v])
+        H = self.Info.get('H') or [1, 1, 1]
+        for k, v in zip(('hx', 'hy', 'hz'), H):    # TD expressions read these cells (DAT cells are
+            t.appendRow([k, v])                     # dependency-tracked, Python attributes are not)
