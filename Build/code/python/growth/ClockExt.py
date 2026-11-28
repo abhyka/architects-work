@@ -122,10 +122,6 @@ class ClockExt:
                                      'ox': 0.0, 'oz': 0.0,
                                      'visitor': str(pa).startswith('V')})
         self._cookChops()
-        # v4: bound particles index the skeleton, so put them back on the new one (as the
-        # prototype's bakeBound); one frame later, once the new textures are up
-        run("o = op('/project1/render_v4/feedback_bound')\nif o is not None: o.par.resetpulse.pulse()",
-            delayFrames=2)
 
     def SetMode(self, name):
         """'scatter' / 'gather' (v4: particles drift apart / come back) or 'grow' (restart the
