@@ -5,9 +5,12 @@
 // copy at a point. Rectangle corner x (-0.5 / +0.5) picks the end, y (-0.5 / +0.5) the side.
 // P2 = static: every link fully grown, strength 1, all five strands and all hyphae visible.
 // Brightness by level as in the study: link .3 + .55 w, hypha .55, sub-hypha .34, flower ray .5,
-// twig .3. Additive blending (glslMAT pars), black background.
+// twig .3; times the study's height fog and line gain. The study draws every line 5 times, half a
+// pixel apart (~2 px wide, gain .55 / 1.88 each): the same light per length here is 1.465 x gain,
+// spread over Line Width px, so brightness doesn't change with the width. Additive blending.
 uniform sampler2D sP0, sP1;   // render_v9 data: start xyz + level / end xyz + seed
-uniform vec4 uLine;           // x = line width (px), y = gain, zw = render resolution (px)
+uniform vec4 uLine;           // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
+uniform vec4 uFog;            // x = |H| (container half-diagonal, m), y = fog amount (study .65)
 #ifdef TD_VERTEX_SHADER
 out V { float b; } oV;
 void main() {
@@ -26,7 +29,10 @@ void main() {
     gl_Position = cp;
     float lv = A.w;
     float wgt = 1.;                                                            // P2: strength 1
-    oV.b = (lv < .5 ? .3 + .55 * wgt : lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3) * uLine.y;
+    float y = .5 * (A.y + B.y);                                                // higher = nearer the camera
+    float fogk = mix(1., .12, smoothstep(-.9 * uFog.x, .9 * uFog.x, -y) * uFog.y);
+    float lb = lv < .5 ? .3 + .55 * wgt : lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3;
+    oV.b = lb * fogk * uLine.y * 1.465 / max(uLine.x, .5);
 }
 #endif
 #ifdef TD_PIXEL_SHADER
