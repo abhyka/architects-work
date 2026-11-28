@@ -19,9 +19,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-actio
 .hud{position:fixed;left:16px;top:14px;pointer-events:none}
 .hud h1{font-size:15px;font-weight:600;margin:0;letter-spacing:.01em}
 .hud p{margin:6px 0 0;color:var(--dim);font-size:13px}
-.ver{display:flex;gap:4px;margin-top:8px;pointer-events:auto}.ver button{min-height:32px}
-label.s[hidden]{display:none}
-.panel{position:fixed;left:12px;bottom:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 130px);overflow:auto;background:rgba(10,12,16,.78);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.ver{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px;pointer-events:auto;max-width:calc(100vw - 32px)}.ver button{min-height:32px}
+[hidden]{display:none!important}
+.panel{position:fixed;left:12px;bottom:12px;width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 175px);overflow:auto;background:rgba(10,12,16,.78);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
 .panel.closed .body{display:none}
 .row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 button,.file{font:inherit;font-size:13px;color:var(--ink);background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:8px;padding:7px 10px;min-height:34px;cursor:pointer}
@@ -41,7 +41,7 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 </head>
 <body>
 <canvas id="c"></canvas>
-<div class="hud"><h1>Volumetric mycelium</h1><div class="ver" role="group" aria-label="Version"><button data-ver="1">v1 · Branches</button><button data-ver="2">v2 · Network</button><button data-ver="3">v3 · Field</button><button data-ver="4">v4 · Growing field</button></div><p id="status">growing</p></div>
+<div class="hud"><h1>Volumetric mycelium</h1><div class="ver" role="group" aria-label="Version"><button data-ver="1">v1 · Branches</button><button data-ver="2">v2 · Network</button><button data-ver="3">v3 · Field</button><button data-ver="4">v4 · Growing field</button><button data-ver="5">v5 · In-between</button><button data-ver="6">v6 · Emitters</button><button data-ver="7">v7 · Floor network</button><button data-ver="8">v8 · Adaptive network</button><button data-ver="9">v9 · Adaptive, fuller</button></div><p id="status">growing</p></div>
 <div class="panel" id="panel">
   <div class="head"><strong>Controls</strong><button id="fold" aria-expanded="true">Hide</button></div>
   <div class="body">
@@ -51,6 +51,8 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <button id="scatter">Scatter</button>
       <button id="shrink">Shrink</button>
     </div>
+    <div class="row" data-n="5"><button id="carve">Carve corridors</button></div>
+    <div class="row" data-n="6"><button id="sph">Spheres</button><button id="skel">Show skeleton</button></div>
     <div class="sec">View</div>
     <div class="row">
       <button data-view="orbit" class="on">Orbit</button>
@@ -64,16 +66,38 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <button data-shape="wall" class="on">Wall 7×3×2 m</button>
       <button data-shape="cube">Cube 3 m</button>
       <button data-shape="floor">Floor 7×1.2×5 m</button>
+      <button data-shape="floor7">Floor 7×7×2 m</button>
     </div>
     <div class="sec">Growth</div>
     <label class="s" data-v="3 4">Thickness<input type="range" id="thick" min="0.02" max="0.35" step="0.01" value="0.12"><output></output></label>
     <label class="s" data-v="3 4">Captured<input type="range" id="def" min="0" max="1" step="0.01" value="0.6"><output></output></label>
-    <label class="s" data-v="3 4">Trails<input type="range" id="trails" min="0" max="0.96" step="0.01" value="0.82"><output></output></label>
-    <label class="s" data-v="2 3 4">Nodes<input type="range" id="nodes" min="10" max="120" step="1" value="40"><output></output></label>
-    <label class="s" data-v="2 3 4">Loops<input type="range" id="conn" min="0" max="1" step="0.01" value="0.35"><output></output></label>
+    <label class="s" data-v="0">Tips<input type="range" id="tips" min="4" max="80" step="1" value="30"><output></output></label>
+    <label class="s" data-v="6 7">Lifetime<input type="range" id="lifem" min="0.3" max="2.5" step="0.05" value="1"><output></output></label>
+    <label class="s" data-v="6">Orbit<input type="range" id="orbit" min="0" max="0.2" step="0.005" value="0.03"><output></output></label>
+    <label class="s" data-v="0">Merging<input type="range" id="merge" min="0" max="1" step="0.01" value="0.5"><output></output></label>
+    <label class="s" data-v="6">Particle size<input type="range" id="psz" min="0.005" max="0.12" step="0.001" value="0.025"><output></output></label>
+    <label class="s" data-v="6">Density<input type="range" id="dens" min="0.25" max="1" step="0.25" value="0.5"><output></output></label>
+    <label class="s" data-v="0">Nodes<input type="range" id="n8" min="6" max="40" step="1" value="18"><output></output></label>
+    <label class="s" data-v="9">Lifetime (s)<input type="range" id="life9" min="8" max="180" step="1" value="45"><output></output></label>
+    <label class="s" data-v="9">Line width<input type="range" id="lw" min="1" max="7" step="0.5" value="2"><output></output></label>
+    <label class="s" data-v="9">Generations<input type="range" id="gens" min="0" max="5" step="1" value="2"><output></output></label>
+    <label class="s" data-v="9">Hyphae length<input type="range" id="hyl" min="0.5" max="3" step="0.05" value="1.6"><output></output></label>
+    <label class="s" data-v="8 9">Memory (s)<input type="range" id="half8" min="10" max="240" step="5" value="45"><output></output></label>
+    <label class="s" data-v="8 9">Traffic<input type="range" id="traf" min="0" max="3" step="0.05" value="1"><output></output></label>
+    <label class="s" data-v="0">Width<input type="range" id="wid8" min="0.3" max="3" step="0.05" value="1"><output></output></label>
+    <label class="s" data-v="7">Nodes<input type="range" id="n7" min="8" max="40" step="1" value="22"><output></output></label>
+    <label class="s" data-v="7">Channel width<input type="range" id="cw" min="0.3" max="2.5" step="0.05" value="1"><output></output></label>
+    <label class="s" data-v="7">Flow speed<input type="range" id="fsp" min="0" max="0.8" step="0.01" value="0.3"><output></output></label>
+    <label class="s" data-v="7">Diffusion<input type="range" id="diff7" min="0" max="1" step="0.01" value="0.8"><output></output></label>
+    <label class="s" data-v="7">Particle size<input type="range" id="psz7" min="0.01" max="0.2" step="0.005" value="0.06"><output></output></label>
+    <label class="s" data-v="3 4 5 6 7">Trails<input type="range" id="trails" min="0" max="0.96" step="0.01" value="0.82"><output></output></label>
+    <label class="s" data-v="5">Corridor width<input type="range" id="voidw" min="0.06" max="0.8" step="0.01" value="0.22"><output></output></label>
+    <label class="s" data-v="5">Rooms<input type="range" id="rim" min="0" max="4" step="0.05" value="2.2"><output></output></label>
+    <label class="s" data-v="2 3 4 5 8 9">Nodes<input type="range" id="nodes" min="10" max="120" step="1" value="40"><output></output></label>
+    <label class="s" data-v="2 3 4 5">Loops<input type="range" id="conn" min="0" max="1" step="0.01" value="0.35"><output></output></label>
     <label class="s" data-v="1">Trunks<input type="range" id="trunks" min="3" max="30" step="1" value="12"><output></output></label>
     <label class="s">Branching<input type="range" id="branch" min="0" max="1" step="0.01" value="0.55"><output></output></label>
-    <label class="s" data-v="1 2">Twigs<input type="range" id="twigs" min="0" max="1" step="0.01" value="0.45"><output></output></label>
+    <label class="s" data-v="1 2 6 8 9">Twigs<input type="range" id="twigs" min="0" max="1" step="0.01" value="0.45"><output></output></label>
     <label class="s" data-v="1 2">Flower nodes<input type="range" id="umbel" min="0" max="1" step="0.01" value="0.5"><output></output></label>
     <label class="s">Field scale<input type="range" id="fscale" min="0.5" max="3" step="0.05" value="1.6"><output></output></label>
     <label class="s">Growth speed<input type="range" id="speed" min="0.2" max="3" step="0.05" value="1"><output></output></label>
@@ -88,6 +112,11 @@ input[type=range]{width:100%;accent-color:var(--acc)}
       <button id="play" disabled>Play</button>
     </div>
     <p class="note" data-n="1">Drag to orbit, scroll to zoom. Click inside the volume to touch: a blue pulse runs through the volume and new growth starts from that point. Two touches close in time get linked by a branch.</p>
+    <p class="note" data-n="8">v2's network on the 7 × 7 m floor, seen from above. The larger nodes are keystones. The network learns from use: simulated visitors send blue signals between nodes along the best route, and every link a signal passes gets stronger, gaining extra strands, brightness, hyphae and flowers. Links nobody uses lose their hyphae, thin to a faint line and retract into their nodes, while new links keep growing out from living nodes. Busy routes become the main veins. Click a keystone to send a signal through the whole network; click two keystones within a few seconds to light and reinforce the route between them. Click anywhere else to let the nearest node grow new links. Memory is the half-life of an unused link in seconds; Traffic sets how many simulated visitors there are.</p>
+    <p class="note" data-n="9">The saved v8 with four additions. Lifetime: once a link has been fully grown for about this many seconds (each link varies by up to 40%), it dies back the way it grew, from the node it grew out of to its far end, and its hyphae die from their base to their tips as the front passes; new links keep growing in, so the network keeps renewing. Line width draws every strand thicker (in pixels), Generations lets side hyphae keep branching into further generations, and Hyphae length makes the side hyphae reach further. Everything else (keystones, learning from use, signals, touch) works as in v8.</p>
+    <p class="note" data-n="7">Seen from above, in a 7 × 7 × 2 m floor volume. The network is a representation of a mycelium transport network: nodes spread evenly through the volume, each linked only to its nearest true neighbours and fed from one or two sources; links that serve more of the network become wider channels. Nothing is drawn: growing branch tips emit particles as they reach out, finished branch ends and the points where two growth fronts meet keep emitting, and the flow field carries every particle along the channels back toward the sources. Older particles slowly leave the channels and fill the volume (Diffusion). Click to add a node that links to its two nearest neighbours.</p>
+    <p class="note" data-n="6">Drag to orbit, scroll to zoom. Each colony is an invisible, pre-grown mycelium: two inoculation points send out main hyphae that branch into side branches and twigs, and hyphae from the two points fuse where they meet (blue flash). The tip of every branch travels along that skeleton and emits particles, so the mycelium is drawn by its own growth. Particles hold the shape first, then drift off in a slow flow and fade. Before a colony is done, the next one starts, so it never stops growing. Click to start a small colony there. Show skeleton draws the hidden network faintly.</p>
+    <p class="note" data-n="5">Drag to orbit, scroll to zoom. It starts as an evenly filled particle volume in a flow field. Press Carve corridors and the network becomes a set of walls the flow cannot cross: links turn into corridors, nodes into rooms, cut through the full depth like a plan. Particles caught inside are pushed out as a corridor opens, and from then on the flow streams along the walls and around the rooms, so the corridors stay black without being masked. Click to push open a round clearing; the field flows back when it closes.</p>
     <p class="note" data-n="4">Drag to orbit, scroll to zoom. The network grows like v2, but every strand is made of particles: most ride along their strand and only appear once the growing tip has passed, so you see branches reach out from node to node. Free particles drift through the field and get drawn into a strand a moment after it has formed. Click to add a node that reaches out to its nearest neighbours and sends a signal through the network.</p>
     <p class="note" data-n="3">Drag to orbit, scroll to zoom. No lines are drawn here: about 260,000 particles follow a 3D flow field, and the network only exists inside that field, pulling particles onto the strands and carrying them along. Thickness sets how wide each strand is (in metres); Captured sets the share of particles the network can catch, the rest stay free in the flow. Click to drop a vortex that drags particles in and releases them.</p>
     <p class="note" data-n="2">Drag to orbit, scroll to zoom. Click inside the volume to touch: the touch becomes a new node, reaches out to the nearest nodes and sends a signal through every connection. Loops sets how many extra links close the network beyond a simple tree.</p>
@@ -122,9 +151,9 @@ const a=(X,Y,Z)=>sn(X,Y,Z),b=(X,Y,Z)=>sn(X+31.4,Y+12.7,Z+5.3),c=(X,Y,Z)=>sn(X-17
 return[(c(x,y+e,z)-c(x,y-e,z))-(b(x,y,z+e)-b(x,y,z-e)),(a(x,y,z+e)-a(x,y,z-e))-(c(x+e,y,z)-c(x-e,y,z)),(b(x+e,y,z)-b(x-e,y,z))-(a(x,y+e,z)-a(x,y-e,z))]}
 
 // ---------- settings ----------
-const verOf=h=>h==='#v1'?1:h==='#v2'?2:h==='#v3'?3:4;let VER=verOf(location.hash);
-const S={thick:.12,def:.6,trails:.82,nodes:40,conn:.35,trunks:12,branch:.55,twigs:.45,umbel:.5,fscale:1.6,speed:1,fog:.65,glow:.55,parts:.5};
-const SHAPES={wall:[3.5,1.5,1],cube:[1.5,1.5,1.5],floor:[3.5,.6,2.5]};
+const verOf=h=>h==='#v1'?1:h==='#v2'?2:h==='#v3'?3:h==='#v4'?4:h==='#v5'?5:h==='#v6'?6:h==='#v7'?7:h==='#v8'?8:9;let VER=verOf(location.hash);
+let sph=false;const S={life9:45,lw:2,gens:2,hyl:1.6,n8:18,half8:45,traf:1,wid8:1,n7:22,cw:1,fsp:.3,diff7:.8,cap7:.8,psz7:.06,psz:.025,tips:30,lifem:1,orbit:.03,merge:.5,dens:.5,voidw:.22,rim:2.2,thick:.12,def:.6,trails:.82,nodes:40,conn:.35,trunks:12,branch:.55,twigs:.45,umbel:.5,fscale:1.6,speed:1,fog:.65,glow:.55,parts:.5};
+const SHAPES={floor7:[3.5,1,3.5],wall:[3.5,1.5,1],cube:[1.5,1.5,1.5],floor:[3.5,.6,2.5]};
 let H=SHAPES.wall;
 
 // ---------- growth generator ----------
@@ -134,40 +163,43 @@ function perp(d){const a=Math.abs(d[0])<.9?[1,0,0]:[0,1,0];const u=V.norm(V.cros
 function inside(p,t){return Math.abs(p[0])<H[0]+t&&Math.abs(p[1])<H[1]+t&&Math.abs(p[2])<H[2]+t}
 // each branch: level, start, dir, birth, maxLen
 function grow(seeds,opt={}){
-  const L=[],D=[],PT=[],PD=[],paths=[],AN=[];const budget=opt.budget||600000;
+  const FG=opt.fuse?new Map():null,FUS=[],FK=q=>Math.floor(q[0]/.1)+','+Math.floor(q[1]/.1)+','+Math.floor(q[2]/.1);const L=[],D=[],PT=[],PD=[],paths=[],AN=[],PA=[];const budget=opt.budget||600000;
   const inert=[.975,.9,.8,.985],ds=[.03,.025,.02,.012],vel=[.55,.45,.4,.5],fm=[.55,1.2,2.4,1];
-  const pB=[3.2*S.branch,3.5*S.branch,6*S.twigs,0],ang=[.45,.6,.8,0],pT=[22*S.twigs,30*S.twigs,0,0];
+  const bm=opt.bm??1,tm=opt.tm??1;const pB=[3.2*S.branch*bm,3.5*S.branch*bm,6*S.twigs*tm,0],ang=[.45,.6,.8,0],pT=[22*S.twigs*tm,30*S.twigs*tm,0,0];
   const q=seeds.slice();let segs=0;
   while(q.length&&segs<budget){
-    const b=q.shift();const an=b.an??-1;let p=b.p.slice(),d=V.norm(b.d),birth=b.birth,len=0;const lv=b.lv;const path=lv<2?{p:[p.slice()],b:[birth]}:null;
+    const b=q.shift();const an=b.an??-1,fam=b.fam,gn=b.gn||0;let p=b.p.slice(),d=V.norm(b.d),birth=b.birth,len=0;const lv=b.lv;const path=(lv<2||opt.all)?{p:[p.slice()],b:[birth]}:null;if(path&&opt.all){path.lv=lv;path.ph=Math.random()*6.283;path.w=(2+Math.random()*2.5)*(Math.random()<.5?1:-1);path.dbl=lv<2&&Math.random()<.5}
     const sd=rnd();
     while(len<b.max){
       const f=lv===3?[0,0,0]:field(p,fm[lv]);
       if(b.target){const tv=V.sub(b.target,p);if(V.len(tv)<.05)break;d=V.norm(V.add(V.mul(d,.8),V.add(V.mul(f,.08),V.mul(V.norm(tv),.25))))}
       else d=V.norm(V.add(V.mul(d,inert[lv]),V.add(V.mul(f,1-inert[lv]),V.mul([rnd()-.5,rnd()-.5,rnd()-.5],.04*lv))));
-      const np=V.add(p,V.mul(d,ds[lv]));const nb=birth+ds[lv]/vel[lv];
+      let np=V.add(p,V.mul(d,ds[lv]));const nb=birth+ds[lv]/vel[lv];let fused=null;
+      if(FG&&lv<=2&&fam!==undefined){const ck=FK(np);const l=FG.get(ck);if(l&&len>.3)for(const o of l){if(o.f!==fam&&o.b<=nb&&V.len(V.sub(o.p,np))<.08){fused=o;break}}
+        if(fused){np=fused.p.slice();FUS.push({p:np.slice(),b:nb})}else if(lv<=2){(l||FG.set(ck,[]).get(ck)).push({p:np.slice(),b:nb,f:fam})}}
       L.push(p[0],p[1],p[2],np[0],np[1],np[2]);D.push(birth,lv,sd,0,nb,lv,sd,0);AN.push(an,an);segs++;
       if(lv===0)for(const o of[.006,-.006]){const ax=V.mul(V.norm(V.cross(d,Math.abs(d[1])<.9?[0,1,0]:[1,0,0])),o);L.push(p[0]+ax[0],p[1]+ax[1],p[2]+ax[2],np[0]+ax[0],np[1]+ax[1],np[2]+ax[2]);D.push(birth,lv,sd,0,nb,lv,sd,0);AN.push(an,an)}
       p=np;birth=nb;len+=ds[lv];if(path){path.p.push(p.slice());path.b.push(birth)}
-      if(!inside(p,.15))break;
+      if(fused||!inside(p,.15))break;
       if(lv<3&&rnd()<pB[lv]*ds[lv]){
         const cd=V.norm(V.add(d,V.mul(perp(d),Math.tan(ang[lv]*rr(.5,1.2)))));
-        const cl=Math.min(lv===2?rr(.05,.22):(b.max-len)*rr(.25,.6)+.2,lv===2?.25:2.5);
-        q.push({p:p.slice(),d:cd,birth,lv:lv+1,max:cl,an});
-        if(lv===2&&rnd()<.5)q.push({p:p.slice(),d:V.norm(V.add(d,V.mul(perp(d),.9))),birth,lv:3,max:rr(.04,.15),an});
+        const cl=Math.min(lv===2?rr(.05,.22):((b.max-len)*rr(.25,.6)+.2)*(lv===1?(opt.hl||1):1),lv===2?.25:2.5*(opt.hl||1));
+        q.push({p:p.slice(),d:cd,birth,lv:lv+1,max:cl,an,fam,gn});
+        if(lv===2&&rnd()<.5)q.push({p:p.slice(),d:V.norm(V.add(d,V.mul(perp(d),.9))),birth,lv:3,max:rr(.04,.15),an,fam});
       }
-      if(pT[lv]&&rnd()<pT[lv]*ds[lv]){const td=V.norm(V.add(d,V.mul(perp(d),Math.tan(rr(.35,.9)))));q.push({p:p.slice(),d:td,birth,lv:3,max:rr(.06,lv===0?.45:.3),an})}
-      if(lv===1&&rnd()<S.umbel*.25*ds[lv])umbel(p,d,birth,PT,PD,L,D,AN,an);
+      if(opt.gen&&lv===2&&gn<opt.gen&&len>.15&&rnd()<1.6*S.branch*ds[lv]){const cd2=V.norm(V.add(d,V.mul(perp(d),Math.tan(rr(.35,.8)))));q.push({p:p.slice(),d:cd2,birth,lv:2,max:Math.min(2,(b.max-len)*rr(.4,.8)+.25*(opt.hl||1)),an,fam,gn:gn+1})}
+      if(pT[lv]&&rnd()<pT[lv]*ds[lv]){const td=V.norm(V.add(d,V.mul(perp(d),Math.tan(rr(.35,.9)))));q.push({p:p.slice(),d:td,birth,lv:3,max:rr(.06,lv===0?.45:.3),an,fam})}
+      if(lv===1&&rnd()<S.umbel*.25*ds[lv])umbel(p,d,birth,PT,PD,L,D,AN,an,PA);
     }
-    if((lv===1||lv===2)&&rnd()<S.umbel*.45)umbel(p,d,birth,PT,PD,L,D,AN,an);
+    if((lv===1||lv===2)&&rnd()<S.umbel*.45)umbel(p,d,birth,PT,PD,L,D,AN,an,PA);
     if(path&&path.p.length>4)paths.push(path);
   }
-  return{AN:new Int32Array(AN),L:new Float32Array(L),D:new Float32Array(D),PT:new Float32Array(PT),PD:new Float32Array(PD),paths,maxBirth:D.reduce((m,v,i)=>i%4===0&&v>m?v:m,0)};
+  return{PA,fusions:FUS,AN:new Int32Array(AN),L:new Float32Array(L),D:new Float32Array(D),PT:new Float32Array(PT),PD:new Float32Array(PD),paths,maxBirth:D.reduce((m,v,i)=>i%4===0&&v>m?v:m,0)};
 }
-function umbel(p,d,birth,PT,PD,L,D,AN,an=-1){const n=Math.floor(rr(7,18)),r=rr(.05,.11),sd=rnd();
+function umbel(p,d,birth,PT,PD,L,D,AN,an=-1,PA=null){const n=Math.floor(rr(7,18)),r=rr(.05,.11),sd=rnd();
   for(let i=0;i<n;i++){const dir=V.norm(V.add(V.mul(d,rr(.2,.8)),V.mul(perp(d),1)));const e=V.add(p,V.mul(dir,r*rr(.6,1.1)));
-    const b2=birth+.25+rnd()*.3;L.push(p[0],p[1],p[2],e[0],e[1],e[2]);D.push(birth,2.5,sd,0,b2,2.5,sd,0);AN&&AN.push(an,an);PT.push(e[0],e[1],e[2]);PD.push(b2,rr(.7,1.3),sd,1)}
-  PT.push(p[0],p[1],p[2]);PD.push(birth+.2,1.6,sd,1)}
+    const b2=birth+.25+rnd()*.3;L.push(p[0],p[1],p[2],e[0],e[1],e[2]);D.push(birth,2.5,sd,0,b2,2.5,sd,0);AN&&AN.push(an,an);PT.push(e[0],e[1],e[2]);PD.push(b2,rr(.7,1.3),sd,1);PA&&PA.push(an)}
+  PT.push(p[0],p[1],p[2]);PD.push(birth+.2,1.6,sd,1);PA&&PA.push(an)}
 
 // ---------- v2: network generator ----------
 const VEL0=.55;
@@ -179,7 +211,7 @@ function dijkstra(n,adj,init){const d=init.slice(),done=new Uint8Array(n);for(;;
 // grows side hyphae + twigs off a traced connection; anchors let signals find their way into them later
 function sprout(e,bOf,seeds,A){const ds=.03;for(let i=1;i<e.pts.length-2;i++){const p=e.pts[i],d=V.norm(V.sub(e.pts[i+1],p)),b0=bOf(e.s[i]);
   const hy=rnd()<2.2*S.branch*ds,tw=rnd()<20*S.twigs*ds;if(!hy&&!tw)continue;const an=A.B.length;A.E.push(A.ei);A.S.push(e.s[i]);A.B.push(b0);A.H.push(-1);
-  if(hy)seeds.push({p:p.slice(),d:V.norm(V.add(d,V.mul(perp(d),Math.tan(rr(.4,.9))))),birth:b0,lv:1,max:rr(.3,1.4),an});
+  if(hy)seeds.push({p:p.slice(),d:V.norm(V.add(d,V.mul(perp(d),Math.tan(rr(.4,.9))))),birth:b0,lv:1,max:rr(.3,1.4)*(VER===9?S.hyl:1),an});
   if(tw)seeds.push({p:p.slice(),d:V.norm(V.add(d,V.mul(perp(d),Math.tan(rr(.35,.9))))),birth:b0,lv:3,max:rr(.05,.35),an})}}
 function pushEdge(e,bOf,sd,L,D,AN,VE,VS,ei){const path={p:e.pts,b:e.s.map(bOf),mono:false};
   for(let i=0;i<e.pts.length-1;i++){const p=e.pts[i],np=e.pts[i+1],b0=path.b[i],b1=path.b[i+1];const d=V.norm(V.sub(np,p));const ax=V.norm(V.cross(d,Math.abs(d[1])<.9?[0,1,0]:[1,0,0]));
@@ -189,6 +221,7 @@ function cat(a,b,T){const o=new T(a.length+b.length);o.set(a);o.set(b,a.length);
 function buildNet(){
   const N=S.nodes,hubs=[];
   for(let i=0;i<N;i++){let best=null,bd=-1;for(let k=0;k<14;k++){const c=[rr(-1,1)*H[0]*.86,rr(-1,1)*H[1]*.82,rr(-1,1)*H[2]*.82];let m=Infinity;for(const h of hubs)m=Math.min(m,V.len(V.sub(c,h)));if(m>bd){bd=m;best=c}}hubs.push(best)}
+  if(VER===5){const ax=H===SHAPES.floor?1:2;hubs.forEach(h=>{h[ax]*=.08})}
   // Gabriel graph (natural-looking neighbours) -> spanning tree + a share of the loops
   const sp=Math.cbrt(8*H[0]*H[1]*H[2]/N),cand=[];
   for(let a=0;a<N;a++)for(let b=a+1;b<N;b++){const dd=V.len(V.sub(hubs[a],hubs[b]));const m=V.mul(V.add(hubs[a],hubs[b]),.5),r2=dd*dd/4;let ok=true;
@@ -200,14 +233,14 @@ function buildNet(){
   const root=Math.floor(rnd()*N),init=new Array(N).fill(Infinity);init[root]=0;const dR=dijkstra(N,adj,init);
   const L=[],D=[],AN=[],VE=[],VS=[],paths=[],seeds=[],A={E:[],S:[],B:[],H:[],ei:0};
   tr.forEach((e,ei)=>{const bOf=s=>Math.min(dR[e.a]+s,dR[e.b]+e.T-s);paths.push(pushEdge(e,bOf,rnd(),L,D,AN,VE,VS,ei));A.ei=ei;sprout(e,bOf,seeds,A)});
-  const nE=L.length/3;const PT=[],PD=[];
+  const nE=L.length/3;const PT=[],PD=[],PAh=[];
   hubs.forEach((h,i)=>{PT.push(...h);PD.push(dR[i]+.1,4,rnd(),1)});
-  hubs.forEach((h,i)=>{const an=A.B.length;A.E.push(-1);A.S.push(0);A.B.push(dR[i]);A.H.push(i);umbel(h,V.norm([rnd()-.5,rnd()-.5,rnd()-.5]),dR[i],PT,PD,L,D,AN,an)});
-  const sub=grow(seeds,{budget:450000});
+  hubs.forEach((h,i)=>{const an=A.B.length;A.E.push(-1);A.S.push(0);A.B.push(dR[i]);A.H.push(i);umbel(h,V.norm([rnd()-.5,rnd()-.5,rnd()-.5]),dR[i],PT,PD,L,D,AN,an,PAh)});
+  const sub=grow(seeds,VER===9?{budget:900000,gen:S.gens,hl:S.hyl}:{budget:450000});
   const Lf=cat(new Float32Array(L),sub.L,Float32Array),Df=cat(new Float32Array(D),sub.D,Float32Array),ANf=cat(new Int32Array(AN),sub.AN,Int32Array);
   const PTf=cat(new Float32Array(PT),sub.PT,Float32Array),PDf=cat(new Float32Array(PD),sub.PD,Float32Array);
   let mb=0;for(let i=0;i<Df.length;i+=4)if(Df[i]>mb)mb=Df[i];
-  return{L:Lf,D:Df,PT:PTf,PD:PDf,paths,maxBirth:mb,v2:{hy:sub.paths,N,hubs,tr,adj,dR,root,nE,VE,VS,AN:ANf,A}}}
+  return{L:Lf,D:Df,PT:PTf,PD:PDf,paths,maxBirth:mb,v2:{PA:PAh.concat(sub.PA),hy:sub.paths,N,hubs,tr,adj,dR,root,nE,VE,VS,AN:ANf,A}}}
 function computeG(dS){const n=net.v2,tr=n.tr,A=n.A,nv=net.L.length/3,G=new Float32Array(nv);
   const gA=new Float32Array(A.B.length);for(let k=0;k<gA.length;k++){if(A.H[k]>=0)gA[k]=dS[A.H[k]];else{const e=tr[A.E[k]];gA[k]=Math.min(dS[e.a]+A.S[k],dS[e.b]+e.T-A.S[k])}}
   for(let v=0;v<nv;v++){if(v<n.nE){const e=tr[n.VE[v]];G[v]=Math.min(dS[e.a]+n.VS[v],dS[e.b]+e.T-n.VS[v])}else{const a=n.AN[v];G[v]=a<0?-1e4:gA[a]+(net.D[v*4]-A.B[a])}}
@@ -270,9 +303,9 @@ void main(){
   float fogk=mix(1.,.08,smoothstep(uNF.x,uNF.y,dz)*uFog);
   vec3 col=vec3(1.)*(lb+tip);
   vec3 acc=vec3(.31,.55,1.);float pl=0.;
-  for(int i=0;i<6;i++){float d=length(p-uPulse[i].xyz);float w=.18;pl+=uPA[i]*exp(-pow((d-uPulse[i].w)/w,2.));}
+  for(int i=0;i<6;i++){float d=length(p-uPulse[i].xyz);float w=.18;pl+=uPA[i]*exp(-((d-uPulse[i].w)/w)*((d-uPulse[i].w)/w));}
   col+=acc*pl*2.2;
-  if(aG>-1e3){float sg=0.;for(int k=0;k<3;k++){float f=uSig[k];if(f>0.)sg+=exp(-pow((aG-f)/.3,2.))*(1.-.3*float(k));}col+=mix(vec3(1.),acc,.65)*sg*uSig.w*1.8;}
+  if(aG>-1e3){float sg=0.;for(int k=0;k<3;k++){float f=uSig[k];if(f>0.)sg+=exp(-((aG-f)/.3)*((aG-f)/.3))*(1.-.3*float(k));}col+=mix(vec3(1.),acc,.65)*sg*uSig.w*1.8;}
   float a=vis*fogk*uGain*uDim;
   if(kind>2.5){col=vec3(.55,.6,.7);a=uDim;}
   if(kind<1.5)a*=1.-uScatter*.6;
@@ -281,15 +314,17 @@ void main(){
 }`;
 const FS=`#version 300 es
 precision highp float;in vec3 vC;in float vA;uniform float uPt;out vec4 o;
-void main(){float a=vA;if(uPt>.5){vec2 c=gl_PointCoord-.5;float r=length(c);a*=smoothstep(.5,.15,r);}o=vec4(vC*a,a);}`;
+void main(){float a=vA;if(uPt>.5){vec2 c=gl_PointCoord-.5;float r=length(c);a*=smoothstep(.5,.15,r);}vec3 k=vC*a;if(isnan(a)||isinf(a)||any(isnan(k))||any(isinf(k)))discard;o=vec4(min(k,vec3(50.)),a);}`;
 const QV=`#version 300 es
 in vec2 aQ;out vec2 vU;void main(){vU=aQ*.5+.5;gl_Position=vec4(aQ,0.,1.);}`;
 const BLUR=`#version 300 es
 precision highp float;in vec2 vU;uniform sampler2D uTex;uniform vec2 uDir;out vec4 o;
-void main(){vec4 s=min(texture(uTex,vU),vec4(40.))*.227;s+=(texture(uTex,vU+uDir*1.385)+texture(uTex,vU-uDir*1.385))*.316;s+=(texture(uTex,vU+uDir*3.23)+texture(uTex,vU-uDir*3.23))*.07;o=s;}`;
+vec4 ok(vec4 v){return any(isnan(v))?vec4(0.):min(v,vec4(40.));}
+void main(){vec4 s=ok(texture(uTex,vU))*.227;s+=(ok(texture(uTex,vU+uDir*1.385))+ok(texture(uTex,vU-uDir*1.385)))*.316;s+=(ok(texture(uTex,vU+uDir*3.23))+ok(texture(uTex,vU-uDir*3.23)))*.07;o=s;}`;
 const COMP=`#version 300 es
 precision highp float;in vec2 vU;uniform sampler2D uS,uB1,uB2;uniform float uGlow;out vec4 o;
-void main(){vec3 c=texture(uS,vU).rgb+(texture(uB1,vU).rgb*.8+texture(uB2,vU).rgb*1.2)*uGlow;
+vec3 ok(vec3 v){return any(isnan(v))?vec3(0.):min(v,vec3(1e4));}
+void main(){vec3 c=ok(texture(uS,vU).rgb)+(ok(texture(uB1,vU).rgb)*.8+ok(texture(uB2,vU).rgb)*1.2)*uGlow;
 c=1.-exp(-c*1.15);float g=dot(vU-.5,vU-.5);c*=1.-g*.5;o=vec4(pow(c,vec3(.9)),1.);}`;
 function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
 if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));gl.attachShader(p,sh)}
@@ -300,9 +335,15 @@ const MP=prog(VS,FS),BP=prog(QV,BLUR),CP=prog(QV,COMP);
 // ---------- v3: everything drawn by a flow field ----------
 const PUPD=`#version 300 es
 precision highp float;precision highp sampler3D;
-in vec2 vU;uniform sampler2D uP;uniform sampler3D uA,uB;uniform vec3 uH;uniform float uDt,uT,uGrow,uCap,uFS,uSeedOn,uShare,uTh,uDelay,uAud;uniform sampler2D uS;uniform int uSN;uniform vec4 uTouch[4];out vec4 o;
+in vec2 vU;uniform sampler2D uP;uniform sampler3D uA,uB;uniform vec3 uH;uniform float uDt,uT,uGrow,uCap,uFS,uSeedOn,uShare,uTh,uDelay,uAud,uNeg,uVoid,uRim;uniform sampler2D uS;uniform int uSN;uniform vec4 uTouch[4];out vec4 o;
+uniform sampler2D uPlan;uniform ivec2 uIJ;
 ${NOISE}
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+// v5: signed distance (in the plan) to the nearest corridor, room or touch clearing; positive outside
+float sdP(vec2 pl){vec2 hp=vec2(uH[uIJ.x],uH[uIJ.y]);vec4 C=texture(uPlan,(pl+hp)/(2.*hp));float tw=uVoid*.5*uCap,rw=tw*uRim,d=1e3;
+  if(uGrow>C.y)d=min(d,C.x-tw);if(uGrow>C.w)d=min(d,C.z-rw);
+  for(int i=0;i<4;i++){float w=uTouch[i].w;if(w>0.)d=min(d,length(pl-vec2(uTouch[i][uIJ.x],uTouch[i][uIJ.y]))-.7*w);}return d;}
+float ramp(float r){r=clamp(r,0.,1.);return r*(1.875-r*r*(1.25-.375*r*r));}
 void main(){vec4 P=texelFetch(uP,ivec2(gl_FragCoord.xy),0);vec3 p=P.xyz;float life=P.w-uDt;
   vec3 uvw=(p+uH)/(2.*uH);vec4 A=texture(uA,uvw);vec4 B=texture(uB,uvw);
   float r=length(A.xyz);float born=smoothstep(uDelay,uDelay+.5,uGrow-A.w);
@@ -312,25 +353,46 @@ void main(){vec4 P=texelFetch(uP,ivec2(gl_FragCoord.xy),0);vec3 p=P.xyz;float li
   vec3 tow=A.xyz/max(r,1e-4)*clamp(r-th*.6,0.,.22)*3.6;
   float dirs=h1(gl_FragCoord.xy*.71+.3)<.5?1.:-1.;vec3 al=B.xyz*dirs*.22*smoothstep(th*2.5,0.,r);
   vec3 v=cap*(tow+al)+nz*(.3*(1.-.78*cap)+.035)*(1.+uAud*1.8);
-  for(int i=0;i<4;i++){vec3 d=uTouch[i].xyz-p;float L=length(d);float s=uTouch[i].w*exp(-L*L/1.4);v+=d/(L+.05)*s*.9+cross(vec3(0,1,0),d)*s*1.1;}
+  if(uNeg>.5){// v5: strands push particles out and collect them on the threshold of the void
+    float tw=uVoid*mix(.22,1.,step(.9,B.w));float op=uCap*smoothstep(0.,.35,uGrow-A.w);vec3 ou=-A.xyz/max(r,1e-4);
+    float push=smoothstep(tw,tw*.25,r);float band=smoothstep(tw*2.4,tw,r)*step(tw,r);
+    // incompressible flow in the plan that slides along every wall (Bridson's curl noise with boundaries)
+    vec3 ei=vec3(float(uIJ.x==0),float(uIJ.x==1),float(uIJ.x==2)),ej=vec3(float(uIJ.y==0),float(uIJ.y==1),float(uIJ.y==2)),ek=1.-ei-ej;
+    vec2 pl=vec2(p[uIJ.x],p[uIJ.y]);const float e=.03,d0=.28;vec3 q=p/uFS*.8+vec3(0.,0.,uT*.05);
+    float pi1=ramp(sdP(pl+vec2(e,0.))/d0)*snoise(q+ei*e*.8/uFS),pi0=ramp(sdP(pl-vec2(e,0.))/d0)*snoise(q-ei*e*.8/uFS);
+    float pj1=ramp(sdP(pl+vec2(0.,e))/d0)*snoise(q+ej*e*.8/uFS),pj0=ramp(sdP(pl-vec2(0.,e))/d0)*snoise(q-ej*e*.8/uFS);
+    v=(ei*(pj1-pj0)-ej*(pi1-pi0))/(2.*e)*.13*(1.+uAud*1.8)+ek*.05*snoise(vec3(pl*.8,uT*.05)+7.);
+    float s0=sdP(pl);if(s0<0.){vec2 g=vec2(sdP(pl+vec2(.04,0.))-sdP(pl-vec2(.04,0.)),sdP(pl+vec2(0.,.04))-sdP(pl-vec2(0.,.04)));g/=max(length(g),1e-4);
+      v=(ei*g.x+ej*g.y)*(.9+h1(gl_FragCoord.xy)*.5);}}
+  for(int i=0;i<4;i++){vec3 d=uTouch[i].xyz-p;float L=length(d);
+    if(uNeg<.5){float s=uTouch[i].w*exp(-L*L/1.4);v+=d/(L+.05)*s*.9+cross(vec3(0,1,0),d)*s*1.1;}}
   p+=v*uDt;vec2 sd=gl_FragCoord.xy*.013+fract(uT*.731)*91.;
   if(life<0.||any(greaterThan(abs(p),uH*1.03))){p=(vec3(h1(sd),h1(sd+3.1),h1(sd+7.7))*2.-1.)*uH;life=3.+h1(sd+1.3)*7.;
+    if(uNeg>.5)for(int t=1;t<6;t++){if(sdP(vec2(p[uIJ.x],p[uIJ.y]))>.02)break;p=(vec3(h1(sd+float(t)*1.7),h1(sd+3.1+float(t)*2.3),h1(sd+7.7+float(t)*.9))*2.-1.)*uH;}
     if(h1(sd+5.3)<uSeedOn){int k=int(h1(sd+9.1)*float(uSN));vec4 q=texelFetch(uS,ivec2(k%1024,k/1024),0);if(q.w<uGrow){p=q.xyz+(vec3(h1(sd+2.),h1(sd+4.),h1(sd+6.))-.5)*2.*uTh;}}}
   o=vec4(p,life);}`;
 const PVS=`#version 300 es
 precision highp float;precision highp sampler3D;
-uniform sampler2D uP;uniform sampler3D uA,uB;uniform vec3 uH;uniform mat4 uVP,uV;uniform int uW;uniform float uGrow,uCap,uFog,uGain,uSize,uShare,uTh,uDelay;
+uniform sampler2D uP;uniform sampler3D uA,uB;uniform vec3 uH;uniform mat4 uVP,uV;uniform int uW;uniform float uGrow,uCap,uFog,uGain,uSize,uShare,uTh,uDelay,uNeg,uVoid,uRim,uFill;uniform sampler2D uPlan;uniform ivec2 uIJ;
 float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}uniform vec2 uNF;uniform vec4 uSig;uniform vec4 uTouch[4];
 out vec3 vC;out float vA;
 void main(){int id=gl_VertexID;vec4 P=texelFetch(uP,ivec2(id%uW,id/uW),0);vec3 p=P.xyz;
   vec3 uvw=(p+uH)/(2.*uH);vec4 A=texture(uA,uvw);float bw=texture(uB,uvw).w;float r=length(A.xyz);float born=smoothstep(uDelay,uDelay+.5,uGrow-A.w);
   float follow=step(h1((vec2(id%uW,id/uW)+.5)*.37+.11),uShare);float th=uTh*(.45+.55*bw);float on=uCap*born*follow*exp(-max(r-th,0.)/.05)*(.75+.25*bw);
   vec4 vp=uV*vec4(p,1.);gl_Position=uVP*vec4(p,1.);float dz=-vp.z;float fogk=mix(1.,.1,smoothstep(uNF.x,uNF.y,dz)*uFog);
-  vec3 acc=vec3(.31,.55,1.);float sg=0.;for(int k=0;k<3;k++){float f=uSig[k];if(f>0.)sg+=exp(-pow((A.w-f)/.4,2.))*(1.-.3*float(k));}sg*=uSig.w*on;
+  vec3 acc=vec3(.31,.55,1.);float sg=0.;for(int k=0;k<3;k++){float f=uSig[k];if(f>0.)sg+=exp(-((A.w-f)/.4)*((A.w-f)/.4))*(1.-.3*float(k));}sg*=uSig.w*on;
   float tc=0.;for(int i=0;i<4;i++){float L=length(uTouch[i].xyz-p);tc+=uTouch[i].w*exp(-L*L/.25);}
-  vC=vec3(1.)*(.14+on*.75)+mix(vec3(1.),acc,.7)*sg*2.2+acc*tc*1.2;vA=fogk*smoothstep(0.,1.,P.w)*uGain;gl_PointSize=uSize;}`;
+  vC=vec3(1.)*(.14+on*.75)+mix(vec3(1.),acc,.7)*sg*2.2+acc*tc*1.2;vA=fogk*smoothstep(0.,1.,P.w)*uGain;gl_PointSize=uSize;
+  if(uNeg>.5){vec2 pl=vec2(p[uIJ.x],p[uIJ.y]),hp=vec2(uH[uIJ.x],uH[uIJ.y]);vec4 C=texture(uPlan,(pl+hp)/(2.*hp));
+    float ed=.012,tw=uVoid*.5*uCap,rw=tw*uRim;
+    float cor=smoothstep(tw+ed,tw-ed,C.x)*smoothstep(0.,.25,uGrow-C.y);float room=smoothstep(rw+ed,rw-ed,C.z)*smoothstep(0.,.4,uGrow-C.w);
+    float hide=0.;
+    float s5=0.;for(int k=0;k<3;k++){float f=uSig[k];if(f>0.)s5+=exp(-((C.y-f)/.45)*((C.y-f)/.45))*(1.-.3*float(k));}
+    float near=smoothstep(tw+.12,tw+ed,C.x)*smoothstep(0.,.25,uGrow-C.y);s5*=uSig.w*near*step(.001,uCap);
+    vC=vec3(1.)*.34+mix(vec3(1.),acc,.75)*s5*1.4;
+    float hf=h1((vec2(id%uW,id/uW)+.5)*.913+.27);vA=fogk*smoothstep(0.,1.,P.w)*uGain*(1.-hide)*smoothstep(hf,hf+.06,uFill*1.06);}}`;
 const PFS=`#version 300 es
-precision highp float;in vec3 vC;in float vA;out vec4 o;void main(){o=vec4(vC*vA,vA);}`;
+precision highp float;in vec3 vC;in float vA;out vec4 o;void main(){vec3 c=vC*vA;if(isnan(vA)||isinf(vA)||any(isnan(c))||any(isinf(c)))discard;o=vec4(min(c,vec3(50.)),vA);}`;
 const DFS=`#version 300 es
 precision highp float;uniform float uDecay;out vec4 o;void main(){o=vec4(0.,0.,0.,uDecay);}`;
 let UP=null,PR3=null,DP=null,F3=null;if(hf){try{UP=prog(QV,PUPD);PR3=prog(PVS,PFS);DP=prog(QV,DFS)}catch(e){console.error(e)}}
@@ -392,7 +454,7 @@ void main(){int id=gl_VertexID;vec4 st=texelFetch(uSt,ivec2(id%uW,id/uW),0);floa
   vec4 vp=uV*vec4(p,1.);gl_Position=uVP*vec4(p,1.);float dz=-vp.z;float fogk=mix(1.,.1,smoothstep(uNF.x,uNF.y,dz)*uFog);
   float vis=smoothstep(-.03,.05,age);float tip=exp(-max(age,0.)*5.);
   vec3 acc=vec3(.31,.55,1.);float sg=0.;int slot=i<uSlot0?-1:(i-uSlot0)/uC;
-  if(slot==uSigSlot||slot<0&&uSigSlot>-2){for(int k=0;k<3;k++){float fr=uSig[k];if(fr>0.)sg+=exp(-pow((P2.w-fr)/.4,2.))*(1.-.3*float(k));}sg*=uSig.w;}
+  if(slot==uSigSlot||slot<0&&uSigSlot>-2){for(int k=0;k<3;k++){float fr=uSig[k];if(fr>0.)sg+=exp(-((P2.w-fr)/.4)*((P2.w-fr)/.4))*(1.-.3*float(k));}sg*=uSig.w;}
   vC=vec3(1.)*(.55+.45*P2.z+tip*1.3)+mix(vec3(1.),acc,.7)*sg*2.4;vA=vis*fogk*uGain*(1.-uScatter*.35);gl_PointSize=uSize;}`;
 let BU=null,BR=null,F4=null;if(hf){try{BU=prog(QV,BUPD);BR=prog(BVS,PFS)}catch(e){console.error(e)}}
 function btex(w,h,data){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,w,h,0,gl.RGBA,gl.FLOAT,data);
@@ -439,18 +501,338 @@ function drawBound(dt){const sl=F4.slots;const SL=[0,0,0,0],TG=[0,0,0,0];
   gl.uniform4fv(v.uSig,sig.t>=0?[sig.t*1.6,sig.t*1.6-1.8,sig.t*1.6-3.6,Math.exp(-sig.t*.07)]:[0,0,0,0]);gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uV,false,VIEW);
   gl.uniform1f(v.uGrow,growT);gl.uniform1f(v.uFog,S.fog);gl.uniform1f(v.uGain,(1-S.trails)*(.09+S.parts*.26)*(.7+level*.8));gl.uniform1f(v.uSize,Math.max(1,RT.h/700));gl.uniform1f(v.uScatter,scat);gl.uniform1f(v.uT,T);
   {const r=Math.hypot(...H);gl.uniform2f(v.uNF,cam.dist-r*.9,cam.dist+r*.9)}gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,NB);gl.activeTexture(gl.TEXTURE0)}
+// v5: bake the network as a 2D plan (distance to nearest link, its birth, distance to nearest node, its birth)
+let PLAN=null;
+function bakePlan(){const n=net.v2,ax=H===SHAPES.floor?1:2,I=0,J=ax===1?2:1,cs=.025,nx=Math.ceil(2*H[I]/cs),ny=Math.ceil(2*H[J]/cs);
+  const pts=[],bir=[];net.paths.forEach(pa=>pa.p.forEach((q,k)=>{pts.push([q[I],q[J]]);bir.push(pa.b[k])}));
+  const bs=.25,bk=new Map(),key=(a,b)=>a+','+b;pts.forEach((q,i)=>{const k=key(Math.floor(q[0]/bs),Math.floor(q[1]/bs));(bk.get(k)||bk.set(k,[]).get(k)).push(i)});
+  const coarse=[];for(let i=0;i<pts.length;i+=5)coarse.push(i);const D=new Float32Array(nx*ny*4);
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const c=[-H[I]+(x+.5)*cs*2*H[I]/(nx*cs),-H[J]+(y+.5)*2*H[J]/ny];const bx=Math.floor(c[0]/bs),by=Math.floor(c[1]/bs);let best=-1,bd=Infinity;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const l=bk.get(key(bx+i,by+j));if(l)for(const m of l){const dx=pts[m][0]-c[0],dy=pts[m][1]-c[1],d=dx*dx+dy*dy;if(d<bd){bd=d;best=m}}}
+    if(best<0)for(const m of coarse){const dx=pts[m][0]-c[0],dy=pts[m][1]-c[1],d=dx*dx+dy*dy;if(d<bd){bd=d;best=m}}
+    let hb=0,hd=Infinity;n.hubs.forEach((h,k)=>{const dx=h[I]-c[0],dy=h[J]-c[1],d=dx*dx+dy*dy;if(d<hd){hd=d;hb=k}});
+    D.set([Math.sqrt(bd),bir[best],Math.sqrt(hd),n.dR[hb]],(y*nx+x)*4)}
+  if(PLAN)gl.deleteTexture(PLAN.t);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,nx,ny,0,gl.RGBA,gl.FLOAT,D);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  PLAN={t,IJ:[I,J]}}
+// ---------- v6: living network of emitters ----------
+// tips wander through the volume, orbit their own path, emit particles, split, merge and die; particles drift off in a slow curl flow
+const EW=1024;let EH=512,E6=null,tips=[],eCur=0,eAcc=0,collapse=false;
+const EUPD=`#version 300 es
+precision highp float;
+uniform sampler2D uSt;uniform float uT,uDt,uFS,uAmp,uLifeM;uniform vec3 uH;out vec4 o;
+${NOISE}
+float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+#define PSI(X) vec3(snoise(X),snoise((X)+vec3(31.4,12.7,5.3)),snoise((X)+vec3(-17.9,41.2,-8.8)))
+void main(){vec4 s=texelFetch(uSt,ivec2(gl_FragCoord.xy),0);float b=s.w>5e4?s.w-1e5:s.w;
+  float life=(8.+h1(gl_FragCoord.xy*.61)*8.)*uLifeM;float age=uT-b;if(age<0.||age>life){o=s;return;}
+  vec3 p=s.xyz;vec3 q=p/uFS*.7+vec3(0.,uT*.03,uT*.02);const float e=.07;
+  vec3 ox=vec3(e,0.,0.),oy=vec3(0.,e,0.),oz=vec3(0.,0.,e);vec3 gx=PSI(q+ox)-PSI(q-ox),gy=PSI(q+oy)-PSI(q-oy),gz=PSI(q+oz)-PSI(q-oz);
+  vec3 cn=vec3(gy.z-gz.y,gz.x-gx.z,gx.y-gy.x)/(2.*e)*.1;
+  float amp=(.015+smoothstep(life*.3,life*.85,age))*uAmp;
+  vec3 v=(cn+cross(vec3(0.,1.,0.),p)*.03)*amp;v-=sign(p)*max(abs(p)-uH*.94,0.)*2.;
+  o=vec4(p+v*uDt,s.w);}`;
+const EVS=`#version 300 es
+precision highp float;
+uniform sampler2D uSt;uniform float uT,uLifeM,uGain,uSize,uFog,uPs,uPx,uOrtho;uniform mat4 uVP,uV;uniform vec2 uNF;out vec3 vC;out float vA;
+float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){int id=gl_VertexID;ivec2 t=ivec2(id%${EW},id/${EW});vec4 s=texelFetch(uSt,t,0);bool ac=s.w>5e4;float b=ac?s.w-1e5:s.w;
+  float life=(8.+h1((vec2(t)+.5)*.61)*8.)*uLifeM;float age=uT-b;
+  if(age<0.||age>life){gl_Position=vec4(9.,9.,9.,1.);vA=0.;vC=vec3(0.);gl_PointSize=1.;return;}
+  vec4 vp=uV*vec4(s.xyz,1.);gl_Position=uVP*vec4(s.xyz,1.);float dz=-vp.z;float fogk=mix(1.,.1,smoothstep(uNF.x,uNF.y,dz)*uFog);
+  float fade=smoothstep(0.,.12,age)*(1.-smoothstep(life*.4,life,age));float tip=1.+1.2*exp(-age*3.);
+  vec3 acc=vec3(.31,.55,1.);vC=(ac?mix(acc,vec3(1.),smoothstep(1.,life,age)*.6)*1.4:vec3(1.))*tip;float sz=clamp(uOrtho>.5?uPs*uPx:uPs*uPx/max(dz,.1),1.,48.);vA=fade*fogk*uGain*pow(min(1.,5./(sz*sz)),.55);gl_PointSize=sz;}`;
+const EFS=`#version 300 es
+precision highp float;in vec3 vC;in float vA;uniform float uSph;out vec4 o;
+void main(){vec2 c=gl_PointCoord*2.-1.;float r2=dot(c,c);if(r2>1.)discard;vec3 col=vC;float a=vA;
+  if(uSph>.5){vec3 n=vec3(c.x,-c.y,sqrt(1.-r2));float l=max(dot(n,normalize(vec3(-.45,.6,.66))),0.);col*=.18+.9*l+.5*pow(max(dot(n,normalize(vec3(-.2,.3,1.))),0.),24.);}
+  else a*=(1.-r2)*(1.-r2);
+  vec3 k=col*a;if(isnan(a)||any(isnan(k))||any(isinf(k)))discard;o=vec4(min(k,vec3(50.)),a);}`;
+let EU=null,ER=null;if(hf){try{EU=prog(QV,EUPD);ER=prog(EVS,EFS)}catch(e){console.error(e)}}
+function frameOf(d){const r=Math.abs(d[1])<.9?[0,1,0]:[1,0,0];const u=V.norm(V.cross(d,r));return[u,V.cross(d,u)]}
+function newTip(p,d,acc=0){return{p:p.slice(),d:V.norm(d),age:0,life:rr(6,18),sp:rr(.28,.5),r:rr(.4,1.3),w:rr(1.2,3.6)*(rnd()<.5?1:-1),ph:rnd()*6.283,dbl:rnd()<.45,acc,prev:null,appetite:rnd()}}
+function initEmit(){if(!EU)return;tips=[];collapse=false;eCur=0;eAcc=0;
+  if(!E6||E6.h!==EH){if(E6)E6.P.forEach(x=>{gl.deleteTexture(x.t);gl.deleteFramebuffer(x.f)});E6={h:EH,P:[0,1].map(()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,EW,EH,0,gl.RGBA,gl.FLOAT,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t,f}}),cur:0}}
+  const dead=new Float32Array(EW*EH*4);for(let i=3;i<dead.length;i+=4)dead[i]=-1e9;E6.P.forEach(x=>{gl.bindTexture(gl.TEXTURE_2D,x.t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,EW,EH,gl.RGBA,gl.FLOAT,dead)});
+  cols.forEach(c=>c.mesh.del());cols=[];newColony(null)}
+function emitterPts(t){const[u,v]=frameOf(t.d);const R=S.orbit*t.r;const a=[V.add(t.p,V.add(V.mul(u,Math.cos(t.ph)*R),V.mul(v,Math.sin(t.ph)*R)))];
+  if(t.dbl)a.push(V.add(t.p,V.add(V.mul(u,-Math.cos(t.ph)*R),V.mul(v,-Math.sin(t.ph)*R))));return a}
+function burst(p,n=5){for(let i=0;i<n;i++)tips.push(newTip(p,[rnd()-.5,rnd()-.5,rnd()-.5],1.5))}
+function stepTips(dt){const target=S.tips;
+  for(const t of tips){t.age+=dt;t.acc=Math.max(0,t.acc-dt);t.prev=emitterPts(t);
+    let near=null,nd=1e9;for(const o of tips){if(o===t)continue;const d=V.len(V.sub(o.p,t.p));if(d<nd){nd=d;near=o}}
+    let steer=V.mul(field(t.p,.7),.028);
+    if(near&&nd<.9&&t.appetite<S.merge&&t.age>1.5)steer=V.add(steer,V.mul(V.norm(V.sub(near.p,t.p)),.05*S.merge));
+    else{let cr=[0,0,0];for(const o of tips){if(o===t)continue;const dv=V.sub(t.p,o.p),d=V.len(dv);if(d<1.4&&d>1e-4)cr=V.add(cr,V.mul(dv,1/(d*d)))}
+      if(V.len(cr)>0)steer=V.add(steer,V.mul(V.norm(cr),.022))}
+    for(let a=0;a<3;a++){const ex=Math.abs(t.p[a])-H[a]*.78;if(ex>0)steer[a]-=Math.sign(t.p[a])*Math.min(.25,ex*1.2/H[a]+.03)}
+    t.d=V.norm(V.add(V.mul(t.d,.972),steer));t.p=V.add(t.p,V.mul(t.d,t.sp*dt*(1+level*.8)));t.ph+=t.w*dt}
+  // merge: two tips that meet become one emitter
+  for(let i=0;i<tips.length;i++)for(let j=i+1;j<tips.length;j++){const a=tips[i],b=tips[j];if(a.dead||b.dead||a.age<1.5||b.age<1.5)continue;
+    if(V.len(V.sub(a.p,b.p))<.11){const k=a.age>=b.age?a:b,g=k===a?b:a;{const sd=V.add(a.d,b.d);k.d=V.len(sd)>.2?V.norm(sd):k.d}k.life=Math.max(k.life,k.age+(g.life-g.age)+2);k.acc=1.2;k.dbl=true;g.dead=true}}
+  tips=tips.filter(t=>!t.dead&&t.age<t.life);
+  // split: tips branch to keep the network alive
+  if(!collapse){const n=tips.length,born=[];for(const t of tips){if(n+born.length>=target*1.4)break;if(rnd()<dt*.16*Math.min(3,target/Math.max(n,1))&&t.age>1.5){const[u]=frameOf(t.d);
+      const ax=perp(t.d),a=rr(.35,.7);const c=newTip(t.p,V.add(t.d,V.mul(ax,Math.tan(a))));t.d=V.norm(V.add(t.d,V.mul(ax,-Math.tan(a*.7))));c.prev=emitterPts(c);c.r=t.r;c.dbl=t.dbl;born.push(c)}}tips.push(...born);
+    if(tips.length<target*.6&&rnd()<dt*1.5){let best=null,bd=-1;for(let k=0;k<12;k++){const c=[rr(-.85,.85)*H[0],rr(-.85,.85)*H[1],rr(-.85,.85)*H[2]];let m=1e9;for(const o of tips)m=Math.min(m,V.len(V.sub(c,o.p)));if(m>bd){bd=m;best=c}}
+      tips.push(newTip(best,[rnd()-.5,rnd()-.5,rnd()-.5]))}}
+  else if(!tips.length){if(auto){collapse=false;burst([rr(-.5,.5)*H[0],rr(-.5,.5)*H[1],rr(-.5,.5)*H[2]],4)}}}
+function emitRows(dt){const n=tips.length;if(!n)return;const avgLife=9.5*S.lifem;eAcc+=EW*EH/avgLife*dt*(1+level*.6);let rows=Math.floor(eAcc/EW);eAcc-=rows*EW;rows=Math.min(rows,8);if(!rows)return;
+  const em=[];for(const t of tips){const cur=emitterPts(t),pv=t.prev||cur;const fade=Math.min(1,t.age/.4)*Math.min(1,(t.life-t.age)/.6);cur.forEach((c,k)=>em.push({a:pv[k]||c,b:c,w:fade,acc:t.acc>0}))}
+  const D=new Float32Array(EW*4);
+  for(let r=0;r<rows;r++){for(let j=0;j<EW;j++){const e=em[(j+r*7)%em.length];const f=(r+j/EW)/rows;const o=j*4;
+      if(rnd()>e.w){D[o]=0;D[o+1]=0;D[o+2]=0;D[o+3]=-1e9;continue}const jt=.004;
+      D[o]=e.a[0]+(e.b[0]-e.a[0])*f+(rnd()-.5)*jt;D[o+1]=e.a[1]+(e.b[1]-e.a[1])*f+(rnd()-.5)*jt;D[o+2]=e.a[2]+(e.b[2]-e.a[2])*f+(rnd()-.5)*jt;D[o+3]=T-dt*(1-f)+(e.acc?1e5:0)}
+    gl.bindTexture(gl.TEXTURE_2D,E6.P[E6.cur].t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,eCur,EW,1,gl.RGBA,gl.FLOAT,D);eCur=(eCur+1)%EH}}
+// colonies: pre-grown invisible mycelium skeletons; tips travel along them and emit
+let cols=[],showSkel=false;
+function newColony(center,small=false){const s0=seed;seed=Math.floor(Math.random()*2e9)+1;const seeds=[];const nc=small?1:2;
+  for(let k=0;k<nc;k++){const c=center||[rr(-.6,.6)*H[0],rr(-.6,.6)*H[1],rr(-.6,.6)*H[2]];const n=small?4:Math.floor(rr(5,9));
+    for(let i=0;i<n;i++)seeds.push({p:c.slice(),d:V.norm([rnd()-.5,rnd()-.5,rnd()-.5]),birth:rr(0,.8),lv:0,max:small?rr(1.2,2.5):rr(3.5,7.5),fam:k})}
+  const g=grow(seeds,{budget:small?20000:90000,all:true,fuse:true,bm:.4,tm:.1});seed=s0;
+  const c={paths:g.paths.filter(p=>p.p.length>1),fus:g.fusions,max:g.maxBirth,t0:T,mesh:mesh(g.L,g.D),main:!small,next:false};cols.push(c);return c}
+function posAt(pa,bt){const b=pa.b;let lo=0,hi=b.length-1;while(hi-lo>1){const m=(lo+hi)>>1;if(b[m]<=bt)lo=m;else hi=m}
+  const f=Math.min(1,Math.max(0,(bt-b[lo])/Math.max(1e-6,b[hi]-b[lo])));const a=pa.p[lo],c=pa.p[hi];return[[a[0]+(c[0]-a[0])*f,a[1]+(c[1]-a[1])*f,a[2]+(c[2]-a[2])*f],V.sub(c,a)]}
+function manageColonies(){for(const c of cols){const g=(T-c.t0)*S.speed;if(c.main&&!c.next&&!collapse&&g>2&&(c.act||0)<(c.peak||0)*.5){c.next=true;newColony(null)}}
+  cols=cols.filter(c=>{const g=(T-c.t0)*S.speed;if(g>c.max+2&&(T-c.t0)>c.max/S.speed+18*S.lifem){c.mesh.del();return false}return true});
+  if(!collapse&&!cols.some(c=>c.main&&!c.next))newColony(null);
+  if(collapse&&!cols.length&&auto){collapse=false;newColony(null)}}
+let gTips=0;
+function emitColonies(dt){const em=[];let tot=0;gTips=0;const LW=[3,1.6,1,.55];
+  for(const c of cols){const g=(T-c.t0)*S.speed,gp=(T-dt-c.t0)*S.speed;c.act=0;
+    for(const pa of c.paths){const b0=pa.b[0],b1=pa.b[pa.b.length-1];if(b0>g||b1<gp)continue;const a=Math.max(gp,b0),bb=Math.min(g,b1);if(bb<=a)continue;if(g<b1){gTips++;c.act++}
+      const w=LW[pa.lv]*(bb-a);tot+=w;em.push({pa,a,b:bb,cw:tot})}
+    c.peak=Math.max(c.peak||0,c.act);
+    for(const f of c.fus){const ag=g-f.b;if(ag>0&&ag<.8){tot+=.5*dt*S.speed;em.push({f,cw:tot})}}}
+  if(!em.length)return;const avgLife=12*S.lifem;eAcc+=EW*EH/avgLife*dt*(1+level*.6);let rows=Math.floor(eAcc/EW);eAcc-=rows*EW;rows=Math.min(rows,8);if(!rows)return;
+  const D=new Float32Array(EW*4),OR=[1,.6,.35,.2];
+  for(let r=0;r<rows;r++){for(let j=0;j<EW;j++){const u=((r*EW+j)+Math.random())/(rows*EW)*tot;let lo=0,hi=em.length-1;while(lo<hi){const m=(lo+hi)>>1;if(em[m].cw<u)lo=m+1;else hi=m}const e=em[lo];const o=j*4;let q,acc=false;
+      if(e.f){const rv=V.mul(V.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),Math.random()*.06);q=V.add(e.f.p,rv);acc=true}
+      else{const bt=e.a+(e.b-e.a)*Math.random();const[pp,dir]=posAt(e.pa,bt);const R=S.orbit*OR[e.pa.lv];q=pp;
+        if(R>0&&V.len(dir)>0){const[uu,vv]=frameOf(V.norm(dir));let th=bt*e.pa.w+e.pa.ph;if(e.pa.dbl&&Math.random()<.5)th+=Math.PI;q=V.add(pp,V.add(V.mul(uu,Math.cos(th)*R),V.mul(vv,Math.sin(th)*R)))}}
+      const jt=.004;D[o]=q[0]+(Math.random()-.5)*jt;D[o+1]=q[1]+(Math.random()-.5)*jt;D[o+2]=q[2]+(Math.random()-.5)*jt;D[o+3]=T-dt*Math.random()+(acc?1e5:0)}
+    gl.bindTexture(gl.TEXTURE_2D,E6.P[E6.cur].t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,eCur,EW,1,gl.RGBA,gl.FLOAT,D);eCur=(eCur+1)%EH}}
+function renderEmit(dt){const decay=S.trails;manageColonies();emitColonies(dt);
+  const src=E6.P[E6.cur],dst=E6.P[1-E6.cur];gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,EW,EH);gl.useProgram(EU.p);gl.bindVertexArray(qvao);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.t);const u=EU.u;gl.uniform1i(u.uSt,0);gl.uniform1f(u.uT,T);gl.uniform1f(u.uDt,Math.min(dt,1/30));gl.uniform1f(u.uFS,S.fscale);
+  gl.uniform1f(u.uAmp,(1+scat*3)*(1+level*1.5));gl.uniform1f(u.uLifeM,S.lifem);gl.uniform3fv(u.uH,H);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);E6.cur=1-E6.cur;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,RT.s.f);gl.viewport(0,0,RT.w,RT.h);gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.SRC_ALPHA);gl.useProgram(DP.p);gl.uniform1f(DP.u.uDecay,decay);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.blendFunc(gl.ONE,gl.ONE);const v=ER.u;gl.useProgram(ER.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,dst.t);gl.uniform1i(v.uSt,0);gl.uniform1f(v.uT,T);gl.uniform1f(v.uLifeM,S.lifem);
+  gl.uniform1f(v.uGain,(1-decay)*(.05+S.parts*.22)*(.7+level*.8)*Math.sqrt(512/EH));gl.uniform1f(v.uSize,1);gl.uniform1f(v.uFog,S.fog);gl.uniform1f(v.uPs,S.psz);gl.uniform1f(v.uOrtho,ortho?1:0);gl.uniform1f(v.uPx,ortho?RT.h/(2*OH):RT.h/(2*Math.tan(.375)));gl.uniform1f(v.uSph,sph?1:0);
+  gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uV,false,VIEW);{const r=Math.hypot(...H);gl.uniform2f(v.uNF,cam.dist-r*.9,cam.dist+r*.9)}gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,EW*EH);
+  if(showBox){gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);gl.uniform4fv(MP.u.uSig,[0,0,0,0]);gl.uniform1f(MP.u.uScatter,0);gl.uniform1f(MP.u.uGain,1);drawMesh(boxM,gl.LINES,0,0,.22*(1-decay))}
+  gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0);
+  if(showSkel){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);gl.uniform4fv(MP.u.uSig,[0,0,0,0]);gl.uniform1f(MP.u.uScatter,0);gl.uniform1f(MP.u.uGain,1);gl.uniform1f(MP.u.uFog,S.fog);gl.uniform1f(MP.u.uT,T);
+    {const r=Math.hypot(...H);gl.uniform2f(MP.u.uNF,cam.dist-r*.9,cam.dist+r*.9)}for(const c of cols)drawMesh(c.mesh,gl.LINES,0,(T-c.t0)*S.speed,.35*(1-decay));gl.disable(gl.BLEND)}
+  st.textContent='v6 emitters · '+gTips+' growing tips · '+cols.length+(cols.length===1?' colony':' colonies')+(collapse?' · withdrawing':'')}
+// ---------- v7: floor volume; branch tips emit, the network's flow field carries ----------
+const EW7=512,EH7=512;let F7=null,N7=null,k7=1,k7t=1,ph7='grow',hold7=0,e7Cur=0,e7Acc=0,n7Tips=0;const rip7=[];
+const U7S=`#version 300 es
+precision highp float;precision highp sampler3D;
+in vec2 vU;uniform sampler2D uP;uniform sampler3D uA,uB;uniform vec3 uH;uniform float uT,uDt,uGrow,uK,uSpd,uAmb,uFS,uCw,uAud,uLife,uDiff;uniform vec4 uRip[4];out vec4 o;
+${NOISE}
+float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+#define PSI(X) vec3(snoise(X),snoise((X)+vec3(31.4,12.7,5.3)),snoise((X)+vec3(-17.9,41.2,-8.8)))
+void main(){vec4 P=texelFetch(uP,ivec2(gl_FragCoord.xy),0);float life=(7.+h1(gl_FragCoord.xy*.61)*8.)*uLife,age=uT-P.w;if(age<0.||age>life){o=P;return;}
+  vec3 p=P.xyz;vec3 uvw=(p+uH)/(2.*uH);vec4 A=texture(uA,uvw),B=texture(uB,uvw);
+  float r=length(A.xyz),w=max(B.w*uCw,.015),born=smoothstep(0.,.6,uGrow-A.w)*uK;
+  float loyal=1.-smoothstep(life*.22,life*.7,age)*uDiff;float ch=exp(-(r*r)/(w*w)),cap=born*loyal*smoothstep(w*3.+.3,w*.8,r);
+  vec3 q=p/uFS*.7+vec3(0.,uT*.02,uT*.015);const float e=.08;vec3 ox=vec3(e,0.,0.),oy=vec3(0.,e,0.),oz=vec3(0.,0.,e);
+  vec3 gx=PSI(q+ox)-PSI(q-ox),gy=PSI(q+oy)-PSI(q-oy),gz=PSI(q+oz)-PSI(q-oz);vec3 cn=vec3(gy.z-gz.y,gz.x-gx.z,gx.y-gy.x)/(2.*e);
+  vec3 v=B.xyz*uSpd*ch*cap*(1.+uAud)+A.xyz/max(r,1e-4)*clamp(r-w*.4,0.,.3)*1.2*cap+cn*uAmb*(1.-.85*cap*ch)*(.35+.65*(1.-loyal*born))*(1.+uAud*1.5);
+  for(int i=0;i<4;i++){if(uRip[i].y<=0.)continue;vec2 d=p.xz-uRip[i].xz;float L=length(d),k=(L-uRip[i].w)/.18;v.xz+=d/(L+.01)*exp(-k*k)*.3*uRip[i].y;}
+  v-=sign(p)*max(abs(p)-uH*.95,0.)*2.;o=vec4(p+v*uDt,P.w);}`;
+const V7S=`#version 300 es
+precision highp float;
+uniform sampler2D uP;uniform mat4 uVP,uV;uniform int uW;uniform float uT,uLife,uGain,uPs,uPx,uOrtho,uFog;uniform vec2 uNF;uniform vec4 uRip[4];out vec3 vC;out float vA;
+float h1(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){int id=gl_VertexID;ivec2 t=ivec2(id%uW,id/uW);vec4 P=texelFetch(uP,t,0);float life=(7.+h1((vec2(t)+.5)*.61)*8.)*uLife,age=uT-P.w;
+  if(age<0.||age>life){gl_Position=vec4(9.,9.,9.,1.);vA=0.;vC=vec3(0.);gl_PointSize=1.;return;}
+  vec3 p=P.xyz;vec4 vp=uV*vec4(p,1.);gl_Position=uVP*vec4(p,1.);float dz=-vp.z;float fogk=mix(1.,.25,smoothstep(uNF.x,uNF.y,dz)*uFog);
+  float sz=clamp(uOrtho>.5?uPs*uPx:uPs*uPx/max(dz,.1),1.5,72.);float rg=0.;
+  for(int i=0;i<4;i++){if(uRip[i].y<=0.)continue;float k=(length(p.xz-uRip[i].xz)-uRip[i].w)/.14;rg+=exp(-k*k)*uRip[i].y;}
+  vC=mix(vec3(1.),vec3(.31,.55,1.)*1.6,clamp(rg,0.,1.));vA=smoothstep(0.,.5,age)*(1.-smoothstep(life*.55,life,age))*fogk*uGain*pow(min(1.,12./(sz*sz)),.85);gl_PointSize=sz;}`;
+const F7S=`#version 300 es
+precision highp float;in vec3 vC;in float vA;out vec4 o;
+void main(){vec2 c=gl_PointCoord*2.-1.;float r2=dot(c,c);if(r2>1.)discard;float a=vA*exp(-r2*2.6);vec3 k=vC*a;if(isnan(a)||any(isnan(k)))discard;o=vec4(min(k,vec3(50.)),a);}`;
+let U7=null,P7=null;if(hf){try{U7=prog(QV,U7S);P7=prog(V7S,F7S)}catch(e){console.error(e)}}
+// --- the network (3D): even nodes -> relative-neighbour links -> flow volumes from the sources -> smooth bowed curves
+const rotAx=(v,k,a)=>{const c=Math.cos(a),s=Math.sin(a);return V.add(V.add(V.mul(v,c),V.mul(V.cross(k,v),s)),V.mul(k,V.dot(k,v)*(1-c)))};
+function nodes7(n){const L=[H[0]-.45,H[1]-.25,H[2]-.45],rad=Math.cbrt(8*L[0]*L[1]*L[2]/n)*.82,P=[];
+  for(let t=0;t<n*80&&P.length<n;t++){const c=[rr(-L[0],L[0]),rr(-L[1],L[1]),rr(-L[2],L[2])];if(P.every(q=>V.len(V.sub(q,c))>rad))P.push(c)}return P}
+function rng7(P){const E=[],d=(a,b)=>V.len(V.sub(P[a],P[b]));for(let a=0;a<P.length;a++)for(let b=a+1;b<P.length;b++){const ab=d(a,b);let ok=true;
+  for(let c=0;c<P.length&&ok;c++){if(c!==a&&c!==b&&Math.max(d(a,c),d(b,c))<ab)ok=false}if(ok)E.push([a,b])}return E}
+function bez7(a,t0,b,t1,L){const c1=V.add(a,V.mul(t0,L*.38)),c2=V.sub(b,V.mul(t1,L*.38)),n=Math.max(4,Math.ceil(L*1.15/.03)),out=[];
+  for(let i=0;i<=n;i++){const t=i/n,u=1-t;out.push(V.add(V.add(V.mul(a,u*u*u),V.mul(c1,3*u*u*t)),V.add(V.mul(c2,3*u*t*t),V.mul(b,t*t*t))))}return out}
+// curve: births from one end (b0) or both ends (two fronts that meet); inward = direction the flow takes toward the sources
+function curve7(N,pts,b0,b1,wt,both,endEmit){const s=[0];for(let i=1;i<pts.length;i++)s.push(s[i-1]+V.len(V.sub(pts[i],pts[i-1])));const L=s[s.length-1],Vv=N.V;
+  const C={pts,b:[],inw:[],wt};let meet=-1;
+  for(let i=0;i<pts.length;i++){const fa=b0+s[i]/Vv,fb=both?b1+(L-s[i])/Vv:1e9;C.b.push(Math.min(fa,fb));
+    const f=V.norm(V.sub(pts[Math.min(i+1,pts.length-1)],pts[Math.max(i-1,0)]));C.inw.push(fa<=fb?V.mul(f,-1):f);if(both&&meet<0&&fb<fa)meet=i}
+  N.C.push(C);N.maxB=Math.max(N.maxB,...C.b);
+  if(both&&meet>0)N.Em.push({p:pts[meet],b:C.b[meet],w:1.4});else if(endEmit)N.Em.push({p:pts[pts.length-1],b:C.b[C.b.length-1],w:1.1})}
+function build7(){seed=Math.floor(Math.random()*2e9)+1;initNoise();const N={P:nodes7(S.n7),C:[],Em:[],maxB:0,V:.32*S.speed};const P=N.P,n=P.length;
+  const E=rng7(P),adj=P.map(()=>[]);E.forEach(([a,b])=>{const w=V.len(V.sub(P[a],P[b]));adj[a].push([b,w]);adj[b].push([a,w])});
+  const src=[];for(let k=0;k<(n>18?2:1);k++){const c=[rr(-1.2,1.2),0,rr(-1.2,1.2)];let bi=0,bd=1e9;P.forEach((q,i)=>{const d=V.len(V.sub(q,c));if(d<bd&&!src.includes(i)){bd=d;bi=i}});src.push(bi)}
+  const dist=new Array(n).fill(Infinity),par=new Array(n).fill(-1),done=new Array(n).fill(false);src.forEach(i=>dist[i]=0);
+  for(;;){let u=-1,b=Infinity;for(let i=0;i<n;i++)if(!done[i]&&dist[i]<b){b=dist[i];u=i}if(u<0)break;done[u]=true;for(const[v,w]of adj[u])if(dist[u]+w<dist[v]){dist[v]=dist[u]+w;par[v]=u}}
+  const flux=new Array(n).fill(1);[...Array(n).keys()].sort((a,b)=>dist[b]-dist[a]).forEach(v=>{if(par[v]>=0)flux[par[v]]+=flux[v]});const fmax=Math.max(...flux);
+  const fdir=P.map((q,v)=>par[v]>=0?V.norm(V.sub(q,P[par[v]])):null);
+  for(const[a0,b0]of E){let a=a0,b=b0;const tree=par[b]===a||par[a]===b;if(par[a]===b){a=b0;b=a0}
+    const L=V.len(V.sub(P[b],P[a])),du=V.norm(V.sub(P[b],P[a])),ax=V.norm(V.cross(du,[rnd()-.5,rnd()-.5,rnd()-.5])),bow=rr(.1,.24);
+    const t0=fdir[a]?V.norm(V.add(V.mul(du,.72),V.mul(fdir[a],.28))):du;
+    curve7(N,bez7(P[a],rotAx(t0,ax,bow),P[b],rotAx(du,ax,-bow*.8),L),dist[a]/N.V,dist[b]/N.V,tree?.3+.7*Math.sqrt(flux[b]/fmax):.24,!tree,tree&&flux[b]===1)}
+  P.forEach((q,v)=>{if(src.includes(v))return;if(flux[v]<=2){const k=rnd()<.6?2:1;for(let i=0;i<k;i++){const d0=V.norm(rotAx(fdir[v]||[1,0,0],perp(fdir[v]||[1,0,0]),rr(-.9,.9))),L=rr(.35,.85),e=V.add(q,V.mul(d0,L));
+      if(e.some((x,j)=>Math.abs(x)>H[j]-.15))continue;curve7(N,bez7(q,d0,e,V.norm(rotAx(d0,perp(d0),rr(-.5,.5))),L),dist[v]/N.V,0,.18,false,true)}}
+    N.Em.push({p:q,b:dist[v]/N.V,w:1})});
+  N.adj=adj;N.dist=dist;N7=N;bake7()}
+function bake7(){const N=N7,cs=.1,nx=Math.round(2*H[0]/cs),ny=Math.max(4,Math.round(2*H[1]/cs)),nz=Math.round(2*H[2]/cs);
+  const pts=[],inw=[],bir=[],wid=[];N.C.forEach(C=>C.pts.forEach((q,i)=>{pts.push(q);inw.push(C.inw[i]);bir.push(C.b[i]);wid.push(.035+.11*C.wt)}));
+  const bs=.35,gx=Math.ceil(2*H[0]/bs)+1,gy=Math.ceil(2*H[1]/bs)+1,gz=Math.ceil(2*H[2]/bs)+1,G=Array.from({length:gx*gy*gz},()=>[]);
+  const gi=(x,y,z)=>(Math.min(gz-1,Math.max(0,z))*gy+Math.min(gy-1,Math.max(0,y)))*gx+Math.min(gx-1,Math.max(0,x)),bc=q=>[Math.floor((q[0]+H[0])/bs),Math.floor((q[1]+H[1])/bs),Math.floor((q[2]+H[2])/bs)];
+  pts.forEach((q,i)=>{const c=bc(q);G[gi(c[0],c[1],c[2])].push(i)});const coarse=[];for(let i=0;i<pts.length;i+=3)coarse.push(i);
+  const A=new Float32Array(nx*ny*nz*4),B=new Float32Array(nx*ny*nz*4);
+  for(let z=0;z<nz;z++)for(let y=0;y<ny;y++)for(let x=0;x<nx;x++){const c=[-H[0]+(x+.5)*2*H[0]/nx,-H[1]+(y+.5)*2*H[1]/ny,-H[2]+(z+.5)*2*H[2]/nz],b=bc(c);let best=-1,bd=Infinity;
+    for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++)for(let i=-1;i<=1;i++){const X=b[0]+i,Y=b[1]+j,Z=b[2]+k;if(X<0||Y<0||Z<0||X>=gx||Y>=gy||Z>=gz)continue;for(const m of G[(Z*gy+Y)*gx+X]){const q=pts[m],dx=q[0]-c[0],dy=q[1]-c[1],dz=q[2]-c[2],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=m}}}
+    if(best<0||bd>bs*bs)for(const m of coarse){const q=pts[m],dx=q[0]-c[0],dy=q[1]-c[1],dz=q[2]-c[2],d=dx*dx+dy*dy+dz*dz;if(d<bd){bd=d;best=m}}
+    const o=((z*ny+y)*nx+x)*4,q=pts[best];A[o]=q[0]-c[0];A[o+1]=q[1]-c[1];A[o+2]=q[2]-c[2];A[o+3]=bir[best];B[o]=inw[best][0];B[o+1]=inw[best][1];B[o+2]=inw[best][2];B[o+3]=wid[best]}
+  if(N.tA){gl.deleteTexture(N.tA);gl.deleteTexture(N.tB)}N.tA=tex3(A,nx,ny,nz);N.tB=tex3(B,nx,ny,nz)}
+function touch7(p){if(!N7)return;const N=N7,P=N.P,q=[p[0],rr(-.3,.3)*H[1],p[2]];const born=P.map((c,i)=>i).filter(i=>N.dist[i]/N.V<=growT);if(!born.length)return;
+  born.sort((a,b)=>V.len(V.sub(P[a],q))-V.len(V.sub(P[b],q)));
+  for(const i of born.slice(0,2)){const L=V.len(V.sub(P[i],q));if(L>3.4)continue;const du=V.norm(V.sub(P[i],q)),ax=V.norm(V.cross(du,[0,1,0])),bow=rr(.1,.22);
+    curve7(N,bez7(q,rotAx(du,ax,bow),P[i],rotAx(du,ax,-bow*.8),L),growT,0,.35,false,false)}
+  N.Em.push({p:q,b:growT,w:1.6});P.push(q);N.dist.push(growT*N.V);bake7();rip7.push({p:[p[0],0,p[2]],t:0});if(rip7.length>4)rip7.shift()}
+function init7(){if(!U7)return;if(!F7){const d=new Float32Array(EW7*EH7*4);for(let i=3;i<d.length;i+=4)d[i]=-1e9;F7={P:[0,1].map(()=>btex(EW7,EH7,d)),cur:0}}
+  if(N7&&N7.tA){gl.deleteTexture(N7.tA);gl.deleteTexture(N7.tB)}N7=null;build7();growT=0;k7=1;k7t=1;ph7='grow';hold7=0}
+// emitters: growing tips (strong), branch ends and meeting points (steady), nodes (soft)
+function emit7(dt){if(k7t<.5)return;const N=N7,g=growT,gp=growT-dt,em=[];let tot=0;n7Tips=0;
+  for(const C of N.C){const b0=C.b[0],b1=Math.max(...[C.b[C.b.length-1],C.b[0]]);if(C._lo===undefined){C._lo=Math.min(...C.b);C._hi=Math.max(...C.b)}
+    if(C._lo>g||C._hi<gp)continue;for(let i=1;i<C.pts.length;i++){const a=C.b[i-1],b=C.b[i];if((a<=g&&b>g)||(b<=g&&a>g)){tot+=2;em.push({p:C.pts[i],cw:tot});n7Tips++}}}
+  for(const e of N.Em)if(e.b<=g){tot+=e.w;em.push({p:e.p,cw:tot})}
+  if(!em.length)return;e7Acc+=EW7*EH7/(11*S.lifem)*dt*(1+level*.5);let rows=Math.floor(e7Acc/EW7);e7Acc-=rows*EW7;rows=Math.min(rows,10);const D=new Float32Array(EW7*4);
+  for(let r=0;r<rows;r++){for(let j=0;j<EW7;j++){const u=Math.random()*tot;let lo=0,hi=em.length-1;while(lo<hi){const m=(lo+hi)>>1;if(em[m].cw<u)lo=m+1;else hi=m}
+      const q=em[lo].p,o=j*4,rv=V.mul(V.norm([Math.random()-.5,Math.random()-.5,Math.random()-.5]),Math.random()*.05);D[o]=q[0]+rv[0];D[o+1]=q[1]+rv[1];D[o+2]=q[2]+rv[2];D[o+3]=T-dt*Math.random()}
+    gl.bindTexture(gl.TEXTURE_2D,F7.P[F7.cur].t);gl.texSubImage2D(gl.TEXTURE_2D,0,0,e7Cur,EW7,1,gl.RGBA,gl.FLOAT,D);e7Cur=(e7Cur+1)%EH7}}
+function cycle7(dt){growT+=dt;if(ph7==='grow'&&growT>N7.maxB+1){ph7='hold';hold7=0}
+  if(ph7==='hold'){hold7+=dt;if(auto&&hold7>25){ph7='release';k7t=0;hold7=0}}
+  if(ph7==='release'){hold7+=dt;if(hold7>9&&auto){init7()}}
+  k7+=(k7t-k7)*(1-Math.exp(-dt*(k7t<k7?.4:1.2)));
+  st.textContent='v7 floor network · '+{grow:'growing',hold:'holding',release:'releasing'}[ph7]+' · '+n7Tips+' growing tips'}
+function render7(dt){const u=U7.u,decay=S.trails;emit7(dt);rip7.forEach(r=>r.t+=dt);const RV=new Float32Array(16);rip7.forEach((r,i)=>RV.set([r.p[0],Math.max(0,1-r.t/3.5),r.p[2],r.t*1.1],i*4));
+  const src=F7.P[F7.cur],dst=F7.P[1-F7.cur];gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,EW7,EH7);gl.useProgram(U7.p);gl.bindVertexArray(qvao);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.t);gl.uniform1i(u.uP,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,N7.tA);gl.uniform1i(u.uA,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,N7.tB);gl.uniform1i(u.uB,2);
+  gl.uniform3fv(u.uH,H);gl.uniform1f(u.uT,T);gl.uniform1f(u.uDt,Math.min(dt,1/30));gl.uniform1f(u.uGrow,growT);gl.uniform1f(u.uK,k7*(1-scat));gl.uniform1f(u.uSpd,S.fsp);gl.uniform1f(u.uAmb,.07*(1+scat*3));
+  gl.uniform1f(u.uFS,S.fscale);gl.uniform1f(u.uCw,S.cw);gl.uniform1f(u.uAud,level);gl.uniform1f(u.uLife,S.lifem);gl.uniform1f(u.uDiff,S.diff7);gl.uniform4fv(u.uRip,RV);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);F7.cur=1-F7.cur;
+  gl.bindFramebuffer(gl.FRAMEBUFFER,RT.s.f);gl.viewport(0,0,RT.w,RT.h);gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.SRC_ALPHA);gl.useProgram(DP.p);gl.uniform1f(DP.u.uDecay,decay);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.blendFunc(gl.ONE,gl.ONE);const v=P7.u;gl.useProgram(P7.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,dst.t);gl.uniform1i(v.uP,0);gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uV,false,VIEW);
+  gl.uniform1i(v.uW,EW7);gl.uniform1f(v.uT,T);gl.uniform1f(v.uLife,S.lifem);gl.uniform1f(v.uGain,(1-decay)*(.03+S.parts*.1)*(.75+level*.6));gl.uniform1f(v.uPs,S.psz7);gl.uniform1f(v.uOrtho,ortho?1:0);gl.uniform1f(v.uFog,S.fog);
+  gl.uniform1f(v.uPx,ortho?RT.h/(2*OH):RT.h/(2*Math.tan(.375)));{const r=Math.hypot(...H);gl.uniform2f(v.uNF,cam.dist-r*.9,cam.dist+r*.9)}gl.uniform4fv(v.uRip,RV);gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,EW7*EH7);
+  if(showBox){gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);gl.uniform4fv(MP.u.uSig,[0,0,0,0]);gl.uniform1f(MP.u.uScatter,0);gl.uniform1f(MP.u.uGain,1);drawMesh(boxM,gl.LINES,0,0,.22*(1-decay))}
+  gl.disable(gl.BLEND);gl.activeTexture(gl.TEXTURE0)}
+// ---------- v8: v2's look, adaptive behaviour ----------
+// the v2 network (traced links, hyphae, flowers) where every link has a live state: grows, strengthens with use, fades and retracts
+let N8=null,idleT8=0,expT8=0,ksT8=[],sig8=[];
+const V8S=`#version 300 es
+precision highp float;
+in vec3 aPos;in vec4 aD;in vec4 aE;
+uniform mat4 uVP,uV;uniform float uT,uScatter,uFog,uGain,uPt,uPx,uDim;uniform vec2 uNF,uOff;uniform vec4 uSig;uniform sampler2D uES,uEG,uNS;
+out vec3 vC;out float vA;
+${NOISE}
+void main(){float lv=aD.y,sd=aD.z,kind=aD.w;int id=int(floor(aE.x+.5));float s=aE.y,del=aE.z,cp=aE.w;
+  float vis,age,w,G;
+  if(id>=0){vec4 st=texelFetch(uES,ivec2(id,0),0),g=texelFetch(uEG,ivec2(id,0),0);float T=g.z;float fr=max(st.x-s,st.y-(T-s));w=st.z;
+    float dd=abs(g.w),sa=g.w>=0.?s:T-s,dead=dd>0.?smoothstep(0.,.1,sa+max(del,0.)-dd):1.;
+    if(del<0.){vis=smoothstep(-.02,.05,fr)*dead;age=fr;}else{float ha=st.w-del;vis=step(0.,fr)*smoothstep(-.02,.05,ha)*smoothstep(.08,.3,w)*dead;age=ha;}
+    G=min(g.x+s,g.y+T-s)+max(del,0.);}
+  else{vec4 ns=texelFetch(uNS,ivec2(-id-1,0),0);float ha=ns.x-max(del,0.);vis=smoothstep(-.02,.05,ha);age=ha;w=1.;G=ns.w+max(del,0.);if(kind>.5&&del<0.){lv*=1.+ns.y*.9+ns.z*1.5;}}
+  vec3 p=aPos;if(uScatter>.001){vec3 q=p*1.3+vec3(0.,0.,uT*.12)+sd*3.;p+=vec3(snoise(q),snoise(q+17.1),snoise(q+31.7))*uScatter*.5;}
+  vec4 vp=uV*vec4(p,1.);gl_Position=uVP*vec4(p,1.);gl_Position.xy+=uOff*gl_Position.w;float dz=-vp.z;float fogk=mix(1.,.12,smoothstep(uNF.x,uNF.y,dz)*uFog);
+  float lb=lv<.5?.3+.55*w:lv<1.5?.55:lv<2.2?.34:lv<2.7?.5:.3;if(kind>.5)lb=1.;
+  float cpa=cp<.5?1.:cp<2.5?smoothstep(.22,.5,w):smoothstep(.55,.85,w);
+  float tip=exp(-max(age,0.)*3.)*1.2;vec3 acc=vec3(.31,.55,1.);float sg=0.;
+  for(int k=0;k<3;k++){float f=uSig[k];if(f>0.){float q=(G-f)/.35;sg+=exp(-q*q)*(1.-.3*float(k));}}
+  vec3 col=vec3(1.)*(lb+tip)+mix(vec3(1.),acc,.65)*sg*uSig.w*1.8;
+  if(id<0&&kind>.5){vec4 ns=texelFetch(uNS,ivec2(-id-1,0),0);col+=acc*ns.z*2.;}
+  vC=col;vA=vis*cpa*fogk*uGain*uDim;
+  gl_PointSize=kind>.5?clamp(uPx*.04*lv/max(dz,.1),1.,30.)*vis:1.;}`;
+let P8=null;try{P8=prog(V8S,FS)}catch(e){console.error(e)}
+const L8e=gl.getAttribLocation(P8?P8.p:MP.p,'aE');
+function etex(w,d){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,w,1,0,gl.RGBA,gl.FLOAT,d);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t}
+function mesh8(pos,dat,E){const vao=gl.createVertexArray();gl.bindVertexArray(vao);const bs=[pos,dat,E].map((arr,i)=>{const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);
+  const loc=i===0?0:i===1?1:L8e;gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,i===0?3:4,gl.FLOAT,false,0,0);return b});gl.bindVertexArray(null);return{vao,n:pos.length/3,del(){bs.forEach(b=>gl.deleteBuffer(b));gl.deleteVertexArray(vao)}}}
+function init8(){if(!P8)return;if(N8){N8.lm.del();N8.dm.del();[N8.tES,N8.tEG,N8.tNS].forEach(t=>gl.deleteTexture(t))}
+  seed=curSeed||seed;initNoise();const c0=S.conn;S.conn=1;const nt=buildNet();S.conn=c0;const n2=nt.v2,tr=n2.tr,A=n2.A,N=n2.N;
+  // keystones: six hubs spread far apart
+  const ks=[0];while(ks.length<Math.min(6,N)){let bi=-1,bd=-1;for(let i=0;i<N;i++){if(ks.includes(i))continue;const m=Math.min(...ks.map(k=>V.len(V.sub(n2.hubs[k],n2.hubs[i]))));if(m>bd){bd=m;bi=i}}ks.push(bi)}
+  // lines: links rebuilt as five close strands, then the hyphae/twigs/flowers from the v2 build
+  const Lp=[],Dp=[],Ep=[];const OFF=[0,.006,-.006,.013,-.013];
+  tr.forEach((e,ei)=>{const sd=rnd();for(let i=0;i<e.pts.length-1;i++){const p=e.pts[i],np=e.pts[i+1],d=V.norm(V.sub(np,p)),ax=V.norm(V.cross(d,Math.abs(d[1])<.9?[0,1,0]:[1,0,0]));
+    OFF.forEach((o,cp)=>{const a=V.mul(ax,o);Lp.push(p[0]+a[0],p[1]+a[1],p[2]+a[2],np[0]+a[0],np[1]+a[1],np[2]+a[2]);Dp.push(0,0,sd,0,0,0,sd,0);Ep.push(ei,e.s[i],-1,cp,ei,e.s[i+1],-1,cp)})}});
+  const nv=nt.L.length/3;for(let v=n2.nE;v<nv;v++){const an=n2.AN[v];if(an<0)continue;const b=nt.D[v*4],h=A.H[an];
+    Lp.push(nt.L[v*3],nt.L[v*3+1],nt.L[v*3+2]);Dp.push(nt.D[v*4],nt.D[v*4+1],nt.D[v*4+2],nt.D[v*4+3]);Ep.push(h>=0?-(h+1):A.E[an],h>=0?0:A.S[an],Math.max(0,b-A.B[an]),0)}
+  const Pp=[],PDp=[],PEp=[];for(let i=0;i<N;i++){const h=n2.hubs[i];Pp.push(...h);PDp.push(0,ks.includes(i)?3.4:2.4,rnd(),1);PEp.push(-(i+1),0,-1,0)}
+  const np=nt.PT.length/3;for(let k=N;k<np;k++){const an=n2.PA[k-N];if(an===undefined||an<0)continue;const h=A.H[an],b=nt.PD[k*4];
+    Pp.push(nt.PT[k*3],nt.PT[k*3+1],nt.PT[k*3+2]);PDp.push(nt.PD[k*4],nt.PD[k*4+1],nt.PD[k*4+2],1);PEp.push(h>=0?-(h+1):A.E[an],h>=0?0:A.S[an],Math.max(0,b-A.B[an]),0)}
+  const md=new Float32Array(tr.length);for(let v=0;v<Ep.length/4;v++){const id=Ep[v*4];if(id>=0&&Ep[v*4+2]>=0)md[id]=Math.max(md[id],Ep[v*4+2])}
+  const E=tr.map((e,i)=>({a:e.a,b:e.b,T:e.T,ga:0,gb:0,w:0,h:0,state:'off',from:e.a,age:0,life:0,df:0,md:md[i]}));const adj=n2.hubs.map(()=>[]);E.forEach((e,i)=>{adj[e.a].push(i);adj[e.b].push(i)});
+  N8={net:nt,n2,ks,E,adj,nodes:n2.hubs.map((_,i)=>({x:ks.includes(i)?.01:-1,hit:0,G:1e4})),lm:mesh8(new Float32Array(Lp),new Float32Array(Dp),new Float32Array(Ep)),dm:mesh8(new Float32Array(Pp),new Float32Array(PDp),new Float32Array(PEp)),
+    tES:etex(E.length,null),tEG:etex(E.length,null),tNS:etex(N,null),EG:new Float32Array(E.length*4).fill(1e4),raw:{Lp,Dp,Ep,Pp,PDp,PEp}};
+  E.forEach((e,i)=>N8.EG[i*4+2]=e.T);sig8=[];idleT8=0;expT8=0;ksT8=[]}
+const nodeOn8=i=>N8.ks.includes(i)||N8.adj[i].some(k=>{const e=N8.E[k];return e.state==='on'||e.state==='die'||(e.state==='grow'&&e.from===i)});
+function explore8(near){const c=N8.E.filter(e=>e.state==='off'&&(nodeOn8(e.a)||nodeOn8(e.b))&&(near===undefined||e.a===near||e.b===near));if(!c.length)return;
+  const e=c[Math.floor(Math.random()*c.length)];e.state='grow';e.w=.2;e.h=0;e.from=nodeOn8(e.a)?e.a:e.b;if(e.from===e.a)e.ga=Math.max(e.ga,0);else e.gb=Math.max(e.gb,0)}
+function dijk8(src,cost){const n=N8.nodes.length,d=new Array(n).fill(Infinity),pv=new Array(n).fill(-1),done=new Array(n).fill(false);d[src]=0;
+  for(;;){let u=-1,b=Infinity;for(let i=0;i<n;i++)if(!done[i]&&d[i]<b){b=d[i];u=i}if(u<0)break;done[u]=true;for(const k of N8.adj[u]){const e=N8.E[k];if(e.state!=='on')continue;const v=e.a===u?e.b:e.a,c=cost(e);if(d[u]+c<d[v]){d[v]=d[u]+c;pv[v]=k}}}return{d,pv}}
+// a signal sets the distance field the shader's blue wave runs along; it reinforces every link it passes
+function signal8(type,src,dst,gain){const E=N8.E,EG=N8.EG;let passes=[];
+  if(type==='flood'){const{d}=dijk8(src,e=>e.T);E.forEach((e,k)=>{const on=e.state==='on';EG[k*4]=on?d[e.a]:1e4;EG[k*4+1]=on?d[e.b]:1e4;if(on&&isFinite(d[e.a]))passes.push([k,Math.min(d[e.a],d[e.b])+e.T*.5,.03])});N8.nodes.forEach((n,i)=>n.G=isFinite(d[i])?d[i]:1e4)}
+  else{const{d,pv}=dijk8(src,e=>e.T/(.15+e.w));if(!isFinite(d[dst]))return false;for(let k=0;k<E.length;k++){EG[k*4]=1e4;EG[k*4+1]=1e4}N8.nodes.forEach(n=>n.G=1e4);
+    let v=dst;const chain=[];while(v!==src){const k=pv[v],e=E[k],u=e.a===v?e.b:e.a;chain.push([k,u]);v=u}chain.reverse();let off=0;N8.nodes[src].G=0;
+    for(const[k,u]of chain){const e=E[k];if(u===e.a){EG[k*4]=off;EG[k*4+1]=1e4}else{EG[k*4+1]=off;EG[k*4]=1e4}passes.push([k,off+e.T*.5,gain>.8?.35:.24]);off+=e.T;N8.nodes[u===e.a?e.b:e.a].G=off}}
+  sig8=[{t0:T,gain,passes}];return true}
+function touch8(p){const P=N8.n2.hubs;const dxz=(q)=>Math.hypot(q[0]-p[0],q[2]-p[2]);let best=0,bd=1e9;P.forEach((q,i)=>{if(N8.nodes[i].x>0&&dxz(q)<bd){bd=dxz(q);best=i}});
+  const ki=N8.ks.find(k=>dxz(P[k])<.6);
+  if(ki!==undefined){N8.nodes[ki].hit=1;ksT8=ksT8.filter(t=>T-t.t<5&&t.k!==ki);const o=ksT8.pop();if(o&&signal8('path',o.k,ki,1))ksT8=[];else{signal8('flood',ki,0,1);ksT8.push({k:ki,t:T})}return}
+  signal8('flood',best,0,.8);explore8(best);explore8(best)}
+function sim8(dt){const E=N8.E,dec=Math.log(2)/S.half8,rate=S.speed;
+  for(const e of E){if(e.state==='grow'){if(e.from===e.a)e.ga+=dt*rate;else e.gb+=dt*rate;if(e.ga+e.gb>=e.T){e.state='on';e.age=0;e.life=0;if(e.from===e.a)e.ga=e.T;else e.gb=e.T}}
+    else if(e.state==='on'){e.w-=e.w*dec*dt;e.h=Math.min(8,e.h+dt*rate);if(e.w<.07)e.state='shrink';
+      if(VER===9){e.age+=dt;if(!e.life)e.life=S.life9*rr(.6,1.4);if(e.age>e.life){e.state='die';e.df=0}}}
+    else if(e.state==='die'){e.df+=dt*rate*1.1;if(e.df>e.T+e.md+.3){e.state='off';e.ga=0;e.gb=0;e.w=0;e.h=0;e.df=0;e.age=0;e.life=0}}
+    else if(e.state==='shrink'){e.h=Math.max(-1,e.h-dt*3);if(e.h<=0){const m=Math.max(e.ga,e.gb);e.ga=Math.max(0,e.ga-dt*rate*1.4);e.gb=Math.max(0,e.gb-dt*rate*1.4);if(e.ga<=0&&e.gb<=0){e.state='off';e.w=0;e.age=0;e.life=0}}}}
+  N8.nodes.forEach((n,i)=>{const on=nodeOn8(i)&&(N8.ks.includes(i)||N8.adj[i].some(k=>{const e=E[k];return(e.a===i&&e.ga>=e.T-.01)||(e.b===i&&e.gb>=e.T-.01)||(e.from===i&&e.state!=='off')}));n.x=on?Math.min(10,Math.max(n.x,0)+dt):Math.max(-1,n.x-dt*2);n.hit=Math.max(0,n.hit-dt*.5)});
+  const on=E.filter(e=>e.state==='on'||e.state==='grow').length;expT8-=dt;if(expT8<=0){expT8=on<N8.nodes.length*1.1?.5:rr(1.5,3);explore8()}
+  idleT8-=dt;if(idleT8<=0){idleT8=rr(1.1,2.2)/Math.max(.05,S.traf);const pick=()=>Math.random()<.6?N8.ks[Math.floor(Math.random()*N8.ks.length)]:Math.floor(Math.random()*N8.nodes.length);
+    for(let t=0;t<6;t++){const a=pick(),b=pick();if(a!==b&&signal8('path',a,b,.5))break}}
+  for(const sg of sig8){const f=(T-sg.t0)*1.6;sg.passes=sg.passes.filter(([k,at,amt])=>{if(f<at)return true;const e=E[k];if(e.state==='on')e.w=Math.min(1,e.w+amt);return false})}}
+function render8(dt){sim8(dt);const E=N8.E,ES=new Float32Array(E.length*4);E.forEach((e,i)=>ES.set([e.ga,e.gb,e.w,e.h],i*4));const NS=new Float32Array(N8.nodes.length*4);N8.nodes.forEach((n,i)=>NS.set([n.x,N8.ks.includes(i)?1:0,n.hit,n.G],i*4));
+  gl.bindTexture(gl.TEXTURE_2D,N8.tES);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,E.length,1,gl.RGBA,gl.FLOAT,ES);E.forEach((e,i)=>{N8.EG[i*4+3]=e.state==='die'?(e.from===e.a?1:-1)*(e.df+.001):0});gl.bindTexture(gl.TEXTURE_2D,N8.tEG);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,E.length,1,gl.RGBA,gl.FLOAT,N8.EG);
+  gl.bindTexture(gl.TEXTURE_2D,N8.tNS);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,N8.nodes.length,1,gl.RGBA,gl.FLOAT,NS);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,RT.msf);gl.viewport(0,0,RT.w,RT.h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+  if(showBox){gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);gl.uniform4fv(MP.u.uSig,[0,0,0,0]);gl.uniform1f(MP.u.uScatter,0);gl.uniform1f(MP.u.uGain,1);drawMesh(boxM,gl.LINES,0,0,.18)}
+  const u=P8.u;gl.useProgram(P8.p);gl.uniformMatrix4fv(u.uVP,false,VP);gl.uniformMatrix4fv(u.uV,false,VIEW);gl.uniform1f(u.uT,T);gl.uniform1f(u.uScatter,scat);gl.uniform1f(u.uFog,S.fog);gl.uniform1f(u.uGain,.55+level*.9);gl.uniform1f(u.uPx,RT.h*(VER===9?Math.sqrt(S.lw):1));gl.uniform1f(u.uDim,1);
+  {const r=Math.hypot(...H);gl.uniform2f(u.uNF,cam.dist-r*.9,cam.dist+r*.9)}const sg=sig8[0];const st2=sg?T-sg.t0:-1;gl.uniform4fv(u.uSig,st2>=0?[st2*1.6,st2*1.6-1.8,st2*1.6-3.6,Math.exp(-st2*.07)*sg.gain]:[0,0,0,0]);
+  [[N8.tES,'uES'],[N8.tEG,'uEG'],[N8.tNS,'uNS']].forEach(([t,nm],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(u[nm],i)});
+  const lw=VER===9?S.lw:1,offs=[[0,0]];if(lw>1.05){const r=(lw-1)/2,n=lw>2.5?8:4;for(let i=0;i<n;i++){const a=i/n*6.283;offs.push([Math.cos(a)*r,Math.sin(a)*r])}if(lw>4){for(let i=0;i<8;i++){const a=(i+.5)/8*6.283;offs.push([Math.cos(a)*r*.5,Math.sin(a)*r*.5])}}}
+  const g0=(.55+level*.9)/(1+.22*(offs.length-1));gl.uniform1f(u.uGain,g0);gl.uniform1f(u.uPt,0);gl.bindVertexArray(N8.lm.vao);
+  for(const o of offs){gl.uniform2f(u.uOff,o[0]*2/RT.w,o[1]*2/RT.h);gl.drawArrays(gl.LINES,0,N8.lm.n)}
+  gl.uniform2f(u.uOff,0,0);gl.uniform1f(u.uGain,.55+level*.9);gl.uniform1f(u.uPt,1);gl.bindVertexArray(N8.dm.vao);gl.drawArrays(gl.POINTS,0,N8.dm.n);
+  gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,RT.msf);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,RT.s.f);gl.blitFramebuffer(0,0,RT.w,RT.h,0,0,RT.w,RT.h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  const onl=E.filter(e=>e.state==='on'),strong=onl.filter(e=>e.w>.5).length;st.textContent=(VER===9?'v9 adaptive, fuller · ':'v8 adaptive network · ')+onl.length+' links · '+strong+' main corridors'}
 const ftouch=[];function fieldTouch(p){ftouch.push({p,t:0});if(ftouch.length>4)ftouch.shift();sig.t=-1}
-function renderField(dt){const u=UP.u,decay=S.trails,v4=VER===4,share=v4?S.def*.45:S.def,delay=v4?1.4:0;
+function renderField(dt){const u=UP.u,decay=S.trails,v4=VER===4,v5=VER===5,share=v4?S.def*.45:S.def,delay=v4?1.4:0;
   const tv=new Float32Array(16);ftouch.forEach((t,i)=>{t.t+=dt;const w=Math.min(1,t.t/.5)*(t.t<4.5?1:Math.max(0,1-(t.t-4.5)/1.5));tv.set([...t.p,w],i*4)});
   const capv=1-scat;
   // advect particles
   const src=F3.P[F3.cur],dst=F3.P[1-F3.cur];gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,dst.f);gl.viewport(0,0,PW,PW);gl.useProgram(UP.p);gl.bindVertexArray(qvao);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src.t);gl.uniform1i(u.uP,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,F3.A);gl.uniform1i(u.uA,1);
   gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,F3.B);gl.uniform1i(u.uB,2);gl.uniform3fv(u.uH,H);gl.uniform1f(u.uDt,Math.min(dt,1/30));gl.uniform1f(u.uT,T);
-  gl.uniform1f(u.uGrow,growT);gl.uniform1f(u.uCap,capv);gl.uniform1f(u.uFS,S.fscale);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,F3.S);gl.uniform1i(u.uS,3);gl.uniform1i(u.uSN,F3.SN);gl.uniform1f(u.uSeedOn,v4?0:.35*capv*S.def);gl.uniform1f(u.uShare,share);gl.uniform1f(u.uTh,S.thick);gl.uniform1f(u.uDelay,delay);gl.uniform1f(u.uAud,level);gl.uniform4fv(u.uTouch,tv);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);F3.cur=1-F3.cur;
+  gl.uniform1f(u.uGrow,growT);gl.uniform1f(u.uCap,capv);gl.uniform1f(u.uFS,S.fscale);gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,F3.S);gl.uniform1i(u.uS,3);gl.uniform1i(u.uSN,F3.SN);gl.uniform1f(u.uSeedOn,v4||v5?0:.35*capv*S.def);gl.uniform1f(u.uNeg,v5?1:0);if(v5&&PLAN){gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,PLAN.t);gl.uniform1i(u.uPlan,4);gl.uniform2i(u.uIJ,PLAN.IJ[0],PLAN.IJ[1])}gl.uniform1f(u.uVoid,S.voidw);gl.uniform1f(u.uRim,S.rim);gl.uniform1f(u.uShare,share);gl.uniform1f(u.uTh,S.thick);gl.uniform1f(u.uDelay,delay);gl.uniform1f(u.uAud,level);gl.uniform4fv(u.uTouch,tv);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);F3.cur=1-F3.cur;
   // fade the trail buffer, then add this frame's particles
   gl.bindFramebuffer(gl.FRAMEBUFFER,RT.s.f);gl.viewport(0,0,RT.w,RT.h);gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.SRC_ALPHA);gl.useProgram(DP.p);gl.uniform1f(DP.u.uDecay,decay);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
-  gl.blendFunc(gl.ONE,gl.ONE);const v=PR3.u;gl.useProgram(PR3.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,dst.t);gl.uniform1i(v.uP,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,F3.A);gl.uniform1i(v.uA,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,F3.B);gl.uniform1i(v.uB,2);gl.uniform1f(v.uShare,share);gl.uniform1f(v.uTh,S.thick);gl.uniform1f(v.uDelay,delay);
+  gl.blendFunc(gl.ONE,gl.ONE);const v=PR3.u;gl.useProgram(PR3.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,dst.t);gl.uniform1i(v.uP,0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,F3.A);gl.uniform1i(v.uA,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_3D,F3.B);gl.uniform1i(v.uB,2);gl.uniform1f(v.uShare,share);gl.uniform1f(v.uTh,S.thick);gl.uniform1f(v.uDelay,delay);gl.uniform1f(v.uNeg,v5?1:0);gl.uniform1f(v.uFill,fill);if(v5&&PLAN){gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,PLAN.t);gl.uniform1i(v.uPlan,3);gl.uniform2i(v.uIJ,PLAN.IJ[0],PLAN.IJ[1])}gl.uniform1f(v.uVoid,S.voidw);gl.uniform1f(v.uRim,S.rim);
   gl.uniform3fv(v.uH,H);gl.uniformMatrix4fv(v.uVP,false,VP);gl.uniformMatrix4fv(v.uV,false,VIEW);gl.uniform1i(v.uW,PW);gl.uniform1f(v.uGrow,growT);gl.uniform1f(v.uCap,capv);gl.uniform1f(v.uFog,S.fog);
   gl.uniform1f(v.uGain,(1-decay)*(.35+S.parts*1.3)*(.6+level*.8)*(v4?.7:1));gl.uniform1f(v.uSize,Math.max(1,RT.h/700));{const r=Math.hypot(...H);gl.uniform2f(v.uNF,cam.dist-r*.9,cam.dist+r*.9)}
   gl.uniform4fv(v.uSig,!v4&&sig.t>=0?[sig.t*1.6,sig.t*1.6-1.8,sig.t*1.6-3.6,Math.exp(-sig.t*.07)]:[0,0,0,0]);gl.uniform4fv(v.uTouch,tv);gl.bindVertexArray(null);gl.drawArrays(gl.POINTS,0,NP3);
@@ -498,7 +880,7 @@ function build(newSeed=true){
   for(let i=0;i<NP;i++){let r=rnd()*tot,k=0;while(k<ps.length-1&&r>w[k]){r-=w[k];k++}PART.br[i]=k;PART.u[i]=rnd()*w[k];PART.sp[i]=rr(4,14);
     const sr=rnd()<.7?rr(0,.015):rr(.015,.06);const o=V.mul(V.norm([rnd()-.5,rnd()-.5,rnd()-.5]),sr);PART.off.set(o,i*3);pd.set([-1e9,0,rnd(),2],i*4)}
   partM=mesh(PART.pos,pd,true);
-  growT=0;if(VER>=3)bakeField();if(VER===4)bakeBound();
+  growT=0;if(VER===7)init7();if(VER>=8)init8();if(VER>=3&&VER<=5)bakeField();if(VER===4)bakeBound();if(VER===5)bakePlan();if(VER===6)initEmit();
 }
 function updateParticles(dt){const ps=net.paths;if(!ps.length||VER>=3)return;const P=PART;
   const vis=ps.map(p=>{if(p.mono===false)return 0;let lo=0,hi=p.b.length;while(lo<hi){const m=(lo+hi)>>1;if(p.b[m]<=growT)lo=m+1;else hi=m}return lo});
@@ -533,13 +915,18 @@ let VIEW=null,VP=null,EYE=[0,0,0],ortho=false,OH=1;
 function clickTouch(e){if(!VIEW)return;const r=cv.getBoundingClientRect();const nx=((e.clientX-r.left)/r.width)*2-1,ny=1-((e.clientY-r.top)/r.height)*2;
   const fov=.75,asp=r.width/r.height,t=Math.tan(fov/2);const right=[VIEW[0],VIEW[4],VIEW[8]],up=[VIEW[1],VIEW[5],VIEW[9]],fwd=[-VIEW[2],-VIEW[6],-VIEW[10]];
   let p;if(ortho){const o=V.add(EYE,V.add(V.mul(right,nx*OH*asp),V.mul(up,ny*OH)));p=V.add(o,V.mul(fwd,-V.dot(o,fwd)))}else{const dir=V.norm(V.add(fwd,V.add(V.mul(right,nx*t*asp),V.mul(up,ny*t))));const s=-V.dot(EYE,fwd)/V.dot(dir,fwd);p=V.add(EYE,V.mul(dir,s))}
-  p=p.map((v,i)=>Math.max(-H[i]*.95,Math.min(H[i]*.95,v)));if(VER===4)touch4(p);else if(VER===3)fieldTouch(p);else if(VER===2)touchNet(p);else{touch(p);pulse(p,1)}}
+  p=p.map((v,i)=>Math.max(-H[i]*.95,Math.min(H[i]*.95,v)));if(VER>=8)touch8(p);else if(VER===7)touch7(p);else if(VER===6)newColony(p,true);else if(VER===4)touch4(p);else if(VER===3||VER===5)fieldTouch(p);else if(VER===2)touchNet(p);else{touch(p);pulse(p,1)}}
 const pulses=[];function pulse(p,a){pulses.push({p,r:0,a});if(pulses.length>6)pulses.shift()}
 
 // ---------- cycle ----------
-let mode='grow',scat=0,scatT=0,hold=0,auto=true;const st=document.getElementById('status');
-function setMode(m){mode=m;hold=0;st.textContent=(['','v1 branches · ','v2 network · ','v3 field · ','v4 growing field · '][VER])+{grow:'growing',hold:'breathing',scatter:'scattering',gather:'gathering',shrink:'withdrawing'}[m]}
-function cycle(dt){const sp=S.speed;
+let carve=false,fill=0;let mode='grow',scat=0,scatT=0,hold=0,auto=true;const st=document.getElementById('status');
+function setMode(m){mode=m;hold=0;st.textContent=(['','v1 branches · ','v2 network · ','v3 field · ','v4 growing field · ','v5 in-between · ','v6 emitters · ','v7 floor network · ','v8 adaptive network · ','v9 adaptive, fuller · '][VER])+{grow:'growing',hold:'breathing',scatter:'scattering',gather:'gathering',shrink:'withdrawing'}[m]}
+function cycle(dt){const sp=S.speed;fill=Math.min(1,fill+dt/5);
+  if(VER>=8){if(mode==='scatter'){hold+=dt;scatT=1;if(auto&&hold>5)setMode('gather')}else scatT=0;scat+=(scatT-scat)*(1-Math.exp(-dt*(scatT>scat?.9:1.4)));return}
+  if(VER===7&&N7){if(mode==='scatter'){hold+=dt;scatT=1;if(auto&&hold>6)setMode('gather')}else{scatT=0}scat+=(scatT-scat)*(1-Math.exp(-dt*(scatT>scat?.6:1)));cycle7(dt);return}
+  if(VER===6){if(mode==='scatter'){hold+=dt;scatT=1;if(auto&&hold>5)setMode('gather')}else{scatT=0;if(mode==='gather'){hold+=dt;if(hold>4)setMode('hold')}}
+    scat+=(scatT-scat)*(1-Math.exp(-dt*(scatT>scat?.9:1.4)));return}
+  if(VER===5&&!carve){growT=0;scatT=0;scat+=(0-scat)*.05;st.textContent='v5 in-between · '+(fill<1?'filling the volume':'volume filled · press Carve corridors');return}
   if(mode==='grow'){growT+=dt*sp;if(growT>=net.maxBirth+.5){setMode('hold')}}
   else if(mode==='shrink'){growT-=dt*sp*2.2;if(growT<=0){growT=0;if(auto){build();setMode('grow')}}}
   else if(mode==='hold'){hold+=dt;if(auto&&hold>7)setMode(scatT>0?'shrink':'scatter')}
@@ -562,33 +949,41 @@ document.getElementById('play').addEventListener('click',playToggle);
 function audioTick(dt){if(!an||!audioEl||audioEl.paused){level+=(0-level)*.05;return}an.getByteFrequencyData(abuf);
   let b=0;for(let i=1;i<10;i++)b+=abuf[i];b/=9*255;let m=0;for(let i=10;i<120;i++)m+=abuf[i];m/=110*255;
   level+=((b*.6+m*.8)-level)*.2;bassAvg+=(b-bassAvg)*.03;cool-=dt;
+  if(VER>=8){if(b>bassAvg*1.25+.04&&cool<=0&&N8){cool=.6;idleT8=0}return}
+  if(VER===7){if(b>bassAvg*1.25+.04&&cool<=0&&N7){cool=1.2;rip7.push({p:[rr(-2.5,2.5),0,rr(-2.5,2.5)],t:0});if(rip7.length>4)rip7.shift()}return}
+  if(VER===6){if(b>bassAvg*1.25+.04&&cool<=0&&cols.length){cool=1.2;newColony([rr(-.7,.7)*H[0],rr(-.7,.7)*H[1],rr(-.7,.7)*H[2]],true)}return}
   if(VER===4){if(b>bassAvg*1.25+.04&&cool<=0&&F4){cool=.9;const h=randomBornHub();if(h>=0)signal4Hub(h)}return}
-  if(VER===3){if(b>bassAvg*1.25+.04&&cool<=0){cool=1.4;sig.t=0}return}
+  if(VER===3||VER===5){if(b>bassAvg*1.25+.04&&cool<=0){cool=1.4;sig.t=0}return}
   if(VER===2){if(b>bassAvg*1.25+.04&&cool<=0){cool=.9;const h=randomBornHub();if(h>=0)signalFromHub(h)}return}
   if(b>bassAvg*1.25+.04&&cool<=0&&net.PT.length){cool=.28;const k=Math.floor(Math.random()*(net.PT.length/3))*3;pulse([net.PT[k],net.PT[k+1],net.PT[k+2]],.7)}}
 
 // ---------- UI ----------
 const $=id=>document.getElementById(id);
-for(const k of Object.keys(S)){const el=$(k);if(!el)continue;const out=el.nextElementSibling;const show=()=>out.textContent=(+el.value).toFixed(el.step>=1?0:2).replace(/\.?0+$/,m=>m.startsWith('.')?'':m)||'0';show();
-  el.addEventListener('input',()=>{S[k]=+el.value;show();if(['trunks','branch','twigs','umbel','fscale','nodes','conn'].includes(k)){clearTimeout(el._t);el._t=setTimeout(()=>{seed=lastSeed;build(false);growT=net.maxBirth;setMode('hold')},180)}})}
+for(const k of Object.keys(S)){const el=$(k);if(!el)continue;const out=el.nextElementSibling;const show=()=>out.textContent=(+el.value).toFixed(el.step>=1?0:(el.step<.01?3:2)).replace(/\.?0+$/,m=>m.startsWith('.')?'':m)||'0';show();
+  el.addEventListener('input',()=>{S[k]=+el.value;show();if(k==='dens'){EH=Math.round(1024*S.dens);if(VER===6)initEmit()}if(['trunks','branch','twigs','umbel','fscale','nodes','conn','gens','hyl'].includes(k)){clearTimeout(el._t);el._t=setTimeout(()=>{seed=lastSeed;build(false);growT=net.maxBirth;setMode('hold')},180)}})}
 let lastSeed=0,curSeed=0;
+$('carve').onclick=e=>{carve=!carve;e.target.classList.toggle('on',carve);e.target.textContent=carve?'Close the corridors':'Carve corridors';if(carve){growT=0;setMode('grow')}};
+$('skel').onclick=e=>{showSkel=!showSkel;e.target.classList.toggle('on',showSkel)};
+$('sph').onclick=e=>{sph=!sph;e.target.classList.toggle('on',sph)};
 $('regrow').onclick=()=>{build();setMode('grow')};
-$('shrink').onclick=()=>setMode('shrink');
-$('scatter').onclick=()=>{if(scatT>0||mode==='scatter'){setMode('gather')}else{if(mode!=='hold'){growT=net.maxBirth}setMode('scatter')}};
+$('shrink').onclick=()=>{if(VER>=8){N8.E.forEach(e=>{if(e.state==='on')e.w*=.5});return}if(VER===7){ph7='release';k7t=0;hold7=0;return}if(VER===6){collapse=true;return}setMode('shrink')};
+$('scatter').onclick=()=>{if(VER===6||VER===7||VER>=8){setMode(mode==='scatter'?'gather':'scatter');return}if(scatT>0||mode==='scatter'){setMode('gather')}else{if(mode!=='hold'){growT=net.maxBirth}setMode('scatter')}};
 $('auto').onclick=e=>{auto=!auto;e.target.classList.toggle('on',auto)};
 $('ortho').onclick=e=>{ortho=!ortho;e.target.classList.toggle('on',ortho)};
 let showBox=true;$('box').onclick=e=>{showBox=!showBox;e.target.classList.toggle('on',showBox)};
 function setView(v){cam.view=v;document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('on',b.dataset.view===v));
-  if(v==='front'){cam.ty=0;cam.tp=0}if(v==='top'){cam.ty=0;cam.tp=1.45}if(v!=='free'&&v!=='orbit')cam.td=fitDist()*.92;if(v==='orbit')cam.tp=.22}
+  if(v==='front'){cam.ty=0;cam.tp=0}if(v==='top'){cam.ty=0;cam.tp=1.5707}if(v!=='free'&&v!=='orbit')cam.td=fitDist()*.92;if(v==='orbit')cam.tp=.22}
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>setView(b.dataset.view));
 document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{H=SHAPES[b.dataset.shape];document.querySelectorAll('[data-shape]').forEach(x=>x.classList.toggle('on',x===b));
   cam.td=fitDist();touches.forEach(t=>{t.lm.del();t.dm.del()});touches=[];build();setMode('grow');if(b.dataset.shape==='floor')setView('top')});
 $('fold').onclick=e=>{const p=$('panel');const c=p.classList.toggle('closed');e.target.textContent=c?'Show':'Hide';e.target.setAttribute('aria-expanded',!c)};
 const _b=build;build=function(ns=true){_b(ns);lastSeed=curSeed};
-function setVer(v){VER=v;document.querySelectorAll('[data-ver]').forEach(b=>{b.classList.toggle('on',+b.dataset.ver===v);b.setAttribute('aria-pressed',+b.dataset.ver===v)});
+function setVer(v){const was=VER;VER=v;
+  if(v>=7&&H!==SHAPES.floor7){H=SHAPES.floor7;ortho=v===7;cam.td=fitDist();setView('top')}else if(v>=7){ortho=v===7}else if(v<7&&was>=7&&H===SHAPES.floor7){H=SHAPES.wall;ortho=false;cam.td=fitDist();setView('orbit')}
+  document.querySelectorAll('[data-shape]').forEach(x=>x.classList.toggle('on',SHAPES[x.dataset.shape]===H));{const ob=document.getElementById('ortho');ob&&ob.classList.toggle('on',ortho)}document.querySelectorAll('[data-ver]').forEach(b=>{b.classList.toggle('on',+b.dataset.ver===v);b.setAttribute('aria-pressed',+b.dataset.ver===v)});
   document.querySelectorAll('label.s[data-v]').forEach(l=>l.hidden=!l.dataset.v.split(' ').includes(String(v)));document.querySelectorAll('[data-n]').forEach(n=>n.hidden=+n.dataset.n!==v);
-  touches.forEach(t=>{t.lm.del();t.dm.del()});touches=[];pulses.length=0;ftouch.length=0;if(F4){F4.slots=[null,null,null,null];F4.sigSlot=-1}sig.t=-1;
-  document.getElementById('musicnote').textContent=['','Bass hits send a blue pulse through the volume; loudness raises the brightness.','Bass hits send a signal from a random node along the connections; loudness raises the brightness.','Bass hits send a signal from the first node through the network; loudness raises the brightness and stirs up the flow field.','Bass hits send a signal from a random node along the strands; loudness raises the brightness, stirs up the flow field and speeds up the particles riding the strands.'][v];}
+  touches.forEach(t=>{t.lm.del();t.dm.del()});touches=[];pulses.length=0;ftouch.length=0;carve=false;fill=0;if(RT.s){gl.bindFramebuffer(gl.FRAMEBUFFER,RT.s.f);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}{const cb=document.getElementById('carve');cb.classList.remove('on');cb.textContent='Carve corridors'}if(F4){F4.slots=[null,null,null,null];F4.sigSlot=-1}sig.t=-1;
+  document.getElementById('musicnote').textContent=['','Bass hits send a blue pulse through the volume; loudness raises the brightness.','Bass hits send a signal from a random node along the connections; loudness raises the brightness.','Bass hits send a signal from the first node through the network; loudness raises the brightness and stirs up the flow field.','Bass hits send a signal from a random node along the strands; loudness raises the brightness, stirs up the flow field and speeds up the particles riding the strands.','Bass hits send a faint blue signal from the first node along the corridor walls; loudness raises the brightness and stirs up the volume.','Bass hits start a small colony somewhere in the volume; loudness raises emission and brightness and makes the volume wave harder.','Bass hits send a soft blue ripple across the floor; loudness speeds up the flow in the channels and stirs up the drift in between.','Bass hits send an extra visitor signal along a route, so music slowly reshapes the network.','Bass hits send an extra visitor signal along a route, so music slowly reshapes the network.'][v];}
 document.querySelectorAll('[data-ver]').forEach(b=>b.onclick=()=>{const v=+b.dataset.ver;if(v===VER)return;try{history.replaceState(null,'','#v'+v)}catch(e){location.hash='v'+v}setVer(v);build();setMode('grow')});
 addEventListener('hashchange',()=>{const v=verOf(location.hash);if(v!==VER){setVer(v);build();setMode('grow')}});
 setVer(VER);
@@ -605,6 +1000,7 @@ function render(dt){T+=dt;resize();
   cycle(dt);audioTick(dt);updateParticles(dt);
   for(const t of touches){t.life+=dt;const r=t.net?1.6:1.2;t.g=t.life<10?Math.min(t.life*r,t.max+.3):Math.max(0,(t.max+.3)-(t.life-10)*1.5)}
   if(VER===3){if(sig.t>=0)sig.t+=dt;sigCool-=dt;if(mode==='hold'&&sigCool<=0&&(!audioEl||audioEl.paused)){sigCool=rr(4,7);sig.t=0}}
+  if(VER===5){if(sig.t>=0)sig.t+=dt;sigCool-=dt;if(mode==='hold'&&sigCool<=0&&(!audioEl||audioEl.paused)){sigCool=rr(4,7);sig.t=0}}
   if(VER===4&&F4){if(sig.t>=0)sig.t+=dt;sigCool-=dt;if(mode==='hold'&&sigCool<=0&&(!audioEl||audioEl.paused)){sigCool=rr(3.5,6);const h=randomBornHub();if(h>=0)signal4Hub(h)}}
   if(VER===2){if(sig.t>=0)sig.t+=dt;sigCool-=dt;if(mode==='hold'&&sigCool<=0&&(!audioEl||audioEl.paused)){sigCool=rr(3.5,6);const h=randomBornHub();if(h>=0)signalFromHub(h)}}
   for(const p of pulses){p.r+=dt*2.4;p.a*=Math.exp(-dt*.7)}
@@ -613,7 +1009,7 @@ function render(dt){T+=dt;resize();
   cam.yaw+=(cam.ty+sway-cam.yaw)*.08;cam.pitch+=(cam.tp-cam.pitch)*.08;cam.dist+=(cam.td-cam.dist)*.08;
   EYE=[Math.sin(cam.yaw)*Math.cos(cam.pitch)*cam.dist,Math.sin(cam.pitch)*cam.dist,Math.cos(cam.yaw)*Math.cos(cam.pitch)*cam.dist];
   VIEW=lookAt(EYE,[0,0,0],Math.abs(cam.pitch)>1.4?[0,0,-1]:[0,1,0]);const asp=RT.w/RT.h;let PR;if(ortho){const rt=[VIEW[0],VIEW[4],VIEW[8]],u=[VIEW[1],VIEW[5],VIEW[9]];const hw=Math.abs(rt[0])*H[0]+Math.abs(rt[1])*H[1]+Math.abs(rt[2])*H[2],hh=Math.abs(u[0])*H[0]+Math.abs(u[1])*H[1]+Math.abs(u[2])*H[2];OH=Math.max(hw/asp,hh)*cam.dist/(fitDist()*.92);const n=.05,f=100;PR=[1/(OH*asp),0,0,0,0,1/OH,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1]}else PR=persp(.75,asp,.05,100);VP=mmul(PR,VIEW);
-  if(VER>=3&&F3){gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);gl.uniform1f(MP.u.uScatter,0);gl.uniform1f(MP.u.uGain,1);{const r=Math.hypot(...H);gl.uniform2f(MP.u.uNF,cam.dist-r*.9,cam.dist+r*.9)}renderField(dt)}else{
+  if(VER>=8&&N8&&P8){render8(dt)}else if(VER===7&&F7&&N7&&N7.tA){render7(dt)}else if(VER===6&&E6&&EU){renderEmit(dt)}else if(VER>=3&&F3){gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);gl.uniform1f(MP.u.uScatter,0);gl.uniform1f(MP.u.uGain,1);{const r=Math.hypot(...H);gl.uniform2f(MP.u.uNF,cam.dist-r*.9,cam.dist+r*.9)}renderField(dt)}else{
   gl.bindFramebuffer(gl.FRAMEBUFFER,RT.msf);gl.viewport(0,0,RT.w,RT.h);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.disable(gl.DEPTH_TEST);
   gl.useProgram(MP.p);gl.uniformMatrix4fv(MP.u.uVP,false,VP);gl.uniformMatrix4fv(MP.u.uV,false,VIEW);
@@ -629,9 +1025,11 @@ function render(dt){T+=dt;resize();
   gl.bindTexture(gl.TEXTURE_2D,RT.s.t);gl.generateMipmap(gl.TEXTURE_2D);blur(RT.s,RT.a1,RT.b1,RT.a1.w,RT.a1.h);blur(RT.a1,RT.a2,RT.b2,RT.a2.w,RT.a2.h);blur(RT.a2,RT.a2,RT.b2,RT.a2.w,RT.a2.h);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RT.w,RT.h);gl.useProgram(CP.p);gl.bindVertexArray(qvao);
   [[RT.s,'uS'],[RT.a1,'uB1'],[RT.a2,'uB2']].forEach(([r,n],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,r.t);gl.uniform1i(CP.u[n],i)});
-  gl.uniform1f(CP.u.uGlow,S.glow);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.activeTexture(gl.TEXTURE0)}
+  gl.uniform1f(CP.u.uGlow,S.glow*(VER===7?.35:VER>=8?.45:1));gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.activeTexture(gl.TEXTURE0)}
 resize();build();setMode('grow');requestAnimationFrame(frame);
-window.__dbg={get seed(){return curSeed},buildSeed:n=>{seed=n;build(false);setMode("grow")},touch4,signal4Hub,step:dt=>{manual=true;render(dt)},regrow:()=>{build();setMode('grow')},speed:v=>{S.speed=v},setOrtho:v=>{ortho=v},setBox:v=>{showBox=v},setAuto:v=>{auto=v},setShape:k=>{document.querySelector('[data-shape='+k+']').click()},get sig(){return sig},touchNet,signalFromHub,setVer:v=>{setVer(v);build();setMode('grow')},get net(){return net},setGrow:v=>{growT=v},setScat:v=>{scat=v;scatT=v},setMode,touch,pulse,cam,setView};
+window.__dbg={export9:()=>{const N=N8,b64=a=>{const u=new Uint8Array(new Float32Array(a).buffer);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+    return{meta:{seed:curSeed,version:VER,H,params:{nodes:S.nodes,branch:S.branch,twigs:S.twigs,umbel:S.umbel,fscale:S.fscale,gens:S.gens,hyl:S.hyl},keystones:N.ks,nodes:N.n2.hubs,
+      edges:N.E.map((e,i)=>({a:e.a,b:e.b,T:e.T,maxHyphaDelay:e.md}))},line_pos:b64(N.raw.Lp),line_attr:b64(N.raw.Dp),line_edge:b64(N.raw.Ep),pt_pos:b64(N.raw.Pp),pt_attr:b64(N.raw.PDp),pt_edge:b64(N.raw.PEp)}},get N8(){return N8},touch8,signal8,touch7,get N7(){return N7},get cols(){return cols},newColony,get tips(){return tips},burst,setCarve:v=>{carve=v;if(v){growT=0;setMode('grow')}},get fill(){return fill},fieldTouch,get seed(){return curSeed},buildSeed:n=>{seed=n;build(false);setMode("grow")},touch4,signal4Hub,step:dt=>{manual=true;render(dt)},regrow:()=>{build();setMode('grow')},speed:v=>{S.speed=v},setOrtho:v=>{ortho=v},setBox:v=>{showBox=v},setAuto:v=>{auto=v},setShape:k=>{document.querySelector('[data-shape='+k+']').click()},get sig(){return sig},touchNet,signalFromHub,setVer:v=>{setVer(v);build();setMode('grow')},get net(){return net},setGrow:v=>{growT=v},setScat:v=>{scat=v;scatT=v},setMode,touch,pulse,cam,setView};
 }
 </script>
 </body>
