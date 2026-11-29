@@ -124,7 +124,7 @@ Each phase ends with a check Claude Code can run itself: `get_errors`, sample va
 | P5 | **Look pass:** line width, bloom, accent; custom pars Memory / Traffic / Lifetime / Line width on `Project` | Side-by-side with the study approved by Halim and Irina — **look chosen 29 Nov (Halim): C veins first** (Line Width 3, Gain 1.2, Dot Size .8, Fog .65, Glow .5, Signal 1.3, Hyphae .75; new Look pars Signal / Hyphae); Memory / Traffic / Explore follow the experience states (Mood table) instead of pars on `Project`; Irina to confirm on the projected floor |
 | P6 | **Real inputs:** keystone OSC (`/keystone/<id>/touch`) → touch; later tracking → simulated-visitor replacement | A physical touch lights the network |
 | P7 | **Bank + regrow:** several networks, regrow = load next file with a cross-fade | No hitch on regrow — **done 29 Nov**, without a cross-fade: the old network dies back (every living link uses its normal root-to-tip die-back, ~6 s), the next file loads while the floor is empty (8.6 ms load + 1.2 ms upload on the 4 m network, under one frame) and grows from the keystones. Bank folder + Bank Index (Folder DAT), Regrow pulse, Regrow Every (min of idle time, Timer CHOP); a touch cancels a die-back |
-| P8 | **Performance:** 60 fps at projector resolution | Frame time logged |
+| P8 | **Performance:** 60 fps at projector resolution | Frame time logged — **logged 29 Nov on the dev laptop** (`docs/performance.md`, monitor `perform_frame` → `null_perf`): demo network 60 fps, frame 8.9 ms median / 13.2 ms p99; the 7 m network is over budget here (28 % late frames); rare 30–80 ms hitches not from any operator. Still to do on the show PC, in Perform mode |
 
 **Order matters:** P2 proves the shader and data before any simulation exists.
 
