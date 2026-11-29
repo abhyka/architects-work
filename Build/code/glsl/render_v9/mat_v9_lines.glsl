@@ -15,6 +15,8 @@
 //                 glow exp(-3 age) x 1.2; times the study's height fog and line gain. The study
 //                 draws every line 5 times, half a pixel apart (~2 px, gain .55 / 1.88 each): the
 //                 same light per length here is 1.465 x gain spread over Line Width px.
+// 29 Nov: an off link (ga = gb = 0) is hidden outright; before, its end vertices (fr = 0) kept
+// .28 visibility + tip glow, a bright stub that flashed when a link switched off.
 // P4 (29 Nov): signal waves. Every vertex knows its distance along the network from the signal's
 // source, G = min(Ga + s, Gb + T - s) + delay (node-owned: the node's G + delay); three soft fronts
 // (uSig.xyz, width .35) run outward and tint toward the blue accent (.31, .55, 1) x amplitude uSig.w
@@ -57,6 +59,7 @@ void main() {
         wgt = st.z;
         float dd = abs(g.w), sa2 = g.w >= 0. ? s : T - s;
         float dead = dd > 0. ? smoothstep(0., .1, sa2 + max(del, 0.) - dd) : 1.;
+        dead *= step(1e-5, st.x + st.y);   // an off link (nothing grown) shows nothing, not a stub at its ends
         if (del < 0.) { vis = smoothstep(-.02, .05, fr) * dead; age = fr; }
         else { float ha = st.w - del; vis = step(0., fr) * smoothstep(-.02, .05, ha) * smoothstep(.08, .3, wgt) * dead; age = ha; }
         G = min(g.x + s, g.y + T - s) + max(del, 0.);

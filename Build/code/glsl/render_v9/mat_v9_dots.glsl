@@ -30,6 +30,7 @@ void main() {
         float fr = max(st.x - s, st.y - (T - s));
         float dd = abs(g.w), sa2 = g.w >= 0. ? s : T - s;
         float dead = dd > 0. ? smoothstep(0., .1, sa2 + max(del, 0.) - dd) : 1.;
+        dead *= step(1e-5, st.x + st.y);   // off link: hidden
         float ha = st.w - del;
         vis = step(0., fr) * smoothstep(-.02, .05, ha) * smoothstep(.08, .3, st.z) * dead;
         age = ha;

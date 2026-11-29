@@ -15,7 +15,7 @@ front from the end it grew from. Per node: x = alive clock, hit = touch flash, G
     cost T / (0.15 + w); when the signal front passes a link's midpoint the link gets +0.24
     (visitor route), +0.35 (touch route), +0.03 (flood) -> busy routes become the main veins
 Writes every frame (Script TOPs, RGBA32F, 1 px high, via OnCookState):
-  edge_state   E      ga, gb, w, h
+  edge_state   E      ga, gb, w (shown: follows w over ~.35 s), h
   edge_signal  E      Ga, Gb, T, df (signed: + from end a, - from end b, 0 = not dying)
   node_state   nodes  x, isKeystone, hit, G
 and the signal uniform (time since the signal x 1.6 = front, amplitude) in table_signal.
@@ -31,6 +31,9 @@ link), otherwise a signal floods the whole network from the stone (gain 1).
 Touch Hold (s, not in the study): after a touch the simulated visitors pause, so the touch's wave
 runs its full course instead of being replaced by the next visitor route within ~1.5 s (one wave
 at a time, as in the study). 0 = the study's behaviour.
+Flicker fixes (29 Nov, not in the study): the shown strength eases toward w (a visitor route
+adds +.24 in one frame, which popped whole links with their hyphae on), and a new signal waits
+until the current wave has faded out over .25 s, then fades in over .2 s (no hard cut).
 Promoted: Reset(), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
 """
 
@@ -45,7 +48,7 @@ class V9StateExt:
     def __init__(self, ownerComp):
         self.ownerComp = ownerComp
         self.rng = random.Random()
-        self.E, self.nodes, self.ks, self.adj, self.sig = [], [], [], [], None
+        self.E, self.nodes, self.ks, self.adj, self.sig, self.pend = [], [], [], [], None, None
         self.T = self.idleT = self.expT = 0.0
         # the loaded network lives in V9Ext, which can't be read while extensions start
         run("op(%r).Reset()" % ownerComp.path, delayFrames=1)
@@ -62,9 +65,12 @@ class V9StateExt:
         self.adj = []
         self.T = 0.0
         self.sig = None
+        self.pend = None               # next signal, waiting for the current wave to fade out
+        self.fadeT = 0.0
         self.idleT = 0.0
         self.expT = 0.0
         self.ksT = []                  # recent keystone touches: (node, time)
+        self.Events = []               # debugging: (time, what, detail), last 200
         self.touched = set()           # touch ids held last frame
         info = self.ownerComp.ext.V9Ext.Info
         self.ksOrder = [int(k) for k in info.get('keystones', [])]
@@ -75,7 +81,7 @@ class V9StateExt:
         for i in range(len(ed)):
             a, b, T, md = int(ed[i, 0]), int(ed[i, 1]), float(ed[i, 2]), float(ed[i, 3])
             self.E.append(dict(a=a, b=b, T=T, md=md, ga=0.0, gb=0.0, w=0.0, h=0.0, state='off',
-                               frm=a, age=0.0, life=0.0, df=0.0, Ga=1e4, Gb=1e4))
+                               frm=a, age=0.0, life=0.0, df=0.0, Ga=1e4, Gb=1e4, wd=0.0))
         self.adj = [[] for _ in range(n)]
         for k, e in enumerate(self.E):
             self.adj[e['a']].append(k)
@@ -134,26 +140,27 @@ class V9StateExt:
         return d, pv
 
     def _signal(self, kind, src, dst, gain):
+        """Plan a signal (study: signal8). Its distances and reinforcement passes are applied by
+        _applySignal: at once when no wave is showing, else after the current wave has faded out
+        over FADE s (no hard cut from one blue wave to the next)."""
         E = self.E
         passes = []
+        Ga, Gb = [1e4] * len(E), [1e4] * len(E)
+        G = [1e4] * len(self.nodes)
         if kind == 'flood':
             d, _ = self._dijk(src, lambda e: e['T'])
             for k, e in enumerate(E):
                 on = e['state'] == 'on'
-                e['Ga'] = d[e['a']] if on and math.isfinite(d[e['a']]) else 1e4
-                e['Gb'] = d[e['b']] if on and math.isfinite(d[e['b']]) else 1e4
                 if on and math.isfinite(d[e['a']]):
+                    Ga[k] = d[e['a']]
                     passes.append([k, min(d[e['a']], d[e['b']]) + e['T'] * 0.5, 0.03])
-            for i, nd in enumerate(self.nodes):
-                nd['G'] = d[i] if math.isfinite(d[i]) else 1e4
+                if on and math.isfinite(d[e['b']]):
+                    Gb[k] = d[e['b']]
+            G = [d[i] if math.isfinite(d[i]) else 1e4 for i in range(len(self.nodes))]
         else:
             d, pv = self._dijk(src, lambda e: e['T'] / (0.15 + e['w']))
             if not math.isfinite(d[dst]):
                 return False
-            for e in E:
-                e['Ga'] = e['Gb'] = 1e4
-            for nd in self.nodes:
-                nd['G'] = 1e4
             v, chain = dst, []
             while v != src:
                 k = pv[v]
@@ -163,18 +170,35 @@ class V9StateExt:
                 v = u
             chain.reverse()
             off = 0.0
-            self.nodes[src]['G'] = 0.0
+            G[src] = 0.0
             for k, u in chain:
                 e = E[k]
                 if u == e['a']:
-                    e['Ga'], e['Gb'] = off, 1e4
+                    Ga[k] = off
                 else:
-                    e['Gb'], e['Ga'] = off, 1e4
+                    Gb[k] = off
                 passes.append([k, off + e['T'] * 0.5, 0.35 if gain > 0.8 else 0.24])
                 off += e['T']
-                self.nodes[e['b'] if u == e['a'] else e['a']]['G'] = off
-        self.sig = dict(t0=self.T, gain=gain, passes=passes)
+                G[e['b'] if u == e['a'] else e['a']] = off
+        new = dict(gain=gain, passes=passes, Ga=Ga, Gb=Gb, G=G)
+        self._event('signal', '%s %d-%d' % (kind, src, dst))
+        if self.sig is None:
+            self._applySignal(new)
+        else:
+            if self.pend is None:
+                self.fadeT = self.T
+            self.pend = new
         return True
+
+    FADE = 0.25
+
+    def _applySignal(self, new):
+        for k, e in enumerate(self.E):
+            e['Ga'], e['Gb'] = new['Ga'][k], new['Gb'][k]
+        for i, nd in enumerate(self.nodes):
+            nd['G'] = new['G'][i]
+        self.sig = dict(t0=self.T, gain=new['gain'], passes=new['passes'])
+        self.pend = None
 
     def Tick(self):
         p = self.ownerComp.par
@@ -188,7 +212,7 @@ class V9StateExt:
         dec = math.log(2) / max(float(p.Memory.eval()), 0.1)
         life9 = float(p.Lifetime.eval())
         rr = self.rng.uniform
-        for e in self.E:
+        for k, e in enumerate(self.E):
             st = e['state']
             if st == 'grow':
                 if e['frm'] == e['a']:
@@ -217,7 +241,7 @@ class V9StateExt:
             elif st == 'die':
                 e['df'] += dt * rate * 1.1
                 if e['df'] > e['T'] + e['md'] + 0.3:
-                    e.update(state='off', ga=0.0, gb=0.0, w=0.0, h=0.0, df=0.0, age=0.0, life=0.0)
+                    e.update(state='off', ga=0.0, gb=0.0, w=0.0, wd=0.0, h=0.0, df=0.0, age=0.0, life=0.0)
             elif st == 'shrink':
                 e['h'] = max(-1.0, e['h'] - dt * 3)
                 if e['h'] <= 0:
@@ -230,7 +254,10 @@ class V9StateExt:
                 (self.E[k]['a'] == i and self.E[k]['ga'] >= self.E[k]['T'] - 0.01) or
                 (self.E[k]['b'] == i and self.E[k]['gb'] >= self.E[k]['T'] - 0.01) or
                 (self.E[k]['frm'] == i and self.E[k]['state'] != 'off') for k in self.adj[i]))
+            was = nd['x'] > 0
             nd['x'] = min(10.0, max(nd['x'], 0.0) + dt) if on else max(-1.0, nd['x'] - dt * 2)
+            if was != (nd['x'] > 0):
+                self._event('node on' if nd['x'] > 0 else 'node off', i)
             nd['hit'] = max(0.0, nd['hit'] - dt * 0.5)
         live = sum(1 for e in self.E if e['state'] in ('on', 'grow'))
         self.expT -= dt
@@ -248,6 +275,11 @@ class V9StateExt:
                 a, b = pick(), pick()
                 if a != b and self._signal('path', a, b, 0.5):
                     break
+        if self.pend is not None and self.T - self.fadeT >= self.FADE:
+            self._applySignal(self.pend)
+        kw = 1.0 - math.exp(-dt / 0.35)            # shown strength follows w over ~.35 s (no pops)
+        for e in self.E:
+            e['wd'] += (e['w'] - e['wd']) * kw
         if self.sig:
             f = (self.T - self.sig['t0']) * 1.6
             keep = []
@@ -264,6 +296,10 @@ class V9StateExt:
             s = self.ownerComp.op(name)
             if s is not None:
                 s.cook(force=True)
+
+    def _event(self, what, detail):
+        self.Events.append((round(self.T, 3), what, detail))
+        del self.Events[:-200]
 
     def Touch(self, node):
         """A touch on keystone NODE (study: touch8): flash; route to a keystone touched in the
@@ -306,7 +342,10 @@ class V9StateExt:
         if t is None:
             return
         st2 = self.T - self.sig['t0'] if self.sig else -1
-        vals = [st2 * 1.6, st2 * 1.6 - 1.8, st2 * 1.6 - 3.6, math.exp(-st2 * 0.07) * self.sig['gain']] if st2 >= 0 else [0, 0, 0, 0]
+        fade = min(1.0, st2 / 0.2) if st2 >= 0 else 0.0
+        if self.pend is not None:
+            fade *= max(0.0, 1.0 - (self.T - self.fadeT) / self.FADE)
+        vals = [st2 * 1.6, st2 * 1.6 - 1.8, st2 * 1.6 - 3.6, math.exp(-st2 * 0.07) * self.sig['gain'] * fade] if st2 >= 0 else [0, 0, 0, 0]
         if t.numRows != 2:
             t.clear()
             t.appendRow(['f0', 'f1', 'f2', 'amp'])
@@ -320,7 +359,7 @@ class V9StateExt:
         if name == 'node_state':
             rows = [(nd['x'], 1.0 if i in self.ks else 0.0, nd['hit'], nd['G']) for i, nd in enumerate(self.nodes)]
         elif name == 'edge_state':
-            rows = [(e['ga'], e['gb'], e['w'], e['h']) for e in self.E]
+            rows = [(e['ga'], e['gb'], e['wd'], e['h']) for e in self.E]
         else:
             rows = [(e['Ga'], e['Gb'], e['T'],
                      ((1 if e['frm'] == e['a'] else -1) * (e['df'] + 0.001)) if e['state'] == 'die' else 0.0) for e in self.E]
