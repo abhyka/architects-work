@@ -23,6 +23,9 @@ Per-frame Python on purpose (the plan): a few hundred floats; route finding and 
 are graph logic TD nodes can't express.
 
 Custom pars (page State): Running, Speed (1), Memory (45 s), Lifetime (45 s), Traffic (1), Reset.
+Explore (1, not in the study): scales how often a new link is tried (2 = twice as often).
+Memory / Traffic / Explore follow the experience state (op.State) through the Mood nodes in
+render_v9 (table_mood, one row per state; main canvas only, approaching = idle there).
 P4 (29 Nov): keystone TOUCH (study: touch8). With Touch Input on, Tick reads op.Touch's
 null_out_touch (K1, K2, ... in config order = the network's keystones in that order) and, when a
 stone goes from released to touched: the stone flashes (hit = 1); if another stone was touched
@@ -262,7 +265,7 @@ class V9StateExt:
         live = sum(1 for e in self.E if e['state'] in ('on', 'grow'))
         self.expT -= dt
         if self.expT <= 0:
-            self.expT = 0.5 if live < len(self.nodes) * 1.1 else rr(1.5, 3)
+            self.expT = (0.5 if live < len(self.nodes) * 1.1 else rr(1.5, 3)) / max(0.05, float(p.Explore.eval()))
             self._explore()
         self.idleT -= dt
         if self.idleT <= 0:
