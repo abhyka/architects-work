@@ -17,6 +17,9 @@
 //                 same light per length here is 1.465 x gain spread over Line Width px.
 // 29 Nov: an off link (ga = gb = 0) is hidden outright; before, its end vertices (fr = 0) kept
 // .28 visibility + tip glow, a bright stub that flashed when a link switched off.
+// 29 Nov (Halim: no bold lines): every link strand has the same brightness (was .3 + .55 x strength);
+// strength shows as how many of the 5 strands appear, and the networks bake those strands as
+// separate branches between the two nodes (network_v9.py spread), not a tight bundle.
 // P5 (29 Nov): uLook.x scales the blue waves, uLook.y everything that is not a link strand
 // (hyphae, sub-hyphae, flower rays, twigs) - Look page Signal / Hyphae.
 // P4 (29 Nov): signal waves. Every vertex knows its distance along the network from the signal's
@@ -74,7 +77,7 @@ void main() {
     }
     float y = .5 * (A.y + B.y);                                                // higher = nearer the camera
     float fogk = mix(1., .12, smoothstep(-.9 * uFog.x, .9 * uFog.x, -y) * uFog.y);
-    float lb = lv < .5 ? .3 + .55 * wgt : (lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3) * uLook.y;
+    float lb = lv < .5 ? .55 : (lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3) * uLook.y;   // link strands: one brightness (29 Nov)
     float cpa = cpy < .5 ? 1. : cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt);
     float tip = exp(-max(age, 0.) * 3.) * 1.2;
     vec3 acc = vec3(.31, .55, 1.);

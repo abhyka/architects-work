@@ -33,14 +33,28 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')
 V9 = dict(nodes=40, conn=0.35, branch=0.55, twigs=0.45, umbel=0.5, fscale=1.6, gens=2, hyl=1.6)
 DENSITY = 40 / 49.0                      # nodes per m2 of floor (the study: 40 on 7 x 7 m)
 OFF = (0, 0.006, -0.006, 0.013, -0.013)  # the five strands of a link (centre, inner, outer pairs)
+SPREAD = (0, 0.045, -0.045, 0.09, -0.09)  # 'branches' (29 Nov): strand offset at the middle, x link length
+
+
+def _branch_off(cp, ei, t, L, spread):
+    """Halim, 29 Nov: the strands of a link as separate branches between the same two nodes, not
+    a bundle (which read as one bold line). Offset across the link: 0 at both nodes, widest in the
+    middle (spread x link length), plus a small wobble of its own per strand."""
+    a = SPREAD[cp] * spread * L
+    if not a:
+        return 0.0
+    ph = (math.sin(ei * 12.9898 + cp * 78.233) * 43758.5453) % 1.0 * 2 * math.pi
+    return a * math.sin(math.pi * t) * (1 + 0.35 * math.sin(2 * math.pi * t + ph))
 
 
 def node_count(width, depth, density=DENSITY, keystones=0):
     return max(int(round(density * width * depth)), keystones + 2)
 
 
-def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY):
+def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY, spread=None):
     """H: half sizes (x, y, z) in metres, y up. keystones: list of (x, y, z) or None.
+    spread: None = the study's tight strand bundle (bit for bit); a number = strands fan out into
+    separate branches (1 = SPREAD as is).
     Returns the export9 arrays as Python lists + meta."""
     S = dict(V9, **(settings or {}))
     if nodes is None:
@@ -69,6 +83,24 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
     for ei, e in enumerate(tr):                    # links rebuilt as five close strands
         sd = g.rnd()
         pts, s = e['pts'], e['s']
+        if spread:                                 # branches: offset per point along a smooth normal
+            m = len(pts)
+            L = sum(vlen(g.sub(pts[i + 1], pts[i])) for i in range(m - 1))
+            T = s[-1] or 1.0
+            nrm = []
+            for i in range(m):
+                d = g.norm(g.sub(pts[min(i + 1, m - 1)], pts[max(i - 1, 0)]))
+                nrm.append(g.norm(g.cross(d, (0, 1, 0) if abs(d[1]) < 0.9 else (1, 0, 0))))
+            for i in range(m - 1):
+                for cp in range(len(OFF)):
+                    q = []
+                    for j in (i, i + 1):
+                        o = _branch_off(cp, ei, s[j] / T, L, spread)
+                        q.extend(g.add(pts[j], g.mul(nrm[j], o)))
+                    Lp.extend(q)
+                    Dp.extend((0, 0, sd, 0, 0, 0, sd, 0))
+                    Ep.extend((ei, s[i], -1, cp, ei, s[i + 1], -1, cp))
+            continue
         for i in range(len(pts) - 1):
             p, np_ = pts[i], pts[i + 1]
             d = g.norm(g.sub(np_, p))
@@ -108,7 +140,7 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
         if i >= 0 and dl >= 0:
             md[i] = max(md[i], dl)
     meta = dict(seed=int(seed), version=9, H=list(H), params={k: S[k] for k in ('nodes', 'branch', 'twigs', 'umbel', 'fscale', 'gens', 'hyl')},
-                density=density, fixed_keystones=bool(keystones))
+                density=density, fixed_keystones=bool(keystones), spread=spread)
     return dict(meta=meta, keystones=ks, nodes=[list(h) for h in hubs],
                 edges=[(e['a'], e['b']) for e in tr], edge_T=[e['T'] for e in tr], edge_maxdel=md,
                 line_pos=Lp, line_attr=Dp, line_edge=Ep, pt_pos=Pp, pt_attr=PDp, pt_edge=PEp)
@@ -137,7 +169,7 @@ def venue_v9(venue, height=None):
     h = height or v9.get('height', 2.0)
     H = (c['w'] / 2, h / 2, c['h'] / 2)
     ks = [(k['x'] - c['x'] - c['w'] / 2, 0.0, k['y'] - c['y'] - c['h'] / 2) for k in v.get('keystones', [])]
-    return H, ks, v9.get('density', DENSITY)
+    return H, ks, v9.get('density', DENSITY), v9.get('spread')
 
 
 def _seeds(txt):
@@ -157,21 +189,23 @@ if __name__ == '__main__':
     ap.add_argument('--density', type=float)
     ap.add_argument('--seed', type=int)
     ap.add_argument('--seeds', default='')
+    ap.add_argument('--spread', type=float, help='strands as separate branches (1 = default spread; omit = study bundle)')
     ap.add_argument('--out', default=os.path.join(ROOT, 'code', 'data', 'networks', 'v9'))
     a = ap.parse_args()
     seeds = _seeds(a.seeds) if a.seeds else [a.seed or 1201]
     if a.venue:
-        H, ks, dens = venue_v9(a.venue, a.size[2] if a.size else None)
+        H, ks, dens, spread = venue_v9(a.venue, a.size[2] if a.size else None)
         sub, name = a.venue, '%s_seed%d.npz'
     else:
         W, Dp, Ht = a.size or (7, 7, 2)
-        H, ks, dens, sub = (W / 2, Ht / 2, Dp / 2), None, DENSITY, ''
+        H, ks, dens, sub, spread = (W / 2, Ht / 2, Dp / 2), None, DENSITY, '', None
         name = 'v9_%gx%g_seed%%d.npz' % (W, Dp)
         name = name.replace('%%', '%')
     dens = a.density or dens
+    spread = a.spread if a.spread is not None else spread
     for sd in seeds:
         t0 = time.time()
-        net = build_v9(sd, H, nodes=a.nodes, keystones=ks, density=dens)
+        net = build_v9(sd, H, nodes=a.nodes, keystones=ks, density=dens, spread=spread)
         path = os.path.join(a.out, sub, (name % (a.venue, sd)) if a.venue else (name % sd))
         save_npz(net, path)
         print('%s  nodes %d  keystones %s  edges %d  segs %d  pts %d  %.1fs' % (

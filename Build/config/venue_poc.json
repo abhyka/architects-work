@@ -108,6 +108,11 @@
     "visitor_reach": 1.2,
     "visitor_spacing": 0.33,
     "feet_rings": 6,
-    "v9": {"note": "v9 networks (code/python/growth/network_v9.py): floor = main canvas, keystones = fixed nodes, node count = density x floor area (the study: 40 nodes on 7 x 7 m)", "height": 2.0, "density": 0.816}
+    "v9": {
+      "note": "v9 networks (code/python/growth/network_v9.py): floor = main canvas, keystones = fixed nodes, node count = density x floor area (the study: 40 nodes on 7 x 7 m); spread = the 5 strands of a link fan out into separate branches (29 Nov, Halim: no bold lines), 1 = 4.5 % / 9 % of the link length at the middle; omit = study bundle",
+      "height": 2.0,
+      "density": 0.816,
+      "spread": 1.0
+    }
   }
 }
