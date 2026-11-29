@@ -29,8 +29,9 @@ render_v9 (table_mood, one row per state; main canvas only, approaching = idle t
 P4 (29 Nov): keystone TOUCH (study: touch8). With Touch Input on, Tick reads op.Touch's
 null_out_touch (K1, K2, ... in config order = the network's keystones in that order) and, when a
 stone goes from released to touched: the stone flashes (hit = 1); if another stone was touched
-within the last 5 s the route between the two lights up and is reinforced (gain 1, +.35 per
-link), otherwise a signal floods the whole network from the stone (gain 1).
+within the last 5 s a route between the two grows (Connect, below) and then lights up and is
+reinforced (gain 1, +.35 per link), otherwise a signal floods the whole network from the stone
+(gain 1).
 Touch Hold (s, not in the study): after a touch the simulated visitors pause, so the touch's wave
 runs its full course instead of being replaced by the next visitor route within ~1.5 s (one wave
 at a time, as in the study). 0 = the study's behaviour.
@@ -39,7 +40,9 @@ adds +.24 in one frame, which popped whole links with their hyphae on), and a ne
 until the current wave has faded out over .25 s, then fades in over .2 s (no hard cut).
 P7 (29 Nov): Regrow() - every living link dies back (wither), then V9Ext.NextNetwork() loads
 the next network of the bank, which grows from the keystones. A touch cancels a wither.
-Promoted: Reset(), Regrow(), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
+Connect (29 Nov, Halim: "between keystones I need a network to form, not just light"): a second
+stone within 5 s grows a route between the two (Connect), then lights it.
+Promoted: Reset(), Regrow(), Connect(a, b), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
 """
 
 import math
@@ -78,6 +81,8 @@ class V9StateExt:
         self.Events = []               # debugging: (time, what, detail), last 200
         self.touched = set()           # touch ids held last frame
         self.wither = False            # P7: the network is dying back before the next one loads
+        self.form = []                 # Connect: links waiting to start growing (time, link, from node)
+        self.conns = []                # Connect: routes forming between two stones (lit once grown)
         info = self.ownerComp.ext.V9Ext.Info
         self.ksOrder = [int(k) for k in info.get('keystones', [])]
         if ed is None or nd is None:
@@ -106,7 +111,7 @@ class V9StateExt:
         return False
 
     def _explore(self, near=None):
-        c = [e for e in self.E if e['state'] == 'off' and (self._nodeOn(e['a']) or self._nodeOn(e['b']))
+        c = [e for e in self.E if e['state'] == 'off' and not e.get('q') and (self._nodeOn(e['a']) or self._nodeOn(e['b']))
              and (near is None or e['a'] == near or e['b'] == near)]
         if not c:
             return
@@ -120,7 +125,7 @@ class V9StateExt:
         else:
             e['gb'] = max(e['gb'], 0.0)
 
-    def _dijk(self, src, cost):
+    def _dijk(self, src, cost, every=False):
         n = len(self.nodes)
         d = [math.inf] * n
         pv = [-1] * n
@@ -136,7 +141,7 @@ class V9StateExt:
             done[u] = True
             for k in self.adj[u]:
                 e = self.E[k]
-                if e['state'] != 'on':
+                if e['state'] != 'on' and not every:
                     continue
                 v = e['b'] if e['a'] == u else e['a']
                 c = cost(e)
@@ -271,6 +276,18 @@ class V9StateExt:
                 self._event('wither done', '')
                 run("op(%r).NextNetwork()" % self.ownerComp.path, delayFrames=1)
             self.expT = self.idleT = 1.0
+        if self.form:                              # Connect: links whose turn has come start growing
+            due = [f for f in self.form if f[0] <= self.T]
+            self.form = [f for f in self.form if f[0] > self.T]
+            for _, k, frm in due:
+                self._startForm(k, frm)
+        for c in list(self.conns):                 # a formed route lights up
+            if all(self.E[k]['state'] == 'on' for k in c['links']):
+                self.conns.remove(c)
+                self._event('connected', '%d-%d' % (c['a'], c['b']))
+                self._signal('path', c['a'], c['b'], 1.0)
+            elif self.T - c['t0'] > 60:
+                self.conns.remove(c)
         live = sum(1 for e in self.E if e['state'] in ('on', 'grow'))
         self.expT -= dt
         if self.expT <= 0:
@@ -309,6 +326,59 @@ class V9StateExt:
             if s is not None:
                 s.cook(force=True)
 
+    def Connect(self, a, b):
+        """Halim, 29 Nov: two stones touched together FORM a network between them (the study only
+        lit a route that already existed). A route over every link of the baked network, grown or
+        not (grown links count .6 of their length, so existing paths are reused); its links grow one
+        after the other from both stones toward the middle (Speed), start at strength .6 (3 branches),
+        dying / shrinking links turn around and grow back, grown links are reinforced. When the whole
+        route has grown, the route signal runs along it (gain 1, +.35 -> up to 5 branches)."""
+        d, pv = self._dijk(a, lambda e: e['T'] * (0.6 if e['state'] == 'on' else 1.0), every=True)
+        if not math.isfinite(d[b]):
+            return False
+        v, chain = b, []
+        while v != a:
+            k = pv[v]
+            e = self.E[k]
+            u = e['b'] if e['a'] == v else e['a']
+            chain.append((k, u, v))                # u = the end toward a, v = the end toward b
+            v = u
+        chain.reverse()
+        rate = max(0.05, float(self.ownerComp.par.Speed.eval()))
+        n = len(chain)
+        half = (n + 1) // 2
+        t = 0.0
+        for k, u, v in chain[:half]:               # from stone a toward the middle
+            self.form.append((self.T + t, k, u))
+            self.E[k]['q'] = True
+            t += self.E[k]['T'] / rate
+        t = 0.0
+        for k, u, v in reversed(chain[half:]):     # from stone b toward the middle
+            self.form.append((self.T + t, k, v))
+            self.E[k]['q'] = True
+            t += self.E[k]['T'] / rate
+        self.conns.append(dict(a=a, b=b, links=[k for k, _, _ in chain], t0=self.T))
+        self._event('connect', '%d-%d (%d links)' % (a, b, n))
+        return True
+
+    def _startForm(self, k, frm):
+        e = self.E[k]
+        e.pop('q', None)
+        st = e['state']
+        if st == 'off':
+            e.update(state='grow', frm=frm, ga=0.0, gb=0.0, h=0.0)
+        elif st == 'die':                          # keep what is still visible, grow it back
+            T, df = e['T'], e['df']
+            if e['frm'] == e['a']:                 # died from a: s > df visible = grown from b
+                e.update(state='grow', frm=e['b'], ga=0.0, gb=max(0.0, T - df), df=0.0)
+            else:
+                e.update(state='grow', frm=e['a'], gb=0.0, ga=max(0.0, T - df), df=0.0)
+        elif st == 'shrink':
+            e.update(state='grow', frm=e['a'] if e['ga'] >= e['gb'] else e['b'], h=max(e['h'], 0.0))
+        e['w'] = max(e['w'], 0.6)
+        if e['state'] == 'on':
+            e['age'] = 0.0
+
     def Regrow(self):
         """P7: every growing or living link dies back from its root (the normal die-back); when
         nothing is left, the next network of the bank loads and grows from the keystones."""
@@ -336,7 +406,7 @@ class V9StateExt:
         self.ksT = [(k, t) for k, t in self.ksT if self.T - t < 5 and k != node]
         if self.ksT:
             k, _ = self.ksT.pop()
-            if self._signal('path', k, node, 1.0):
+            if self.Connect(k, node):
                 self.ksT = []
                 return
         self._signal('flood', node, 0, 1.0)
