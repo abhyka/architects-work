@@ -29,6 +29,9 @@ Sources (custom par Source):
                              edge, Far -> the corridor edge (walking toward the camera = toward
                              the canvas; was reversed until 26 Nov). For testing at a desk.
 
+Keyboard (any Source, for testing): keys in Keys (default q w e r) toggle a person standing at
+one of evenly spread spots, Keyboard Distance m in front of the canvas edge.
+
 Every source gives "observations" (a source key + x, y in metres). This extension turns
 them into people: a stable id per key, smoothed position (Smoothing, s), velocity from
 the smoothed movement, and a short grace period (Lost Grace, s) so a person who drops
@@ -61,6 +64,8 @@ class TrackingExt:
         self._spawn_acc = 0.0
         self._dmatch = None
         self.depth_blobs = []
+        self.kb_people = set()    # keyboard visitors standing (spot index)
+        self.kb_prev = {}         # key channel -> last value (to catch presses)
         self.depth_cells = None
         self._bg_frames = None
         if not hasattr(self, 'depth_bg'):
@@ -83,6 +88,8 @@ class TrackingExt:
             obs = self._depth(area)
         else:
             obs = self._stub(dt, area)
+        if p.Keyboard.eval():                     # test visitors, on top of any source
+            obs = obs + self._keyboard(area)
         self._update(obs, dt)
         self._write()
         if src == 'depth':
@@ -163,6 +170,27 @@ class TrackingExt:
                 v = (m['ty'].eval() + 1.0) * 0.5
                 obs.append(('mouse', ax + u * aw, ay + (1.0 - v) * ah))
         return obs
+
+    # ------------------------------------------------------------ keyboard
+
+    def _keyboard(self, area):
+        """Test visitors without a camera, on top of whatever Source is on: each key in Keys
+        (keyboardin_people, default q w e r) toggles one person standing at a fixed spot,
+        spread across the tracked area, Keyboard Distance m out from the canvas edge (the
+        tracked area's y = start side). Only while TouchDesigner has keyboard focus."""
+        ax, ay, aw, ah = area
+        kb = self.ownerComp.op('keyboardin_people')
+        if kb is None:
+            return []
+        chans = kb.chans()
+        n = max(1, len(chans))
+        for i, ch in enumerate(chans):
+            v = ch.eval() > 0.5
+            if v and not self.kb_prev.get(ch.name):
+                self.kb_people ^= {i}
+            self.kb_prev[ch.name] = v
+        d = min(float(self.ownerComp.par.Keyboarddistance.eval()), ah)
+        return [('key%d' % i, ax + (i + 0.5) / n * aw, ay + d) for i in sorted(self.kb_people) if i < n]
 
     # ------------------------------------------------------------ webcam
 
