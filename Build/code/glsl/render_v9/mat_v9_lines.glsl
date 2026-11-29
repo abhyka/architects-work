@@ -15,13 +15,17 @@
 //                 glow exp(-3 age) x 1.2; times the study's height fog and line gain. The study
 //                 draws every line 5 times, half a pixel apart (~2 px, gain .55 / 1.88 each): the
 //                 same light per length here is 1.465 x gain spread over Line Width px.
-// Signal waves (blue) come in P4. Additive blending, black background.
+// P4 (29 Nov): signal waves. Every vertex knows its distance along the network from the signal's
+// source, G = min(Ga + s, Gb + T - s) + delay (node-owned: the node's G + delay); three soft fronts
+// (uSig.xyz, width .35) run outward and tint toward the blue accent (.31, .55, 1) x amplitude uSig.w
+// (V9StateExt -> table_signal). Additive blending, black background.
 uniform sampler2D sP0, sP1, sE, sD;   // data: start xyz + level / end xyz + seed / link, copy, s0, s1 / del0, del1, birth, kind
 uniform sampler2D sES, sEG, sNS;      // state: ga gb w h / Ga Gb T df / node x, keystone, hit, G
 uniform vec4 uLine;                   // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
 uniform vec4 uFog;                    // x = |H| (container half-diagonal, m), y = fog amount (study .65)
+uniform vec4 uSig;                    // signal fronts f0, f1, f2 (birth units, <= 0 = off) and amplitude
 #ifdef TD_VERTEX_SHADER
-out V { float b; } oV;
+out V { vec3 c; } oV;
 void main() {
     int id = TDInstanceID();
     int w = textureSize(sP0, 0).x;
@@ -45,7 +49,7 @@ void main() {
     float cpy = Ed.y;
     float s = endB ? Ed.w : Ed.z;
     float del = endB ? Dd.y : Dd.x;
-    float vis, age, wgt;
+    float vis, age, wgt, G;
     if (link >= 0) {
         vec4 st = texelFetch(sES, ivec2(link, 0), 0), g = texelFetch(sEG, ivec2(link, 0), 0);
         float T = g.z;
@@ -55,26 +59,33 @@ void main() {
         float dead = dd > 0. ? smoothstep(0., .1, sa2 + max(del, 0.) - dd) : 1.;
         if (del < 0.) { vis = smoothstep(-.02, .05, fr) * dead; age = fr; }
         else { float ha = st.w - del; vis = step(0., fr) * smoothstep(-.02, .05, ha) * smoothstep(.08, .3, wgt) * dead; age = ha; }
+        G = min(g.x + s, g.y + T - s) + max(del, 0.);
     } else {
         vec4 ns = texelFetch(sNS, ivec2(-link - 1, 0), 0);
         float ha = ns.x - max(del, 0.);
         vis = smoothstep(-.02, .05, ha); age = ha; wgt = 1.;
+        G = ns.w + max(del, 0.);
     }
     float y = .5 * (A.y + B.y);                                                // higher = nearer the camera
     float fogk = mix(1., .12, smoothstep(-.9 * uFog.x, .9 * uFog.x, -y) * uFog.y);
     float lb = lv < .5 ? .3 + .55 * wgt : lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3;
     float cpa = cpy < .5 ? 1. : cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt);
     float tip = exp(-max(age, 0.) * 3.) * 1.2;
-    float bb = (lb + tip) * vis * cpa * fogk * uLine.y * 1.465 / max(uLine.x, .5);
-    oV.b = (isnan(bb) || isinf(bb)) ? 0. : bb;
+    vec3 acc = vec3(.31, .55, 1.);
+    float sg = 0.;
+    for (int k = 0; k < 3; k++) { float f = uSig[k]; if (f > 0.) { float q = (G - f) / .35; sg += exp(-q * q) * (1. - .3 * float(k)); } }
+    vec3 col = vec3(lb + tip) + mix(vec3(1.), acc, .65) * sg * uSig.w * 1.8;
+    float a = vis * cpa * fogk * uLine.y * 1.465 / max(uLine.x, .5);
+    vec3 cc = col * a;
+    oV.c = (any(isnan(cc)) || any(isinf(cc))) ? vec3(0.) : min(cc, vec3(50.));
 }
 #endif
 #ifdef TD_PIXEL_SHADER
-in V { float b; } iV;
+in V { vec3 c; } iV;
 layout(location = 0) out vec4 oColor;
 void main() {
     TDCheckDiscard();
-    if (iV.b <= 0.) discard;
-    oColor = TDOutputSwizzle(vec4(vec3(iV.b), iV.b));
+    if (max(iV.c.r, max(iV.c.g, iV.c.b)) <= 0.) discard;
+    oColor = TDOutputSwizzle(vec4(iV.c, 1.));
 }
 #endif

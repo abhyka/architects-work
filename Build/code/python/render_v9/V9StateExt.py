@@ -23,7 +23,15 @@ Per-frame Python on purpose (the plan): a few hundred floats; route finding and 
 are graph logic TD nodes can't express.
 
 Custom pars (page State): Running, Speed (1), Memory (45 s), Lifetime (45 s), Traffic (1), Reset.
-Promoted: Reset(), Tick(), Touch(node) (P4), OnCookState(scriptOp).
+P4 (29 Nov): keystone TOUCH (study: touch8). With Touch Input on, Tick reads op.Touch's
+null_out_touch (K1, K2, ... in config order = the network's keystones in that order) and, when a
+stone goes from released to touched: the stone flashes (hit = 1); if another stone was touched
+within the last 5 s the route between the two lights up and is reinforced (gain 1, +.35 per
+link), otherwise a signal floods the whole network from the stone (gain 1).
+Touch Hold (s, not in the study): after a touch the simulated visitors pause, so the touch's wave
+runs its full course instead of being replaced by the next visitor route within ~1.5 s (one wave
+at a time, as in the study). 0 = the study's behaviour.
+Promoted: Reset(), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
 """
 
 import math
@@ -56,6 +64,10 @@ class V9StateExt:
         self.sig = None
         self.idleT = 0.0
         self.expT = 0.0
+        self.ksT = []                  # recent keystone touches: (node, time)
+        self.touched = set()           # touch ids held last frame
+        info = self.ownerComp.ext.V9Ext.Info
+        self.ksOrder = [int(k) for k in info.get('keystones', [])]
         if ed is None or nd is None:
             return
         n = len(nd)
@@ -170,6 +182,8 @@ class V9StateExt:
             return
         dt = min(max(absTime.stepSeconds, 1e-4), 0.05)
         self.T += dt
+        if p.Touchinput.eval():
+            self._touchInput()
         rate = float(p.Speed.eval())
         dec = math.log(2) / max(float(p.Memory.eval()), 0.1)
         life9 = float(p.Lifetime.eval())
@@ -252,10 +266,38 @@ class V9StateExt:
                 s.cook(force=True)
 
     def Touch(self, node):
-        """P4: a keystone touch floods a signal through the network (study: touch8)."""
-        if 0 <= node < len(self.nodes):
-            self.nodes[node]['hit'] = 1.0
-            self._signal('flood', node, 0, 1.0)
+        """A touch on keystone NODE (study: touch8): flash; route to a keystone touched in the
+        last 5 s, else flood from this one."""
+        if not (0 <= node < len(self.nodes)):
+            return
+        self.nodes[node]['hit'] = 1.0
+        self.idleT = max(self.idleT, float(self.ownerComp.par.Touchhold.eval()))
+        self.ksT = [(k, t) for k, t in self.ksT if self.T - t < 5 and k != node]
+        if self.ksT:
+            k, _ = self.ksT.pop()
+            if self._signal('path', k, node, 1.0):
+                self.ksT = []
+                return
+        self._signal('flood', node, 0, 1.0)
+        self.ksT.append((node, self.T))
+
+    def TouchKeystone(self, k):
+        """Touch the k-th keystone (0 = K1) of this network."""
+        if 0 <= k < len(self.ksOrder):
+            self.Touch(self.ksOrder[k])
+
+    def _touchInput(self):
+        t = getattr(op, 'Touch', None)
+        t = t.op('null_out_touch') if t is not None else None
+        if t is None:
+            return
+        now = set()
+        for i, row in enumerate(t.rows()[1:]):
+            if row[1].val == '1':
+                now.add(i)
+                if i not in self.touched:
+                    self.TouchKeystone(i)
+        self.touched = now
 
     # ------------------------------------------------------------ outputs
 
