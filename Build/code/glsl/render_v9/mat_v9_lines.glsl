@@ -1,16 +1,25 @@
-// mat_v9_lines.glsl - render_v9, phase P2 (docs/td-port-plan-v9.md): every network segment is one
-// instance of a 1 x 1 Rectangle SOP (geo_lines). Why a shader and not TD instancing: the two ends
-// of a segment live in the data textures (null_seg_p0 / null_seg_p1), and a quad has to be
-// stretched BETWEEN them with a fixed width in pixels; TD's instance transforms can only place a
-// copy at a point. Rectangle corner x (-0.5 / +0.5) picks the end, y (-0.5 / +0.5) the side.
-// P2 = static: every link fully grown, strength 1, all five strands and all hyphae visible.
-// Brightness by level as in the study: link .3 + .55 w, hypha .55, sub-hypha .34, flower ray .5,
-// twig .3; times the study's height fog and line gain. The study draws every line 5 times, half a
-// pixel apart (~2 px wide, gain .55 / 1.88 each): the same light per length here is 1.465 x gain,
-// spread over Line Width px, so brightness doesn't change with the width. Additive blending.
-uniform sampler2D sP0, sP1;   // render_v9 data: start xyz + level / end xyz + seed
-uniform vec4 uLine;           // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
-uniform vec4 uFog;            // x = |H| (container half-diagonal, m), y = fog amount (study .65)
+// mat_v9_lines.glsl - render_v9: every network segment is one instance of a 1 x 1 Rectangle SOP
+// (geo_lines). Why a shader and not TD instancing: the two ends of a segment live in the data
+// textures (null_seg_p0 / null_seg_p1), and a quad has to be stretched BETWEEN them with a fixed
+// width in pixels; TD's instance transforms can only place a copy at a point. Rectangle corner
+// x (-0.5 / +0.5) picks the end, y (-0.5 / +0.5) the side.
+// P3 (28 Nov): the look follows the network STATE (V9StateExt -> null_edge_state / _edge_signal /
+// _node_state), a port of the study's V8S vertex shader, per vertex (= per segment end):
+//   link strands  visible up to the grown length fr = max(ga - s, gb - (T - s)), soft over .05
+//   hyphae / twigs / flowers  anchor reached and hyphae clock past their delay (h - del > 0),
+//                 faded by the link's strength smoothstep(.08, .3, w)
+//   die-back      hidden once the front df (from the root end) passes s + delay
+//   node-owned    (link id < 0) follow the node's alive clock x
+//   strands 1-2   only from strength .22-.5, strands 3-4 from .55-.85
+//   brightness    link .3 + .55 w, hypha .55, sub-hypha .34, flower ray .5, twig .3, + growing tip
+//                 glow exp(-3 age) x 1.2; times the study's height fog and line gain. The study
+//                 draws every line 5 times, half a pixel apart (~2 px, gain .55 / 1.88 each): the
+//                 same light per length here is 1.465 x gain spread over Line Width px.
+// Signal waves (blue) come in P4. Additive blending, black background.
+uniform sampler2D sP0, sP1, sE, sD;   // data: start xyz + level / end xyz + seed / link, copy, s0, s1 / del0, del1, birth, kind
+uniform sampler2D sES, sEG, sNS;      // state: ga gb w h / Ga Gb T df / node x, keystone, hit, G
+uniform vec4 uLine;                   // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
+uniform vec4 uFog;                    // x = |H| (container half-diagonal, m), y = fog amount (study .65)
 #ifdef TD_VERTEX_SHADER
 out V { float b; } oV;
 void main() {
@@ -18,21 +27,46 @@ void main() {
     int w = textureSize(sP0, 0).x;
     ivec2 c = ivec2(id % w, id / w);
     vec4 A = texelFetch(sP0, c, 0), B = texelFetch(sP1, c, 0);
+    vec4 Ed = texelFetch(sE, c, 0), Dd = texelFetch(sD, c, 0);
     vec3 corner = TDPos();
+    bool endB = corner.x > 0.;
+    // ---- position: the quad stretched between the two ends, Line Width px wide
     vec4 ca = TDWorldToProj(vec4(A.xyz, 1.)), cb = TDWorldToProj(vec4(B.xyz, 1.));
     vec2 sa = ca.xy / ca.w * uLine.zw * .5, sb = cb.xy / cb.w * uLine.zw * .5;   // pixels
     vec2 dir = sb - sa;
     dir = length(dir) > 1e-4 ? normalize(dir) : vec2(1., 0.);
     vec2 side = vec2(-dir.y, dir.x) * corner.y * uLine.x;                      // +-0.5 x width
-    vec4 cp = corner.x < 0. ? ca : cb;
+    vec4 cp = endB ? cb : ca;
     cp.xy += side / (uLine.zw * .5) * cp.w;
     gl_Position = cp;
+    // ---- state (the study's V8S), for this end of the segment
     float lv = A.w;
-    float wgt = 1.;                                                            // P2: strength 1
+    int link = int(floor(Ed.x + .5));
+    float cpy = Ed.y;
+    float s = endB ? Ed.w : Ed.z;
+    float del = endB ? Dd.y : Dd.x;
+    float vis, age, wgt;
+    if (link >= 0) {
+        vec4 st = texelFetch(sES, ivec2(link, 0), 0), g = texelFetch(sEG, ivec2(link, 0), 0);
+        float T = g.z;
+        float fr = max(st.x - s, st.y - (T - s));
+        wgt = st.z;
+        float dd = abs(g.w), sa2 = g.w >= 0. ? s : T - s;
+        float dead = dd > 0. ? smoothstep(0., .1, sa2 + max(del, 0.) - dd) : 1.;
+        if (del < 0.) { vis = smoothstep(-.02, .05, fr) * dead; age = fr; }
+        else { float ha = st.w - del; vis = step(0., fr) * smoothstep(-.02, .05, ha) * smoothstep(.08, .3, wgt) * dead; age = ha; }
+    } else {
+        vec4 ns = texelFetch(sNS, ivec2(-link - 1, 0), 0);
+        float ha = ns.x - max(del, 0.);
+        vis = smoothstep(-.02, .05, ha); age = ha; wgt = 1.;
+    }
     float y = .5 * (A.y + B.y);                                                // higher = nearer the camera
     float fogk = mix(1., .12, smoothstep(-.9 * uFog.x, .9 * uFog.x, -y) * uFog.y);
     float lb = lv < .5 ? .3 + .55 * wgt : lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3;
-    oV.b = lb * fogk * uLine.y * 1.465 / max(uLine.x, .5);
+    float cpa = cpy < .5 ? 1. : cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt);
+    float tip = exp(-max(age, 0.) * 3.) * 1.2;
+    float bb = (lb + tip) * vis * cpa * fogk * uLine.y * 1.465 / max(uLine.x, .5);
+    oV.b = (isnan(bb) || isinf(bb)) ? 0. : bb;
 }
 #endif
 #ifdef TD_PIXEL_SHADER
@@ -40,6 +74,7 @@ in V { float b; } iV;
 layout(location = 0) out vec4 oColor;
 void main() {
     TDCheckDiscard();
+    if (iV.b <= 0.) discard;
     oColor = TDOutputSwizzle(vec4(vec3(iV.b), iV.b));
 }
 #endif

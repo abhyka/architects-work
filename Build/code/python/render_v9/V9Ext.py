@@ -74,6 +74,10 @@ class V9Ext:
         self._writeInfo()
         if cook:
             self.CookTextures()
+            try:                                   # P3: a new network starts from scratch
+                self.ownerComp.ext.V9StateExt.Reset()
+            except Exception:
+                pass
         return self.Info
 
     def CookTextures(self):
