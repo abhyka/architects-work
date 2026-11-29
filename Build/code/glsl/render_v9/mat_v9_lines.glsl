@@ -17,6 +17,8 @@
 //                 same light per length here is 1.465 x gain spread over Line Width px.
 // 29 Nov: an off link (ga = gb = 0) is hidden outright; before, its end vertices (fr = 0) kept
 // .28 visibility + tip glow, a bright stub that flashed when a link switched off.
+// P5 (29 Nov): uLook.x scales the blue waves, uLook.y everything that is not a link strand
+// (hyphae, sub-hyphae, flower rays, twigs) - Look page Signal / Hyphae.
 // P4 (29 Nov): signal waves. Every vertex knows its distance along the network from the signal's
 // source, G = min(Ga + s, Gb + T - s) + delay (node-owned: the node's G + delay); three soft fronts
 // (uSig.xyz, width .35) run outward and tint toward the blue accent (.31, .55, 1) x amplitude uSig.w
@@ -26,6 +28,7 @@ uniform sampler2D sES, sEG, sNS;      // state: ga gb w h / Ga Gb T df / node x,
 uniform vec4 uLine;                   // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
 uniform vec4 uFog;                    // x = |H| (container half-diagonal, m), y = fog amount (study .65)
 uniform vec4 uSig;                    // signal fronts f0, f1, f2 (birth units, <= 0 = off) and amplitude
+uniform vec4 uLook;                   // x = signal strength (1 = study), y = hyphae brightness (1 = study)
 #ifdef TD_VERTEX_SHADER
 out V { vec3 c; } oV;
 void main() {
@@ -71,13 +74,13 @@ void main() {
     }
     float y = .5 * (A.y + B.y);                                                // higher = nearer the camera
     float fogk = mix(1., .12, smoothstep(-.9 * uFog.x, .9 * uFog.x, -y) * uFog.y);
-    float lb = lv < .5 ? .3 + .55 * wgt : lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3;
+    float lb = lv < .5 ? .3 + .55 * wgt : (lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3) * uLook.y;
     float cpa = cpy < .5 ? 1. : cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt);
     float tip = exp(-max(age, 0.) * 3.) * 1.2;
     vec3 acc = vec3(.31, .55, 1.);
     float sg = 0.;
     for (int k = 0; k < 3; k++) { float f = uSig[k]; if (f > 0.) { float q = (G - f) / .35; sg += exp(-q * q) * (1. - .3 * float(k)); } }
-    vec3 col = vec3(lb + tip) + mix(vec3(1.), acc, .65) * sg * uSig.w * 1.8;
+    vec3 col = vec3(lb + tip) + mix(vec3(1.), acc, .65) * sg * uSig.w * 1.8 * uLook.x;
     float a = vis * cpa * fogk * uLine.y * 1.465 / max(uLine.x, .5);
     vec3 cc = col * a;
     oV.c = (any(isnan(cc)) || any(isinf(cc))) ? vec3(0.) : min(cc, vec3(50.));

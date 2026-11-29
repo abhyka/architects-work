@@ -14,6 +14,7 @@ uniform sampler2D sES, sEG, sNS;  // state: ga gb w h / Ga Gb T df / node x, key
 uniform vec4 uDot;              // x = size scale (1 = study), y = gain (1 = study), z = render resolution (px), w = camera distance (m)
 uniform vec4 uFog;              // x = |H| (m), y = fog amount
 uniform vec4 uSig;              // signal fronts f0, f1, f2 and amplitude
+uniform vec4 uLook;             // x = signal strength (1 = study), y = hyphae brightness (flower dots; 1 = study)
 #ifdef TD_VERTEX_SHADER
 out V { vec2 q; vec3 c; } oV;
 void main() {
@@ -53,7 +54,8 @@ void main() {
     vec3 acc = vec3(.31, .55, 1.);
     float sg = 0.;
     for (int k = 0; k < 3; k++) { float f = uSig[k]; if (f > 0.) { float q = (G - f) / .35; sg += exp(-q * q) * (1. - .3 * float(k)); } }
-    vec3 col = vec3(1. + exp(-max(age, 0.) * 3.) * 1.2) + mix(vec3(1.), acc, .65) * sg * uSig.w * 1.8 + acc * hit * 2.;
+    vec3 col = vec3(1. + exp(-max(age, 0.) * 3.) * 1.2) + mix(vec3(1.), acc, .65) * sg * uSig.w * 1.8 * uLook.x + acc * hit * 2.;
+    if (link >= 0) col *= uLook.y;                                          // flower dots go with the hyphae
     vec3 cc = col * (vis > 0. ? .55 * uDot.y * fogk * vis : 0.);
     oV.c = (any(isnan(cc)) || any(isinf(cc))) ? vec3(0.) : min(cc, vec3(50.));
 }
