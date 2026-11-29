@@ -81,6 +81,10 @@ class V9Ext:
                 self.ownerComp.ext.V9StateExt.Reset()
             except Exception:
                 pass
+            for name in ('script_edge_state', 'script_edge_signal', 'script_node_state'):
+                s = self.ownerComp.op(name)        # state textures sized for the new network in
+                if s is not None:                  # the same frame (29 Nov: Vulkan device lost)
+                    s.cook(force=True)
         return self.Info
 
     def NextNetwork(self):

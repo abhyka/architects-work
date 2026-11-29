@@ -54,6 +54,14 @@ void main() {
     // ---- state (the study's V8S), for this end of the segment
     float lv = A.w;
     int link = int(floor(Ed.x + .5));
+    // 29 Nov (Vulkan device lost after a regrow): never read outside a texture. While a new network
+    // loads, instance counts and data / state textures can disagree for a frame (26-36 links per
+    // network); such an instance is moved off screen instead.
+    if (c.y >= textureSize(sP0, 0).y || (link >= 0 && link >= textureSize(sES, 0).x) || (link < 0 && -link - 1 >= textureSize(sNS, 0).x)) {
+        gl_Position = vec4(2., 2., 2., 1.);
+        oV.c = vec3(0.);
+        return;
+    }
     float cpy = Ed.y;
     float s = endB ? Ed.w : Ed.z;
     float del = endB ? Dd.y : Dd.x;

@@ -24,6 +24,15 @@ void main() {
     vec4 P = texelFetch(sPt, c, 0), E = texelFetch(sPe, c, 0);
     float lv = P.w, s = E.y, del = E.z;
     int link = int(floor(E.x + .5));
+    // 29 Nov (Vulkan device lost after a regrow): never read outside a texture. While a new network
+    // loads, instance counts and data / state textures can disagree for a frame (26-36 links per
+    // network); such an instance is moved off screen instead.
+    if (c.y >= textureSize(sPt, 0).y || (link >= 0 && link >= textureSize(sES, 0).x) || (link < 0 && -link - 1 >= textureSize(sNS, 0).x)) {
+        gl_Position = vec4(2., 2., 2., 1.);
+        oV.c = vec3(0.);
+        oV.q = vec2(0.);
+        return;
+    }
     float vis, age, G, hit = 0.;
     if (link >= 0) {
         vec4 st = texelFetch(sES, ivec2(link, 0), 0), g = texelFetch(sEG, ivec2(link, 0), 0);
