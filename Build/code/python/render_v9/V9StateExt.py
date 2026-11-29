@@ -37,7 +37,9 @@ at a time, as in the study). 0 = the study's behaviour.
 Flicker fixes (29 Nov, not in the study): the shown strength eases toward w (a visitor route
 adds +.24 in one frame, which popped whole links with their hyphae on), and a new signal waits
 until the current wave has faded out over .25 s, then fades in over .2 s (no hard cut).
-Promoted: Reset(), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
+P7 (29 Nov): Regrow() - every living link dies back (wither), then V9Ext.NextNetwork() loads
+the next network of the bank, which grows from the keystones. A touch cancels a wither.
+Promoted: Reset(), Regrow(), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
 """
 
 import math
@@ -75,6 +77,7 @@ class V9StateExt:
         self.ksT = []                  # recent keystone touches: (node, time)
         self.Events = []               # debugging: (time, what, detail), last 200
         self.touched = set()           # touch ids held last frame
+        self.wither = False            # P7: the network is dying back before the next one loads
         info = self.ownerComp.ext.V9Ext.Info
         self.ksOrder = [int(k) for k in info.get('keystones', [])]
         if ed is None or nd is None:
@@ -262,6 +265,12 @@ class V9StateExt:
             if was != (nd['x'] > 0):
                 self._event('node on' if nd['x'] > 0 else 'node off', i)
             nd['hit'] = max(0.0, nd['hit'] - dt * 0.5)
+        if self.wither:                            # P7: no new links or visitors while dying back;
+            if all(e['state'] == 'off' for e in self.E):   # floor empty -> next network
+                self.wither = False
+                self._event('wither done', '')
+                run("op(%r).NextNetwork()" % self.ownerComp.path, delayFrames=1)
+            self.expT = self.idleT = 1.0
         live = sum(1 for e in self.E if e['state'] in ('on', 'grow'))
         self.expT -= dt
         if self.expT <= 0:
@@ -300,6 +309,16 @@ class V9StateExt:
             if s is not None:
                 s.cook(force=True)
 
+    def Regrow(self):
+        """P7: every growing or living link dies back from its root (the normal die-back); when
+        nothing is left, the next network of the bank loads and grows from the keystones."""
+        self.wither = True
+        for e in self.E:
+            if e['state'] in ('on', 'grow'):
+                e['state'] = 'die'
+                e['df'] = 0.0
+        self._event('wither', '')
+
     def _event(self, what, detail):
         self.Events.append((round(self.T, 3), what, detail))
         del self.Events[:-200]
@@ -310,6 +329,9 @@ class V9StateExt:
         if not (0 <= node < len(self.nodes)):
             return
         self.nodes[node]['hit'] = 1.0
+        if self.wither:                            # someone is here: keep this network, regrow later
+            self.wither = False
+            self._event('wither cancelled', node)
         self.idleT = max(self.idleT, float(self.ownerComp.par.Touchhold.eval()))
         self.ksT = [(k, t) for k, t in self.ksT if self.T - t < 5 and k != node]
         if self.ksT:

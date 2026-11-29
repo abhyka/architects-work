@@ -16,7 +16,10 @@ Textures (RGBA32F, 1024 wide, texel i = row i // 1024, column i % 1024, row 0 at
 Coordinates as in the file: metres, floor centre at the origin, y up.
 
 Custom pars (page V9): Network (file, relative to the project folder), Load (pulse).
-Promoted: Load(path=None), CookTextures(), Info (dict: counts, H, seed), Arrays (numpy arrays).
+P7: Bank (folder of .npz networks, listed by folder_bank), Bank Index (Network = that file),
+Regrow (pulse: V9StateExt.Regrow), Regrow Every (min, 0 = off; timer_regrow runs only while the
+experience state is idle).
+Promoted: Load(path=None), NextNetwork(), CookTextures(), Info (dict: counts, H, seed), Arrays (numpy arrays).
 """
 
 import json
@@ -79,6 +82,11 @@ class V9Ext:
             except Exception:
                 pass
         return self.Info
+
+    def NextNetwork(self):
+        """P7: the next network of the bank (folder Bank, folder_bank DAT): Bank Index + 1; the
+        Network par follows it (expression) and parexec_v9 loads it."""
+        self.ownerComp.par.Bankindex = int(self.ownerComp.par.Bankindex.eval()) + 1
 
     def CookTextures(self):
         for k in NAMES:
