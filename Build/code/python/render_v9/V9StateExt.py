@@ -664,9 +664,10 @@ class V9StateExt:
         if self.pend is not None:
             fade *= max(0.0, 1.0 - (self.T - self.fadeT) / self.FADE)
         vals = [st2 * 1.6, st2 * 1.6 - 1.8, st2 * 1.6 - 3.6, math.exp(-st2 * 0.07) * self.sig['gain'] * fade] if st2 >= 0 else [0, 0, 0, 0]
-        if t.numRows != 2:
+        vals.append(self.T)                        # 30 Nov: the clock for the keystone strands' loop
+        if t.numRows != 2 or t.numCols != 5:
             t.clear()
-            t.appendRow(['f0', 'f1', 'f2', 'amp'])
+            t.appendRow(['f0', 'f1', 'f2', 'amp', 't'])
             t.appendRow(vals)
         else:
             for c, v in enumerate(vals):

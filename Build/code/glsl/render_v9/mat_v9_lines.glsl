@@ -32,7 +32,7 @@
 uniform sampler2D sP0, sP1, sE, sD;   // data: start xyz + level / end xyz + seed / link, copy, s0, s1 / del0, del1, birth, kind
 uniform sampler2D sES, sEG, sNS;      // state: ga gb w h / Ga Gb T df / node x, keystone, hit, G
 uniform sampler2D sER;                // reach fronts ra, rb, keystone link 0/1 (30 Nov)
-uniform vec4 uKs;                     // keystone links: x = width x, y = brightness x (Look page)
+uniform vec4 uKs;                     // keystone links: x = width x, y = brightness x (Look page), z = state clock (s)
 uniform vec4 uLine;                   // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
 uniform vec4 uFog;                    // x = |H| (container half-diagonal, m), y = fog amount (study .65)
 uniform vec4 uSig;                    // signal fronts f0, f1, f2 (birth units, <= 0 = off) and amplitude
@@ -107,6 +107,23 @@ void main() {
     float lb = lv < .5 ? .55 : (lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3) * uLook.y;   // link strands: one brightness (29 Nov)
     float cpa = cpy < .5 ? 1. : max(rv, cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt));
     if (cpy > .5 && rv > 0. && rch < age) age = max(rch, 0.);   // growing-tip glow at the reach front
+    // 30 Nov (Halim: "not thicker but more dense, constantly forming and dissolving"): the extra
+    // strands of a keystone link (14 of them, baked) each run their own loop while the link is
+    // there: grow along the link (from a or b), hold, dissolve from where they started; period
+    // 3.5-7 s, own phase -> some forming, some standing, some fading at any moment.
+    if (ksk > .5 && cpy > .5 && link >= 0) {
+        float T = texelFetch(sEG, ivec2(link, 0), 0).z;
+        float h1 = fract(sin(float(link) * 12.9898 + cpy * 78.233) * 43758.5453);
+        float h2 = fract(h1 * 91.7 + .13);
+        float P = mix(3.5, 7., h2);
+        float ph = fract(uKs.z / P + h1);
+        float u = (h1 > .5 ? s : T - s) / max(T, 1e-3);                  // 0..1 in its growth direction
+        float g = ph / .45 * 1.1;                                         // front: grows over 45 %
+        float d = (ph - .6) / .4 * 1.1;                                   // dissolves from its root over the last 40 %
+        float lc = smoothstep(-.04, .02, g - u) * smoothstep(-.04, .02, u - d);
+        cpa = lc;
+        age = min(age, max(g - u, 0.) * 3.);                              // tip glow at the forming front
+    }
     float tip = exp(-max(age, 0.) * 3.) * 1.2;
     vec3 acc = vec3(.31, .55, 1.);
     float sg = 0.;

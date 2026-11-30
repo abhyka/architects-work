@@ -36,6 +36,22 @@ OFF = (0, 0.006, -0.006, 0.013, -0.013)  # the five strands of a link (centre, i
 SPREAD = (0, 0.045, -0.045, 0.09, -0.09)  # 'branches' (29 Nov): strand offset at the middle, x link length
 
 
+KS_STRANDS = 15                            # 30 Nov: keystone links get many fine strands
+
+
+def _ks_off(cp, ei, t, L, spread):
+    """Halim, 30 Nov ('not thicker but more dense, constantly forming and dissolving'): the
+    strands of a keystone link: 0 at both stones, widest in the middle at an amount of its own
+    (2-7 % of the link length either side, at most 20 cm), each with its own wobble."""
+    if cp == 0:
+        return 0.0
+    h = (math.sin(ei * 7.31 + cp * 19.17) * 43758.5453) % 1.0
+    side = 1.0 if cp % 2 else -1.0
+    a = side * min(0.2, (0.02 + 0.05 * h) * spread * L)
+    ph = (math.sin(ei * 12.9898 + cp * 78.233) * 43758.5453) % 1.0 * 2 * math.pi
+    return a * math.sin(math.pi * t) * (1 + 0.45 * math.sin(2 * math.pi * t * (1 + h) + ph))
+
+
 def _branch_off(cp, ei, t, L, spread):
     """Halim, 29 Nov: the strands of a link as separate branches between the same two nodes, not
     a bundle (which read as one bold line). Offset across the link: 0 at both nodes, widest in the
@@ -80,6 +96,7 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
                     bd, bi = m, i
             ks.append(bi)
     Lp, Dp, Ep = [], [], []
+    ksl = set(getattr(g, 'ks_links', []))
     for ei, e in enumerate(tr):                    # links rebuilt as five close strands
         sd = g.rnd()
         pts, s = e['pts'], e['s']
@@ -91,11 +108,12 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
             for i in range(m):
                 d = g.norm(g.sub(pts[min(i + 1, m - 1)], pts[max(i - 1, 0)]))
                 nrm.append(g.norm(g.cross(d, (0, 1, 0) if abs(d[1]) < 0.9 else (1, 0, 0))))
+            onks = ei in ksl
             for i in range(m - 1):
-                for cp in range(len(OFF)):
+                for cp in range(KS_STRANDS if onks else len(OFF)):
                     q = []
                     for j in (i, i + 1):
-                        o = _branch_off(cp, ei, s[j] / T, L, spread)
+                        o = (_ks_off if onks else _branch_off)(cp, ei, s[j] / T, L, spread)
                         q.extend(g.add(pts[j], g.mul(nrm[j], o)))
                     Lp.extend(q)
                     Dp.extend((0, 0, sd, 0, 0, 0, sd, 0))
