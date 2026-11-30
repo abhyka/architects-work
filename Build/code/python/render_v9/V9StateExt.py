@@ -18,6 +18,7 @@ Writes every frame (Script TOPs, RGBA32F, 1 px high, via OnCookState):
   edge_state   E      ga, gb, w (shown: follows w over ~.35 s), h
   edge_signal  E      Ga, Gb, T, df (signed: + from end a, - from end b, 0 = not dying)
   node_state   nodes  x, isKeystone, hit, G
+  edge_reach   E      ra, rb (30 Nov: reach fronts from end a / b for strands 1-4), 0, 0
 and the signal uniform (time since the signal x 1.6 = front, amplitude) in table_signal.
 Per-frame Python on purpose (the plan): a few hundred floats; route finding and strengthening
 are graph logic TD nodes can't express.
@@ -84,6 +85,8 @@ class V9StateExt:
         self.form = []                 # Connect: links waiting to start growing (time, link, from node)
         self.conns = []                # Connect: routes forming between two stones (lit once grown)
         self.heldN = set()             # keystone nodes held right now
+        self.touchT = {}               # keystone node -> time of its last touch
+        self.relQ = []                 # (time, node): releases waiting for the minimum hold
         info = self.ownerComp.ext.V9Ext.Info
         self.ksOrder = [int(k) for k in info.get('keystones', [])]
         if ed is None or nd is None:
@@ -228,11 +231,13 @@ class V9StateExt:
             st = e['state']
             if st == 'grow':
                 cap = e.get('cap')                 # Reach: stop at the halfway point and wait
+                gr = dt * rate * e.get('spd', 1.0)  # touch growth runs at Touch Speed
                 if e['frm'] == e['a']:
-                    e['ga'] = e['ga'] + dt * rate if cap is None else min(cap, e['ga'] + dt * rate)
+                    e['ga'] = e['ga'] + gr if cap is None else min(cap, e['ga'] + gr)
                 else:
-                    e['gb'] = e['gb'] + dt * rate if cap is None else min(cap, e['gb'] + dt * rate)
+                    e['gb'] = e['gb'] + gr if cap is None else min(cap, e['gb'] + gr)
                 if e['ga'] + e['gb'] >= e['T']:
+                    e.pop('spd', None)
                     e['state'] = 'on'
                     e['age'] = 0.0
                     e['life'] = 0.0
@@ -278,6 +283,12 @@ class V9StateExt:
                 self._event('wither done', '')
                 run("op(%r).NextNetwork()" % self.ownerComp.path, delayFrames=1)
             self.expT = self.idleT = 1.0
+        if self.relQ:                              # releases after the minimum hold
+            due = [q for q in self.relQ if q[0] <= self.T]
+            self.relQ = [q for q in self.relQ if q[0] > self.T]
+            for _, node in due:
+                if node not in self.heldN:         # touched again meanwhile: keep reaching
+                    self._release(node)
         if self.form:                              # Connect: links whose turn has come start growing
             due = [f for f in self.form if f[0] <= self.T]
             self.form = [f for f in self.form if f[0] > self.T]
@@ -308,6 +319,15 @@ class V9StateExt:
                     break
         if self.pend is not None and self.T - self.fadeT >= self.FADE:
             self._applySignal(self.pend)
+        rs = dt * rate * self._touchSpeed()        # reach fronts move toward their targets
+        for e in self.E:
+            if 'rta' in e and self.T >= e.get('rst', 0.0):
+                for cur, tgt in (('ra', 'rta'), ('rb', 'rtb')):
+                    c, t = e.get(cur, 0.0), e[tgt]
+                    if c != t:
+                        e[cur] = min(t, c + rs) if c < t else max(t, c - rs * 1.5)
+                if e['state'] not in ('on', 'grow', 'die'):
+                    e['ra'] = e['rb'] = e['rta'] = e['rtb'] = 0.0
         kw = 1.0 - math.exp(-dt / 0.35)            # shown strength follows w over ~.35 s (no pops)
         for e in self.E:
             e['wd'] += (e['w'] - e['wd']) * kw
@@ -323,7 +343,7 @@ class V9StateExt:
                     e['w'] = min(1.0, e['w'] + amt)
             self.sig['passes'] = keep
         self._writeSignal()
-        for name in ('script_edge_state', 'script_edge_signal', 'script_node_state'):
+        for name in ('script_edge_state', 'script_edge_signal', 'script_node_state', 'script_edge_reach'):
             s = self.ownerComp.op(name)
             if s is not None:
                 s.cook(force=True)
@@ -346,7 +366,7 @@ class V9StateExt:
             chain.append((k, u, v))                # u = the end toward a, v = the end toward b
             v = u
         chain.reverse()
-        rate = max(0.05, float(self.ownerComp.par.Speed.eval()))
+        rate = max(0.05, float(self.ownerComp.par.Speed.eval())) * self._touchSpeed()
         mine = {k for k, _, _ in chain}
         self.form = [f for f in self.form if f[1] not in mine]   # the route takes over reach links
         n = len(chain)
@@ -390,18 +410,27 @@ class V9StateExt:
         elif st == 'shrink':
             e.update(state='grow', frm=e['a'] if e['ga'] >= e['gb'] else e['b'], h=max(e['h'], 0.0))
         e['w'] = max(e['w'], 0.6 if owner is None else 0.35)
+        if e['state'] == 'grow':
+            e['spd'] = self._touchSpeed()
         if e['state'] == 'on':
             e['age'] = 0.0
+
+    def _touchSpeed(self):
+        p = getattr(self.ownerComp.par, 'Touchspeed', None)
+        return max(0.1, float(p.eval())) if p is not None else 1.0
 
     def Reach(self, a):
         """Halim, 29 Nov: ONE stone touched (nobody else touching) -> branches grow from it
         halfway toward every other keystone (along a route over every link, as Connect), one link
         after the other at Speed; the link with the halfway point grows only up to it and waits.
-        Strength .35 (2-3 branches). They stay while the stone is held and shrink back on release."""
-        rate = max(0.05, float(self.ownerComp.par.Speed.eval()))
+        Strength .35 (2-3 branches). They stay while the stone is held and shrink back on release.
+        30 Nov: on links of the route that already exist, new branches (strands 1-4) grow out along
+        them from the stone's side (reach fronts ra / rb, texture edge_reach), up to the halfway
+        point; missing links grow; all one after the other at Touch Speed x Speed, starting at once."""
+        rate = max(0.05, float(self.ownerComp.par.Speed.eval())) * self._touchSpeed()
         d, pv = self._dijk(a, lambda e: e['T'] * (0.6 if e['state'] == 'on' else 1.0), every=True)
         taken = {f[1] for f in self.form}
-        n = 0
+        n = m = 0
         for b in self.ks:
             if b == a or not math.isfinite(d[b]):
                 continue
@@ -414,30 +443,56 @@ class V9StateExt:
                 v = u
             chain.reverse()
             half = 0.5 * sum(self.E[k]['T'] for k, _ in chain)
-            cum = 0.0
+            cum = 0.0                              # route length so far
+            wait = 0.0                             # growing time so far (grown links cost none)
             for k, u in chain:
-                T = self.E[k]['T']
-                if k not in taken:
+                e = self.E[k]
+                T = e['T']
+                if e['state'] == 'on':             # already there: new branches grow along it
+                    amt = T if cum + T <= half else max(0.0, half - cum)
+                    key = 'rta' if u == e['a'] else 'rtb'
+                    if amt > e.get(key, 0.0):
+                        e[key] = amt
+                        e['rst'] = min(e.get('rst', 1e9), self.T + wait / rate) if e.get('rown') == a else self.T + wait / rate
+                        e['rown'] = a
+                        m += 1
+                    wait += amt
+                elif k not in taken:
                     cap = None if cum + T <= half else max(0.0, half - cum)
-                    self.form.append((self.T + cum / rate, k, u, cap, a))
-                    self.E[k]['q'] = True
+                    self.form.append((self.T + wait / rate, k, u, cap, a))
+                    e['q'] = True
                     taken.add(k)
                     n += 1
+                    wait += T if cap is None else cap
                 cum += T
                 if cum >= half:
                     break
-        self._event('reach', '%d (%d links)' % (a, n))
+        self._event('reach', '%d (%d grow, %d along)' % (a, n, m))
 
     def Release(self, node):
-        """The stone is let go: its reaching branches (not taken over by a Connect) shrink back."""
+        """The stone is let go: its reaching branches (not taken over by a Connect) shrink back,
+        but not before Reach Hold s after the touch (a quick tap still shows its reach)."""
         self.heldN.discard(node)
+        hold = float(getattr(self.ownerComp.par, 'Reachhold', None).eval()) if hasattr(self.ownerComp.par, 'Reachhold') else 0.0
+        due = self.touchT.get(node, -1e9) + hold
+        if self.T < due:
+            self.relQ.append((due, node))
+            return
+        self._release(node)
+
+    def _release(self, node):
         self.form = [f for f in self.form if f[4] != node]
         n = 0
         for e in self.E:
+            if e.get('rown') == node:              # reach branches along existing links retract
+                e['rta'] = e['rtb'] = 0.0
+                e['rst'] = 0.0
+                e.pop('rown', None)
             if e.get('rch') == node:
                 e.pop('rch', None)
                 e.pop('cap', None)
                 e.pop('q', None)
+                e.pop('spd', None)
                 if e['state'] in ('grow', 'on'):
                     e['state'] = 'shrink'
                     n += 1
@@ -452,6 +507,8 @@ class V9StateExt:
         nothing is left, the next network of the bank loads and grows from the keystones."""
         self.wither = True
         for e in self.E:
+            e['rta'] = e['rtb'] = 0.0
+            e.pop('rown', None)
             if e['state'] in ('on', 'grow'):
                 e['state'] = 'die'
                 e['df'] = 0.0
@@ -474,6 +531,8 @@ class V9StateExt:
         self.idleT = max(self.idleT, float(self.ownerComp.par.Touchhold.eval()))
         others = [k for k in self.heldN if k != node]
         self.heldN.add(node)
+        self.touchT[node] = self.T
+        self.relQ = [q for q in self.relQ if q[1] != node]
         if others:                                 # several stones held: a network between them
             for k in others:
                 self.Connect(k, node)
@@ -526,6 +585,8 @@ class V9StateExt:
             rows = [(nd['x'], 1.0 if i in self.ks else 0.0, nd['hit'], nd['G']) for i, nd in enumerate(self.nodes)]
         elif name == 'edge_state':
             rows = [(e['ga'], e['gb'], e['wd'], e['h']) for e in self.E]
+        elif name == 'edge_reach':                 # reach fronts from end a / b (birth units)
+            rows = [(e.get('ra', 0.0), e.get('rb', 0.0), 0.0, 0.0) for e in self.E]
         else:
             rows = [(e['Ga'], e['Gb'], e['T'],
                      ((1 if e['frm'] == e['a'] else -1) * (e['df'] + 0.001)) if e['state'] == 'die' else 0.0) for e in self.E]

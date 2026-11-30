@@ -17,6 +17,9 @@
 //                 same light per length here is 1.465 x gain spread over Line Width px.
 // 29 Nov: an off link (ga = gb = 0) is hidden outright; before, its end vertices (fr = 0) kept
 // .28 visibility + tip glow, a bright stub that flashed when a link switched off.
+// 30 Nov (reach on a grown network): strands 1-4 of a link are also visible up to its reach
+// front (sER: ra from end a, rb from end b), so a touched stone visibly sends new branches
+// halfway along links that already exist; the front has the growing-tip glow.
 // 29 Nov (Halim: no bold lines): every link strand has the same brightness (was .3 + .55 x strength);
 // strength shows as how many of the 5 strands appear, and the networks bake those strands as
 // separate branches between the two nodes (network_v9.py spread), not a tight bundle.
@@ -28,6 +31,7 @@
 // (V9StateExt -> table_signal). Additive blending, black background.
 uniform sampler2D sP0, sP1, sE, sD;   // data: start xyz + level / end xyz + seed / link, copy, s0, s1 / del0, del1, birth, kind
 uniform sampler2D sES, sEG, sNS;      // state: ga gb w h / Ga Gb T df / node x, keystone, hit, G
+uniform sampler2D sER;                // reach fronts ra, rb (30 Nov)
 uniform vec4 uLine;                   // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
 uniform vec4 uFog;                    // x = |H| (container half-diagonal, m), y = fog amount (study .65)
 uniform vec4 uSig;                    // signal fronts f0, f1, f2 (birth units, <= 0 = off) and amplitude
@@ -66,6 +70,7 @@ void main() {
     float s = endB ? Ed.w : Ed.z;
     float del = endB ? Dd.y : Dd.x;
     float vis, age, wgt, G;
+    float rv = 0., rch = 1e3;             // reach: extra strands visible up to the front
     if (link >= 0) {
         vec4 st = texelFetch(sES, ivec2(link, 0), 0), g = texelFetch(sEG, ivec2(link, 0), 0);
         float T = g.z;
@@ -74,7 +79,14 @@ void main() {
         float dd = abs(g.w), sa2 = g.w >= 0. ? s : T - s;
         float dead = dd > 0. ? smoothstep(0., .1, sa2 + max(del, 0.) - dd) : 1.;
         dead *= step(1e-5, st.x + st.y);   // an off link (nothing grown) shows nothing, not a stub at its ends
-        if (del < 0.) { vis = smoothstep(-.02, .05, fr) * dead; age = fr; }
+        if (del < 0.) {
+            vis = smoothstep(-.02, .05, fr) * dead; age = fr;
+            if (link < textureSize(sER, 0).x) {
+                vec4 er = texelFetch(sER, ivec2(link, 0), 0);
+                rch = max(er.x - s, er.y - (T - s));
+                rv = er.x + er.y > 1e-4 ? smoothstep(-.02, .05, rch) : 0.;
+            }
+        }
         else { float ha = st.w - del; vis = step(0., fr) * smoothstep(-.02, .05, ha) * smoothstep(.08, .3, wgt) * dead; age = ha; }
         G = min(g.x + s, g.y + T - s) + max(del, 0.);
     } else {
@@ -86,7 +98,8 @@ void main() {
     float y = .5 * (A.y + B.y);                                                // higher = nearer the camera
     float fogk = mix(1., .12, smoothstep(-.9 * uFog.x, .9 * uFog.x, -y) * uFog.y);
     float lb = lv < .5 ? .55 : (lv < 1.5 ? .55 : lv < 2.2 ? .34 : lv < 2.7 ? .5 : .3) * uLook.y;   // link strands: one brightness (29 Nov)
-    float cpa = cpy < .5 ? 1. : cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt);
+    float cpa = cpy < .5 ? 1. : max(rv, cpy < 2.5 ? smoothstep(.22, .5, wgt) : smoothstep(.55, .85, wgt));
+    if (cpy > .5 && rv > 0. && rch < age) age = max(rch, 0.);   // growing-tip glow at the reach front
     float tip = exp(-max(age, 0.) * 3.) * 1.2;
     vec3 acc = vec3(.31, .55, 1.);
     float sg = 0.;
