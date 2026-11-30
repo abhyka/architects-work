@@ -69,6 +69,7 @@ class V9StateExt:
         ed = A.get('edges')
         nd = A.get('nodes')
         self.E = []
+        self.kl = {}                   # keystone pair -> its direct link (30 Nov)
         self.nodes = []
         self.ks = []
         self.adj = []
@@ -93,10 +94,17 @@ class V9StateExt:
             return
         n = len(nd)
         self.ks = [i for i in range(n) if nd[i, 3] > 0.5]
+        ksl = set(info.get('ks_links', []))           # 30 Nov: a link per keystone pair, touch only
         for i in range(len(ed)):
             a, b, T, md = int(ed[i, 0]), int(ed[i, 1]), float(ed[i, 2]), float(ed[i, 3])
             self.E.append(dict(a=a, b=b, T=T, md=md, ga=0.0, gb=0.0, w=0.0, h=0.0, state='off',
                                frm=a, age=0.0, life=0.0, df=0.0, Ga=1e4, Gb=1e4, wd=0.0))
+        self.kl = {}
+        for k in ksl:
+            if k < len(self.E):
+                e = self.E[k]
+                e['ks'] = True
+                self.kl[(min(e['a'], e['b']), max(e['a'], e['b']))] = k
         self.adj = [[] for _ in range(n)]
         for k, e in enumerate(self.E):
             self.adj[e['a']].append(k)
@@ -115,7 +123,7 @@ class V9StateExt:
         return False
 
     def _explore(self, near=None):
-        c = [e for e in self.E if e['state'] == 'off' and not e.get('q') and (self._nodeOn(e['a']) or self._nodeOn(e['b']))
+        c = [e for e in self.E if e['state'] == 'off' and not e.get('q') and not e.get('ks') and (self._nodeOn(e['a']) or self._nodeOn(e['b']))
              and (near is None or e['a'] == near or e['b'] == near)]
         if not c:
             return
@@ -232,12 +240,18 @@ class V9StateExt:
             if st == 'grow':
                 cap = e.get('cap')                 # Reach: stop at the halfway point and wait
                 gr = dt * rate * e.get('spd', 1.0)  # touch growth runs at Touch Speed
-                if e['frm'] == e['a']:
+                if e.get('both'):                  # Connect on a keystone link: from both stones
+                    e['ga'] += gr
+                    e['gb'] += gr
+                elif e['frm'] == e['a']:
                     e['ga'] = e['ga'] + gr if cap is None else min(cap, e['ga'] + gr)
                 else:
                     e['gb'] = e['gb'] + gr if cap is None else min(cap, e['gb'] + gr)
                 if e['ga'] + e['gb'] >= e['T']:
                     e.pop('spd', None)
+                    e.pop('cap', None)
+                    if e.pop('both', None):           # met in the middle: split the length
+                        e['ga'] = e['T'] - e['gb'] if e['gb'] < e['T'] else e['T']
                     e['state'] = 'on'
                     e['age'] = 0.0
                     e['life'] = 0.0
@@ -349,6 +363,48 @@ class V9StateExt:
                 s.cook(force=True)
 
     def Connect(self, a, b):
+        k = self.kl.get((min(a, b), max(a, b)))
+        if k is not None:                          # keystone link: straight between the stones
+            e = self.E[k]
+            self.form = [f for f in self.form if f[1] != k]
+            if e['state'] != 'on':
+                self._ksGrow(k, a, None, None, both=True)
+            e['w'] = max(e['w'], 0.6)
+            e.pop('rch', None)
+            self.conns = [c for c in self.conns if c['links'] != [k]]
+            self.conns.append(dict(a=a, b=b, links=[k], t0=self.T))
+            self._event('connect', '%d-%d (keystone link %d)' % (a, b, k))
+            return True
+        return self._connectRoute(a, b)
+
+    def _ksGrow(self, k, frm, cap, owner, both=False):
+        """Grow keystone link k from stone frm (cap = up to how far from frm; both = from both
+        stones at once, Connect). A dying / shrinking link turns around from what is visible."""
+        e = self.E[k]
+        st = e['state']
+        if st == 'off':
+            e.update(state='grow', frm=frm, ga=0.0, gb=0.0, h=0.0)
+        elif st == 'die':
+            T, df = e['T'], e['df']
+            if e['frm'] == e['a']:
+                e.update(state='grow', frm=e['b'], ga=0.0, gb=max(0.0, T - df), df=0.0)
+            else:
+                e.update(state='grow', frm=e['a'], gb=0.0, ga=max(0.0, T - df), df=0.0)
+        elif st in ('shrink', 'grow'):
+            e.update(state='grow', h=max(e['h'], 0.0))
+        if not both and st != 'die':
+            e['frm'] = frm
+        if both:
+            e['both'] = True
+            e.pop('cap', None)
+        elif cap is not None:
+            e['cap'] = cap
+        if owner is not None:
+            e['rch'] = owner
+        e['spd'] = self._touchSpeed()
+        e['w'] = max(e['w'], 0.35)
+
+    def _connectRoute(self, a, b):
         """Halim, 29 Nov: two stones touched together FORM a network between them (the study only
         lit a route that already existed). A route over every link of the baked network, grown or
         not (grown links count .6 of their length, so existing paths are reused); its links grow one
@@ -420,6 +476,29 @@ class V9StateExt:
         return max(0.1, float(p.eval())) if p is not None else 1.0
 
     def Reach(self, a):
+        if self.kl:                                # keystone links: halfway straight to every stone
+            n = 0
+            for b in self.ks:
+                k = self.kl.get((min(a, b), max(a, b)))
+                if b == a or k is None:
+                    continue
+                e = self.E[k]
+                half = 0.5 * e['T']
+                if e['state'] == 'on':             # already there: new branches along it
+                    key = 'rta' if a == e['a'] else 'rtb'
+                    e[key] = max(e.get(key, 0.0), half)
+                    e['rst'] = self.T
+                    e['rown'] = a
+                elif e['state'] == 'grow' and e.get('both'):
+                    continue                       # already connecting
+                else:
+                    self._ksGrow(k, a, half, a)
+                n += 1
+            self._event('reach', '%d (%d keystone links)' % (a, n))
+            return
+        self._reachRoute(a)
+
+    def _reachRoute(self, a):
         """Halim, 29 Nov: ONE stone touched (nobody else touching) -> branches grow from it
         halfway toward every other keystone (along a route over every link, as Connect), one link
         after the other at Speed; the link with the halfway point grows only up to it and waits.
@@ -512,6 +591,7 @@ class V9StateExt:
             if e['state'] in ('on', 'grow'):
                 e['state'] = 'die'
                 e['df'] = 0.0
+                e['wk'] = True                     # died for the regrow (a touch revives it)
         self._event('wither', '')
 
     def _event(self, what, detail):
@@ -527,7 +607,20 @@ class V9StateExt:
         self.nodes[node]['hit'] = 1.0
         if self.wither:                            # someone is here: keep this network, regrow later
             self.wither = False
-            self._event('wither cancelled', node)
+            n = 0
+            for e in self.E:                       # 30 Nov: links dying for the regrow grow back
+                if e.pop('wk', None) and e['state'] == 'die':
+                    T, df = e['T'], e['df']
+                    if e['frm'] == e['a']:
+                        e.update(state='grow', frm=e['b'], ga=0.0, gb=max(0.0, T - df), df=0.0)
+                    else:
+                        e.update(state='grow', frm=e['a'], gb=0.0, ga=max(0.0, T - df), df=0.0)
+                    n += 1
+            self._event('wither cancelled', '%d (%d links grow back)' % (node, n))
+        t = self.ownerComp.op('timer_regrow')       # 30 Nov: a touch restarts the idle count
+        if t is not None:
+            t.par.initialize.pulse()
+            run("op(%r).par.start.pulse()" % t.path, delayFrames=10)
         self.idleT = max(self.idleT, float(self.ownerComp.par.Touchhold.eval()))
         others = [k for k in self.heldN if k != node]
         self.heldN.add(node)

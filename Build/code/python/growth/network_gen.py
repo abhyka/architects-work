@@ -348,12 +348,14 @@ class Gen:
                     VS.extend((e['s'][i], e['s'][i + 1]))
         return path
 
-    def build_net(self, fixed=None, v9=False):
+    def build_net(self, fixed=None, v9=False, ks_pairs=False):
         """fixed: optional list of hub positions placed FIRST (keystones); the other hubs are
         spread around them with the same best-candidate rule. Without it, identical to the
         browser's buildNet (seed parity). v9=True: the study's v9 build (all neighbour links,
         hyphae length S['hyl'], S['gens'] generations of side hyphae, budget 900k, flower anchors
-        in v2['PA'])."""
+        in v2['PA']). ks_pairs (30 Nov, Halim: the network between two stones goes straight
+        between them): also a link between every pair of fixed hubs (keystones); their indices
+        in self.ks_links."""
         S, H = self.S, self.H
         N = S['nodes']
         hubs = [tuple(f) for f in (fixed or [])]
@@ -402,6 +404,15 @@ class Gen:
                 E.append(c)
             elif c[2] < sp * 2.2 and self.rnd() < (1 if v9 else S['conn']):
                 E.append(c)
+        self.ks_links = []
+        if ks_pairs and fixed:
+            have = {(min(a, b), max(a, b)) for a, b, _ in E}
+            K = len(fixed)
+            for a in range(K):
+                for b in range(a + 1, K):
+                    if (a, b) not in have:
+                        E.append((a, b, self.vlen(self.sub(hubs[a], hubs[b]))))
+            self.ks_links = [i for i, (a, b, _) in enumerate(E) if a < K and b < K]
         tr = []
         for a, b, _dd in E:
             e = self.trace_edge(hubs[a], hubs[b])

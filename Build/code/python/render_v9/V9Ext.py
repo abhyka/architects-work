@@ -73,7 +73,8 @@ class V9Ext:
         meta = json.loads(str(d['meta']))
         self.Info = {'file': path, 'seed': meta.get('seed'), 'H': meta.get('H'), 'segments': n,
                      'points': len(pp), 'nodes': len(nodes), 'edges': len(ed),
-                     'keystones': [int(k) for k in d['keystones']], 'nodes_param': meta.get('params', {}).get('nodes')}
+                     'keystones': [int(k) for k in d['keystones']], 'nodes_param': meta.get('params', {}).get('nodes'),
+                     'ks_links': [int(k) for k in d['ks_links']] if 'ks_links' in d.files else []}
         self._writeInfo()
         if cook:
             self.CookTextures()

@@ -51,7 +51,7 @@ def node_count(width, depth, density=DENSITY, keystones=0):
     return max(int(round(density * width * depth)), keystones + 2)
 
 
-def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY, spread=None):
+def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY, spread=None, ks_links=False):
     """H: half sizes (x, y, z) in metres, y up. keystones: list of (x, y, z) or None.
     spread: None = the study's tight strand bundle (bit for bit); a number = strands fan out into
     separate branches (1 = SPREAD as is).
@@ -62,7 +62,7 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
     S['nodes'] = int(nodes)
     g = Gen(seed, H, S)
     g.init_noise()
-    nt = g.build_net(fixed=keystones, v9=True)
+    nt = g.build_net(fixed=keystones, v9=True, ks_pairs=bool(ks_links and keystones))
     n2 = nt['v2']
     tr, A, N, hubs = n2['tr'], n2['A'], n2['N'], n2['hubs']
     vlen = g.vlen
@@ -141,7 +141,8 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
             md[i] = max(md[i], dl)
     meta = dict(seed=int(seed), version=9, H=list(H), params={k: S[k] for k in ('nodes', 'branch', 'twigs', 'umbel', 'fscale', 'gens', 'hyl')},
                 density=density, fixed_keystones=bool(keystones), spread=spread)
-    return dict(meta=meta, keystones=ks, nodes=[list(h) for h in hubs],
+    meta['ks_links'] = list(getattr(g, 'ks_links', []))
+    return dict(meta=meta, keystones=ks, ks_links=meta['ks_links'], nodes=[list(h) for h in hubs],
                 edges=[(e['a'], e['b']) for e in tr], edge_T=[e['T'] for e in tr], edge_maxdel=md,
                 line_pos=Lp, line_attr=Dp, line_edge=Ep, pt_pos=Pp, pt_attr=PDp, pt_edge=PEp)
 
@@ -156,7 +157,8 @@ def save_npz(net, path):
                         pt_attr=np.asarray(net['pt_attr'], f32).reshape(-1, 4), pt_edge=np.asarray(net['pt_edge'], f32).reshape(-1, 4),
                         nodes=np.asarray(net['nodes'], f32), keystones=np.asarray(net['keystones'], np.int32),
                         edges=np.asarray(net['edges'], np.int32).reshape(-1, 2), edge_T=np.asarray(net['edge_T'], f32),
-                        edge_maxdel=np.asarray(net['edge_maxdel'], f32), meta=json.dumps(net['meta']))
+                        edge_maxdel=np.asarray(net['edge_maxdel'], f32),
+                        ks_links=np.asarray(net.get('ks_links', []), np.int32), meta=json.dumps(net['meta']))
 
 
 def venue_v9(venue, height=None):
@@ -169,7 +171,7 @@ def venue_v9(venue, height=None):
     h = height or v9.get('height', 2.0)
     H = (c['w'] / 2, h / 2, c['h'] / 2)
     ks = [(k['x'] - c['x'] - c['w'] / 2, 0.0, k['y'] - c['y'] - c['h'] / 2) for k in v.get('keystones', [])]
-    return H, ks, v9.get('density', DENSITY), v9.get('spread')
+    return H, ks, v9.get('density', DENSITY), v9.get('spread'), v9.get('ks_links', False)
 
 
 def _seeds(txt):
@@ -194,20 +196,20 @@ if __name__ == '__main__':
     a = ap.parse_args()
     seeds = _seeds(a.seeds) if a.seeds else [a.seed or 1201]
     if a.venue:
-        H, ks, dens, spread = venue_v9(a.venue, a.size[2] if a.size else None)
+        H, ks, dens, spread, kl = venue_v9(a.venue, a.size[2] if a.size else None)
         sub, name = a.venue, '%s_seed%d.npz'
     else:
         W, Dp, Ht = a.size or (7, 7, 2)
-        H, ks, dens, sub, spread = (W / 2, Ht / 2, Dp / 2), None, DENSITY, '', None
+        H, ks, dens, sub, spread, kl = (W / 2, Ht / 2, Dp / 2), None, DENSITY, '', None, False
         name = 'v9_%gx%g_seed%%d.npz' % (W, Dp)
         name = name.replace('%%', '%')
     dens = a.density or dens
     spread = a.spread if a.spread is not None else spread
     for sd in seeds:
         t0 = time.time()
-        net = build_v9(sd, H, nodes=a.nodes, keystones=ks, density=dens, spread=spread)
+        net = build_v9(sd, H, nodes=a.nodes, keystones=ks, density=dens, spread=spread, ks_links=kl)
         path = os.path.join(a.out, sub, (name % (a.venue, sd)) if a.venue else (name % sd))
         save_npz(net, path)
-        print('%s  nodes %d  keystones %s  edges %d  segs %d  pts %d  %.1fs' % (
-            os.path.relpath(path, ROOT), len(net['nodes']), net['keystones'], len(net['edges']),
+        print('%s  nodes %d  keystones %s  edges %d (keystone links %s)  segs %d  pts %d  %.1fs' % (
+            os.path.relpath(path, ROOT), len(net['nodes']), net['keystones'], len(net['edges']), net['ks_links'],
             len(net['line_pos']) // 6, len(net['pt_pos']) // 3, time.time() - t0))
