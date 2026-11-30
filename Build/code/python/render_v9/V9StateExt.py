@@ -18,7 +18,7 @@ Writes every frame (Script TOPs, RGBA32F, 1 px high, via OnCookState):
   edge_state   E      ga, gb, w (shown: follows w over ~.35 s), h
   edge_signal  E      Ga, Gb, T, df (signed: + from end a, - from end b, 0 = not dying)
   node_state   nodes  x, isKeystone, hit, G
-  edge_reach   E      ra, rb (30 Nov: reach fronts from end a / b for strands 1-4), 0, 0
+  edge_reach   E      ra, rb (30 Nov: reach fronts from end a / b for strands 1-4), keystone link 0/1, 0
 and the signal uniform (time since the signal x 1.6 = front, amplitude) in table_signal.
 Per-frame Python on purpose (the plan): a few hundred floats; route finding and strengthening
 are graph logic TD nodes can't express.
@@ -679,7 +679,7 @@ class V9StateExt:
         elif name == 'edge_state':
             rows = [(e['ga'], e['gb'], e['wd'], e['h']) for e in self.E]
         elif name == 'edge_reach':                 # reach fronts from end a / b (birth units)
-            rows = [(e.get('ra', 0.0), e.get('rb', 0.0), 0.0, 0.0) for e in self.E]
+            rows = [(e.get('ra', 0.0), e.get('rb', 0.0), 1.0 if e.get('ks') else 0.0, 0.0) for e in self.E]
         else:
             rows = [(e['Ga'], e['Gb'], e['T'],
                      ((1 if e['frm'] == e['a'] else -1) * (e['df'] + 0.001)) if e['state'] == 'die' else 0.0) for e in self.E]

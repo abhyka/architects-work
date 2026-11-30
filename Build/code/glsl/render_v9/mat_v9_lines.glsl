@@ -31,7 +31,8 @@
 // (V9StateExt -> table_signal). Additive blending, black background.
 uniform sampler2D sP0, sP1, sE, sD;   // data: start xyz + level / end xyz + seed / link, copy, s0, s1 / del0, del1, birth, kind
 uniform sampler2D sES, sEG, sNS;      // state: ga gb w h / Ga Gb T df / node x, keystone, hit, G
-uniform sampler2D sER;                // reach fronts ra, rb (30 Nov)
+uniform sampler2D sER;                // reach fronts ra, rb, keystone link 0/1 (30 Nov)
+uniform vec4 uKs;                     // keystone links: x = width x, y = brightness x (Look page)
 uniform vec4 uLine;                   // x = line width (px), y = gain (1 = the study), zw = render resolution (px)
 uniform vec4 uFog;                    // x = |H| (container half-diagonal, m), y = fog amount (study .65)
 uniform vec4 uSig;                    // signal fronts f0, f1, f2 (birth units, <= 0 = off) and amplitude
@@ -51,7 +52,13 @@ void main() {
     vec2 sa = ca.xy / ca.w * uLine.zw * .5, sb = cb.xy / cb.w * uLine.zw * .5;   // pixels
     vec2 dir = sb - sa;
     dir = length(dir) > 1e-4 ? normalize(dir) : vec2(1., 0.);
-    vec2 side = vec2(-dir.y, dir.x) * corner.y * uLine.x;                      // +-0.5 x width
+    // 30 Nov (Halim: keystone connections should pop): the strands of a keystone link are
+    // Keystone Width x wider and Keystone Gain x brighter
+    int lk = int(floor(Ed.x + .5));
+    float ksk = 0.;
+    if (lk >= 0 && lk < textureSize(sER, 0).x && (endB ? Dd.y : Dd.x) < 0.) ksk = step(.5, texelFetch(sER, ivec2(lk, 0), 0).z);
+    float ksw = mix(1., uKs.x, ksk);
+    vec2 side = vec2(-dir.y, dir.x) * corner.y * uLine.x * ksw;                // +-0.5 x width
     vec4 cp = endB ? cb : ca;
     cp.xy += side / (uLine.zw * .5) * cp.w;
     gl_Position = cp;
@@ -105,7 +112,7 @@ void main() {
     float sg = 0.;
     for (int k = 0; k < 3; k++) { float f = uSig[k]; if (f > 0.) { float q = (G - f) / .35; sg += exp(-q * q) * (1. - .3 * float(k)); } }
     vec3 col = vec3(lb + tip) + mix(vec3(1.), acc, .65) * sg * uSig.w * 1.8 * uLook.x;
-    float a = vis * cpa * fogk * uLine.y * 1.465 / max(uLine.x, .5);
+    float a = vis * cpa * fogk * uLine.y * 1.465 / max(uLine.x, .5) * mix(1., uKs.y, ksk);
     vec3 cc = col * a;
     oV.c = (any(isnan(cc)) || any(isinf(cc))) ? vec3(0.) : min(cc, vec3(50.));
 }
