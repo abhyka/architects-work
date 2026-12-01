@@ -5,9 +5,13 @@
   board "ESP32S3 Dev Module". Also builds for a classic ESP32 (touch values run the other
   way there; handled below). Wiring + setup: README.md next to this file.
 
+  PoC setup (1 Dec 2026): ONE keystone per board, two boards on a USB hub on the canvas Mac.
+  Set BOARD below (1 = K1, 2 = K2) before flashing each board, or build with -DBOARD=2.
+  USE_LEDS = false: no strip for now (no LED test, no corridor).
+
   What it does
     - each touch PAD (a wire to foil / copper tape / a material sample on a touch pin)
-      is one keystone (K1..K4)
+      is one keystone; this board's id comes from BOARD
     - on start (and when you press BOOT) it measures every pad untouched = its baseline,
       so keep hands off the pads for a second after power-up
     - touched = the reading moves more than TOUCH_ON away from the baseline, released when
@@ -48,10 +52,16 @@ const char *WIFI_PASS = "your-password";
 IPAddress TD_HOST(192, 168, 129, 5);          // the Mac running TouchDesigner (26 Nov: en0; README: how to find it)
 const uint16_t TD_PORT = 7000;                // touch COMP OSC In port
 
-const int NUM_PADS = 4;
-const char *PAD_ID[NUM_PADS] = {"K1", "K2", "K3", "K4"};   // ids from config/venue_*.json
-const int PAD_PIN[NUM_PADS]  = {4, 5, 6, 7};                // touch pins (ESP32-S3: GPIO 1-14)
-const int TEST_BUTTON_PIN = 21;                              // button to GND = touches K1, -1 = none
+// WHICH KEYSTONE THIS BOARD IS: 1 = K1, 2 = K2 (one board per stone; ids from config/venue_*.json)
+#ifndef BOARD
+#define BOARD 1
+#endif
+const int NUM_PADS = 1;
+const char *PAD_ID[NUM_PADS] = {BOARD == 1 ? "K1" : BOARD == 2 ? "K2" : BOARD == 3 ? "K3" : "K4"};
+const int PAD_PIN[NUM_PADS]  = {4};                         // the pad wire: GPIO 4 on every board
+const int TEST_BUTTON_PIN = -1;                              // button to GND = touches this stone, -1 = none
+
+const bool USE_LEDS = false;      // no LED strip for the PoC (1 Dec): skips the strip, its test and the corridor
 
 // addressable LED strip (data in through a 330 ohm resistor)
 const int STRIP_PIN = 15;          // GPIO -> 330 ohm -> strip DIN
@@ -254,6 +264,7 @@ void setup() {
     touched[k] = false;
     change[k] = 0;
   }
+  if (USE_LEDS) {
   strip.begin();
   strip.setBrightness(STRIP_BRIGHTNESS);
   strip.clear();
@@ -268,6 +279,8 @@ void setup() {
   }
   strip.clear();
   strip.show();
+  }
+  Serial.printf("Board %d = keystone %s (pad on GPIO %d)\n", BOARD, PAD_ID[0], PAD_PIN[0]);
   if (TEST_BUTTON_PIN >= 0) pinMode(TEST_BUTTON_PIN, INPUT_PULLUP);
   pinMode(RECAL_PIN, INPUT_PULLUP);
   calibrate();
@@ -284,7 +297,8 @@ void setup() {
 void loop() {
   uint32_t now = millis();
 
-  if (!USE_WIFI) readFrames();
+  if (!USE_WIFI && USE_LEDS) readFrames();
+  else if (!USE_WIFI) while (Serial.available()) Serial.read();   // nothing to receive
 
   if (USE_WIFI && WiFi.status() != WL_CONNECTED) {          // lost Wi-Fi: try again every few seconds
     static uint32_t lastTry = 0;
@@ -329,7 +343,7 @@ void loop() {
                     (unsigned long)(MAX_HOLD_MS / 1000), raw);
     }
   }
-  showPads();
+  if (USE_LEDS) showPads();
 
   if (now - lastSend >= SEND_MS) {
     lastSend = now;
