@@ -17,7 +17,7 @@
     - touched = the reading moves more than TOUCH_ON away from the baseline, released when
       it falls back under TOUCH_OFF (hysteresis: no flicker around the threshold)
     - sends to TouchDesigner (contract in docs/contracts.md):
-        /keystone/<id>/touch  int   0/1   on every change + every HEARTBEAT_MS
+        /keystone/<id>/touch  int   0/1   on every change + every HEARTBEAT_MS (Wi-Fi and USB)
         /keystone/<id>/value  float 0..1  how strongly it is touched, SEND_MS apart
     - an ADDRESSABLE LED strip (WS2812B / SK6812 "NeoPixel", 5 V) on one data pin: every
       keystone owns LEDS_PER_PAD LEDs; dim white at rest, bright white while touched
@@ -349,7 +349,8 @@ void loop() {
     lastSend = now;
     for (int k = 0; k < NUM_PADS; k++) sendValue(k);
   }
-  if (USE_WIFI && now - lastBeat >= HEARTBEAT_MS) {   // UDP can drop packets; the cable doesn't
+  if (now - lastBeat >= HEARTBEAT_MS) {   // resend the state: UDP can drop packets, and over USB
+                                          // TD may open the port after a touch began (1 Dec)
     lastBeat = now;
     for (int k = 0; k < NUM_PADS; k++) sendTouch(k);
   }
