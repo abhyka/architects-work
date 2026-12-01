@@ -1,27 +1,31 @@
 """parexec_growth.py - /growth/parexec_growth (parameterexecuteDAT)
 
-Rebuilds the network when a setting that shapes it from the start changes,
-and on the Reset button. Live settings (Speed, Core Size, Edge Reach, Explorers)
-need no rebuild; GrowthExt picks them up every tick.
+Growth page: Load / Next / Bake buttons, and a new network when Seed or Venue changes.
+Clock page: Regrow, Scatter / Gather, Fade Now.
 """
-
-REBUILD = ('Mode', 'Seed', 'Maxnodes', 'Canvasw', 'Canvash')
 
 
 def onValueChange(par, prev):
-    if par.name in REBUILD:
-        parent.Growth.Reset()
+    if par.name in ('Seed', 'Venue'):
+        if int(parent.Growth.par.Seed.eval()) != parent.Growth.Info.get('seed'):
+            parent.Growth.Load()
     return
 
 
 def onPulse(par):
-    if par.name == 'Reset':
-        parent.Growth.Reset()
-    elif par.name == 'Capturebg':
-        # Webcam mode: grab the current camera frame as the "empty room".
-        # null_bg is a locked null; unlock it for a few frames so it takes a new image.
-        bg = parent.Growth.op('null_bg')
-        if bg is not None:
-            bg.lock = False
-            run("op.Growth.op('null_bg').lock = True", delayFrames=3)
+    G = parent.Growth
+    n = par.name
+    if n == 'Load':
+        G.Load()
+    elif n == 'Next':
+        G.Next()
+    elif n == 'Bake':
+        if G.BakeBank():
+            G.Load()
+    elif n == 'Regrow':
+        G.Regrow()
+    elif n == 'Scatternow':
+        G.SetMode('gather' if G.Clock['scatter'] > 0.5 else 'scatter')
+    elif n == 'Fadenow':
+        G.FadeNow()
     return

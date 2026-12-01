@@ -1,7 +1,7 @@
 # Organic Connections — TouchDesigner build brief (CLAUDE.md)
 
 > Put this file in the root of the TouchDesigner project folder (next to the `.toe`). Claude Code reads it at the start of every session.
-> Last updated: 23 Nov 2026. Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
+> Last updated: 28 Nov 2026 (**v9 chosen as the visual**, section 4; active plan `docs/td-port-plan-v9.md`). Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
 
 ---
 
@@ -11,11 +11,11 @@
 
 A generative, rule-based **branching network** (organic, mycelium-like: grow, split, turn, connect) that reacts to people:
 - Visitors approaching → branches grow from their position toward the main canvas.
-- Touching a keystone (or the canvas, in Barebones) → ripple + LEDs pulse; network grows halfway toward every other keystone (when nobody else is touching).
+- Touching a keystone (or the canvas, in Barebones) → ripple + LEDs pulse; network grows halfway toward every other keystone (when nobody else is touching). In v9 (30 Nov): every network has a **direct link between every pair of keystones** (grown only by touch). **One stone held** → blue ripple + its keystone links grow **halfway toward every other stone**, shrinking back on release; **several stones held at the same time** → their keystone link grows **from both stones until they meet**, then lights and is reinforced.
 - Two or more touch points active → branches connect between them.
 - Visitors leave → network **shrinks** back to idle.
 
-Visual language: black background, white branches, **one small accent colour** (blue). Idle mode matters as much as interaction.
+Visual language: black background, white branches, **one small accent colour (blue)** for the signal waves (back with v9, 28 Nov 2026; dropped 25 Nov for v2/v4). Idle mode matters as much as interaction.
 
 ### What this repo delivers (by end of Dec 2026)
 A **proof of concept** + the technical blueprint, not the final show build. The PoC must:
@@ -39,7 +39,7 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 
 - **Thinking partner first.** Halim is still learning TouchDesigner. Explain what an operator does and why, propose small steps, and build one small thing at a time. Don't auto-build whole networks. If he says "just build it", build fast and say what's unverified.
 - **Load the `tdmcp-skills` before acting**: `td-general` first on any TD task, then the family skill for what you're about to touch (`td-top-family`, `td-pop-family`, `td-glsl-shaders`, `td-python-extension`, …). `td-build-planning` before any multi-operator build, `td-review-network` + `td-network-cleanup` before calling something done.
-- **Code on disk over node spaghetti.** Behaviour, logic and data live in files (GLSL, Python extensions, DAT tables) synced into TD. Keep node graphs short and readable; leave spatial layout to Halim or a deliberate cleanup pass.
+- **TD nodes first (Halim, 28 Nov).** Build with TouchDesigner operators as much as possible (CHOPs for timing and data, TOPs for image work, POPs / SOPs and instancing for geometry); write new code (GLSL, Python extensions) only where nodes can't do the job, and say why. Code that exists stays synced on disk (`code/...`). Keep networks laid out and annotated (cleanup pass: `td-network-cleanup`).
 - **Close every loop by looking:** `get_errors`, then `inspect_values` / `get_dat_content`. Never claim "it works" without sampling the output.
 - `get_help(optype)` before setting parameters; `get_docs` before unfamiliar Python API calls.
 - Explain in plain English; Halim's background is UX, animation, games and project management, not TD internals.
@@ -54,11 +54,21 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 ```
 / (project root)
 ├── CLAUDE.md
-├── functionality.toe                    # working file (start.toe = earlier look tests)
+├── visual.toe                           # working file from 28 Nov (v9 visual work; copied from functionality.toe)
+├── functionality.toe                    # functionality phase (inputs, LEDs, states); start.toe = earlier look tests
+├── reference/
+│   └── volumetric-mycelium.html         # web study (v1–v9); **v9 is the chosen visual** (open with #v9)
 ├── code/
 │   ├── glsl/<comp-path>/<dat>.glsl      # shaders, mirrored on the op hierarchy
-│   └── python/<comp-path>/<dat>.py      # extensions, callbacks
+│   ├── python/<comp-path>/<dat>.py      # extensions, callbacks
+│   ├── python/growth/network_gen.py     # network generator (runs outside TD too)
+│   ├── python/growth/bake_bank.py       # bakes a venue's bank of networks to .npz
+│   ├── data/networks/<venue>/<seed>.npz # pre-baked networks (v2/v4 bank: poc/)
+│   ├── python/growth/network_v9.py      # v9 networks for any floor size (bit for bit with the study)
+│   └── data/networks/v9/                # v9 networks: study exports (v9_floor7_seed<n>.npz) + per venue (poc/poc_seed<n>.npz), git-ignored
+├── tools/export_v9_bank.py              # exports v9 networks from the study (headless Chrome + Playwright)
 ├── config/
+│   ├── venue_poc.json                   # PoC: canvas 4 x 4 m + interaction zone 4 x 3 m (Kinect at 5 m)
 │   ├── venue_barebones.json             # Hall 4 wall 7 x 3 m, touch on canvas
 │   ├── venue_baseline.json              # Hall 4 floor: main canvas 7x7 + tracked area 3x7, K1-K4, H1-H5, 25 m LEDs
 │   ├── venue_bestcase.json              # functionally the same as baseline; 42 m LEDs (more/other hardware)
@@ -75,15 +85,16 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
-| `loop` (`op.Loop`) | F6 loop projection (Source: noise stub / growth / movie) | stub built | `null_out_loop` (TOP) |
-| `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track; depth later) | stub built, webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
-| `feet` (`op.Feet`) | F2 projection at feet (ring + heading pointer per person, fades) | stub built | `null_out_feet` (TOP, tracked area) |
-| `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32, combined) | stub built, OSC tested with `code/tools/osc_send.py` | `null_out_touch` `id, touched, held` |
-| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt, stub line visual) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
-| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; Art-Net out, tested on localhost) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
+| `loop` (`op.Loop`) | F6 loop projection (Source: **v9** live render / v2 live render / movie (the pre-rendered idle loop, later) / noise / off) | v9 live in the output (28 Nov); each renderer only renders while selected (v4 / v5 removed from `visual.toe` 28 Nov) | `null_out_loop` (TOP) |
+| `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track / **Kinect depth** via `freenect_kinect` → `renderselect_kinect_depth` inside the COMP, Mount overhead / front); **Keyboard Visitors** on top of any Source (29 Nov): keys q w e r toggle a person at one of four spots 0.6 m in front of the canvas | stub built; Kinect depth tested at the desk (front, no background yet); webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
+| `feet` (`op.Feet`) | F2 projection at feet: now a ring of mycelium per visitor drawn by `render_v2` (zone render); the old stub ring + heading pointer is Visual **stub** (default off) | mycelium rings built (render_v2) | `null_out_feet` (TOP, tracked area) |
+| `touch` (`op.Touch`) | F3 touch detection (Keyboard / Random / OSC from ESP32 / Serial over USB, combined) | OSC tested with `code/tools/osc_send.py`; **real keystone tested 26 Nov**: ESP32-S3 + foil pad K1 + WS2812B strip, USB mode (`USE_WIFI = false`) → `serial_keystones` (Serial toggle, Serial Port) → K1 touched, reaches grow, state interacting | `null_out_touch` `id, touched, held` |
+| `network` (`op.Network`) | F4 connections between keystones (rules in NetworkExt); Visual **off** (default: strands are drawn by `render_v2` in the loop layer) / stub (debug lines + rings) | built, rules confirmed | `null_out_connections` `a, b, kind, strength, age`, `null_out_network` (TOP) |
+| `leds` (`op.Leds`) | F5 addressable LEDs (LED map from config: corridor only for now; corridor = white with running dark signals; touched-stone pulse is white, no accent; Art-Net out, tested on localhost; **USB Strip** page: the corridor also goes over the keystone board's USB cable to its strip, desk test 26 Nov) | built | `led_map`, `null_out_pixels` (CHOP r,g,b), `dmxout_artnet`, `null_preview` |
 | `state` (`op.State`) | experience states idle / approaching / interacting / network / leaving (rules in StateExt) | built | `null_out_state` `key, value` (state, index, previous, since, counts) |
-| `growth` (`op.Growth`) | space colonization core (+ keystone / webcam experiments) | built | `GrowthExt.segs` |
-| `lines` (`op.Lines`) | draws the growth as glowing lines | built | `null_out_lines` (TOP) |
+| `growth` (`op.Growth`) | **new core (to build, P2–P3):** loads a pre-baked network (`network_gen.py` → `.npz`), growth clock, keystone strand clocks, signals | P2–P3 built: bank of 20 PoC networks loaded as textures; clocks (idle cycle: grow, then each part fades out after its Lifetime; keystone strand clocks from `NetworkExt`, visitor strands + mycelium rings at people's feet) in `ClockExt`, drawn by `render_v2` | `null_out_lines_*`, `_dots_*`, `_pts`, `_info`, `_strand_*`, `_part_*` (TOPs), `null_out_net`, `null_out_clock`, `null_out_strands` (CHOPs) |
+| `render_v2` (`op.RenderV2`) | **v2 renderer:** lines + flower nodes + dust from the v2 bank (`growth`), depth cues (perspective, drift, depth blur, fog); zone render (strands + rings at people's feet) for the tracked area. v4 (growing field) and v5 (particle sculpture) were removed from `visual.toe` on 28 Nov and live on in `functionality.toe` and git | built, in the main canvas output via `loop` Source v2 | `null_out_v2` (TOP, main canvas), `null_out_zone` (TOP, tracked area) |
+| `render_v9` (`op.RenderV9`) | **the chosen visual (28 Nov):** v9 · Adaptive network: baked network geometry (`.npz`) drawn as instanced quads with one GLSL MAT; per-link state (grown, strength, hyphae, lifetime / die-back, signals) from a small numpy state extension; plan `docs/td-port-plan-v9.md` (phases P0–P8) | P0 done (study, plan, networks, Python generator for any size); **P1 done** (28 Nov): `V9Ext` loads a network `.npz` (par Network, pulse Load) into 8 float data textures, every texel checked against the file; **P2 done** (28 Nov): `geo_lines` / `geo_dots` instance a 1 × 1 Rectangle SOP per segment / dot, `mat_lines` / `mat_dots` (GLSL, only because a quad must be stretched between two ends from the data textures) draw everything fully grown, ortho `cam_top` as wide as the floor, 60 fps with the 7 m network (220k segments); in the output via `loop` Source v9. **Look matched to the study** (28 Nov): line gain / height fog / dot sizes as the study's V8S, glow + tone curve with TD nodes (Post box); Look page: Line Width 2, Gain 1, Dot Size 1, Fog .65, Glow .55, Resolution (1 = the study). **P3 done** (28 Nov): `V9StateExt` (second extension, numpy-free Python, ticked by `execute_tick`) ports the study's sim8 / explore8 / signal8: links grow from the keystones, strengthen with simulated visitor routes, decay (Memory), shrink, live Lifetime × U(.6, 1.4) and die back root to tip; writes `null_edge_state` / `null_edge_signal` / `null_node_state` every frame, the shaders follow it (State page: Running, Speed, Memory, Lifetime, Traffic, Reset). **P4** (29 Nov): blue signal waves on lines and dots (fronts from `table_signal`), keystone touch from `op.Touch` (K1… = the network's keystones in config order: flash, flood, or the route between two stones touched within 5 s), Touch Input and Touch Hold (s: simulated visitors pause so a touch wave can finish; 0 = study). **29 Nov:** demo network (poc seed 1, 4 × 4 m, K1–K4) loaded; flicker fixed (eased strength, signal cross-fade); Memory / Traffic / Explore follow the experience states via the Mood table (main canvas: approaching = idle); **P5 look chosen: C veins first** (Look page: Line Width 3, Gain 1.2, Dot Size .8, Fog .65, Glow .5, Signal 1.3, Hyphae .75). **P7 done** (regrow: die back → next network of the bank → grow; Regrow pulse, Regrow Every 5 min of idle). **P8 logged** on the dev laptop (`docs/performance.md`: demo 60 fps with half the budget free; 7 m network over budget here; re-check on the show PC in Perform mode). **Real inputs wired (29 Nov):** keystones from keyboard 1–4 + USB board + OSC all reach v9 (checked: USB line and OSC each start a flood from their stone); tracked people drive the state and the feet rings only (main canvas: approaching = idle), testable with keyboard visitors q w e r. Next: board test at the desk, interaction zone in the v9 look | data TOPs `null_seg_*`, `null_pt_*`, `null_nodes`, `null_edges` (layout in `code/python/render_v9/V9Ext.py`); `null_out_v9` (TOP) |
 | `output` (`op.Output`) | combines everything: one image per surface + a combined test view with a live panel | built | `null_out_main_canvas`, `null_out_tracked_area`, `null_out_test` |
 
 ### Shared contracts (summary; details in `docs/contracts.md`)
@@ -95,12 +106,24 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 
 ---
 
-## 4. The growth system — decided: space colonization
+## 4. The growth system
 
-Chosen after comparing particles, reaction-diffusion, hyphal tips and a fluid background (all parked in git `7f9fc97`; see `docs/decisions.md`). `growth` runs space colonization in Python/numpy (`code/python/growth/`): a dense core in the middle, explorer branches that reach for the canvas edges and retract (canvas-relative). Experiments in the same COMP (Mode menu): **keystone connections** (four food sources joined by feathery veins) and **webcam** (grows into a camera density image; TD input chain prepared in `build_webcam.py`, not yet run). Reaction-diffusion is a *movement* reference only.
+**Update 28 Nov 2026: the chosen visual is v9 · Adaptive network** (v2's look on the 7 × 7 m floor, with keystones, links that strengthen with use, fade, have a lifetime and die back from root to head, blue signal waves). **Active plan: `docs/td-port-plan-v9.md`** (when it and the study disagree, the study wins). Example networks: `code/data/networks/v9/` (seeds 1201, 2402, 3603: 40 nodes, 6 keystones, ~120 links, ~190–235k segments, floor ±3.5 m, 2 m deep); more with `tools/export_v9_bank.py` or `__dbg.export9()` in the study. Split: network geometry baked outside TD (changes only on regrow), per-link / per-node state in a small numpy extension (every frame), the look in one GLSL MAT on instanced quads. **Adjustable size (28 Nov):** `code/python/growth/network_v9.py` generates v9 networks for any floor from the venue config: node count = density × floor area (same spacing as the study), keystones = fixed nodes at the config positions (`--venue poc` → 13 nodes on 4 × 4 m, K1–K4 = nodes 0–3). v5 (particle sculpture) and v4 are parked alternatives; everything below is background for the generator, the bank and the clocks.
+
+### Background: pre-baked network, two renderers (25 Nov 2026)
+
+**Direction:** the web prototype `reference/volumetric-mycelium.html` (open with `#v2` / `#v4`; browser hooks `__dbg.buildSeed(n)`, `__dbg.net`, `__dbg.setGrow(t)`, `__dbg.setMode('hold')`, `__dbg.setView('top')`, `__dbg.setOrtho(true)`). A **network skeleton** (hubs, traced links with loops, side hyphae, twigs, flower nodes, a birth time on every point) is **generated on the CPU and pre-baked** (`code/python/growth/network_gen.py` → `code/data/networks/<venue>/<seed>.npz`); growing, signals and particles run on the **GPU** from that data. Two renderers on the same core: **v2 · Network** (lines + flower nodes) and **v4 · Growing field** (particles). **Plan, data layout and phases P0–P8: `docs/td-port-plan-v2-v4.md`** (its "Adapted to this project" section wins over the rest of the plan).
+
+Project-specific rules (Halim, 25 Nov):
+- **Keystones are config-driven** (position, `size`, any count) and are fixed hubs of the baked network.
+- **Touch rules stay** (`NetworkExt`): a strand is baked between every keystone pair, each with its own growth clock driven by the connection strengths.
+- **Main canvas:** a long **pre-rendered idle loop** + live keystone / visitor strands on top, from the same baked network. **Interaction zone:** a baked ring of mycelium grows around each visitor's feet, turned toward the canvas, and their branch grows from it across the edge into the web (25 Nov).
+- PoC size: `venue_poc.json` (canvas 4 × 4 m, zone 4 × 3 m).
+
+**Clean slate (25 Nov):** the old visuals (live space colonization `growth` with reactive mode, back layers, visitor branches; `lines` with glowing lines and flowing dust) are removed from the project and parked in git tag **`visuals-v1`**. The new visuals are built from scratch along the port plan.
 
 Requirements:
-- Branches must **grow toward targets** (nearest keystone/touch), **connect** between active points, and **shrink back** (reverse growth or decay) on release.
+- Branches must **grow toward targets** (keystones), **connect** between active points, and **shrink back** on release.
 - Idle mode loops forever without drifting into mush or going blank.
 - Resolution-independent; runs at 60 fps on one show machine.
 - During development we're on **TD Non-Commercial (max 1280 × 1280)**. Build at that size; nothing should assume a final resolution. Licence question (Educational vs Commercial) is pending with Derivative.
@@ -118,7 +141,7 @@ Each feature goes **stub → prototype → show** behind its fixed contract. One
 - [x] **Step 4 — F3 touch (stub):** keyboard keys as keystones → `null_out_touch`.
 - [x] **Step 5 — F4 networking:** connection rules in one extension → `null_out_connections` + visual (growth).
 - [x] **Step 6 — States:** `state` COMP, a Python extension turning people / touch / connections into idle → approaching → interacting → network → leaving, timings as custom pars.
-- [x] **Step 7 — F5 LEDs:** LED map from config (corridor only for now), corridor = white with running dark signals, Art-Net out (6 universes on Baseline, GRB). Tested on localhost; real node/strip still to test.
+- [x] **Step 7 — F5 LEDs:** LED map from config (corridor only for now), corridor = white with running dark signals, Art-Net out (6 universes on Baseline, GRB). Tested on localhost; corridor tested on a real WS2812B strip over USB (26 Nov); a real Art-Net node still to test.
 - Each feature's tests and "done when" live in the feature list.
 
 Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, what we rejected).
@@ -141,3 +164,6 @@ Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, 
 - Rear projection on the vertical canvas: how does touch get detected through/on it (IR frame, depth camera behind, capacitive film)?
 - Performance budget on the chosen show PC.
 - TouchDesigner licence tier (pending Derivative's reply).
+- ~~Which renderer is the show default.~~ Decided 28 Nov 2026: v9 (adaptive network).
+- Pre-baked data + live strands vs fully pre-rendered clips for interactions (try the first, decide on the results).
+- 3D textures from a Script TOP (v4 free-particle field) and POP availability in our TD build (port plan section 4).

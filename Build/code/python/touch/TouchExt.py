@@ -13,8 +13,16 @@ Sources, combined (any of them touching = touched):
              Random Hold s), so F4 combinations can be tested without anyone.
   OSC      - the show input from the ESP32s: any OSC In channel ending in
              "<id>/touch" (e.g. /keystone/K1/touch) > 0.5 counts as touched.
+  Serial   - the same messages as text lines over a USB cable (keystone firmware with
+             USE_WIFI = false): "/keystone/K1/touch 1", "/keystone/K1/value 0.420", read by
+             serial_keystones (Serial Port) and serial_keystones2 (Serial Port 2; 1 Dec: one
+             keystone per ESP32, two boards on a USB hub), 115200, each with its own 2 s timeout.
+             Close the Arduino Serial Monitor first:
+             only one program can hold the port. Off by default for the same reason.
 
-Promoted: Tick() (every frame), Touched (list of touched ids), Reset().
+Promoted: Tick() (every frame), Touched (list of touched ids), Reset(), SerialLine(text, src)
+(called by serial_callbacks for every received line), SerialValues (id -> 0..1 strength),
+SerialEvents (last touched / released lines from the board, for debugging).
 """
 
 import random
@@ -33,7 +41,31 @@ class TouchExt:
         self.held = {}            # id -> seconds held (only while touched)
         self.random_until = {}    # id -> time until which a random touch lasts
         self.time = 0.0
+        self.serial_touch = {}    # port -> {id -> 0/1}, last /keystone/<id>/touch line per cable
+        self.SerialValues = {}    # id -> 0..1, last /keystone/<id>/value line
+        self.SerialEvents = []    # last 20 'K1 TOUCHED' / 'K1 released ...' lines, with time
+        self.serial_seen = {}     # port -> self.time of its last line of any kind (boards print 4/s)
         self._write([])
+
+    def SerialLine(self, text, src='serial_keystones'):
+        self.serial_seen[src] = self.time
+        line = str(text).strip()
+        if ' TOUCHED' in line or ' released' in line:
+            self.SerialEvents = (self.SerialEvents + ['%.1f  %s' % (self.time, line)])[-20:]
+        parts = line.split()
+        if len(parts) != 2 or not parts[0].startswith('/keystone/'):
+            return                                    # tuning lines etc. from the firmware
+        addr = parts[0].split('/')                    # ['', 'keystone', 'K1', 'touch']
+        if len(addr) != 4:
+            return
+        try:
+            v = float(parts[1])
+        except ValueError:
+            return
+        if addr[3] == 'touch':
+            self.serial_touch.setdefault(src, {})[addr[2]] = v > 0.5
+        elif addr[3] == 'value':
+            self.SerialValues[addr[2]] = v
 
     @property
     def Touched(self):
@@ -52,6 +84,12 @@ class TouchExt:
             touched |= self._random(ids, dt)
         if p.Osc.eval():
             touched |= self._osc(ids)
+        for src in list(self.serial_touch):           # per board (1 Dec: one keystone per board)
+            if p.Serial.eval() and self.time - self.serial_seen.get(src, -1e9) < 2.0:
+                touched |= {k for k in ids if self.serial_touch[src].get(k)}
+            else:                                     # off, unplugged or re-flashing: forget
+                for k in self.serial_touch.pop(src):
+                    self.SerialValues.pop(k, None)
 
         for k in list(self.held):
             if k not in touched:

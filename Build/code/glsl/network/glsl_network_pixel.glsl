@@ -16,7 +16,8 @@
 //   row 1: per keystone   x, y, touched, valid   (valid < 0 ends)
 //   row 2: per connection strength, kind (1 pair / 0 reach)   (strength < 0 ends)
 // Uniforms: uSurface (vec4), uWidth (line width, m), uStone (keystone ring radius, m),
-//           uColor (Colors page)
+//           uColor (Colors page). Debug view until the baked keystone strands are drawn
+//           by the new renderer (docs/td-port-plan-v2-v4.md).
 
 uniform vec4  uSurface;
 uniform float uWidth;
