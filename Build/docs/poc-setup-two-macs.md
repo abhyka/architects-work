@@ -14,6 +14,10 @@ and the feet rings don't depend on touches. If the two halves should react to ea
 
 No LEDs for now: firmware `USE_LEDS = false`, `leds` COMP USB Strip off.
 
+## Projector setup (2 Dec)
+
+Both Macs use the same **Projector** page on the `output` COMP (`switch_projector` → grid overlay → `cornerpin_projector` → `container_projector` → `window_projector`): which image, which display, open / close, an alignment grid and a corner pin. The overhead projector needs no corner pin; the angled one does.
+
 ## 1. Flash the two keystone boards
 
 Same sketch (`firmware/keystone_esp32/keystone_esp32.ino`), one line different:
@@ -47,7 +51,7 @@ Label the boards (K1 / K2) once they are flashed.
 3. Check: `touch/null_out_touch` shows K1 / K2 touched while a hand is on the stone. Keys 1–4
    still work alongside.
 4. Each board has its own 2 s timeout: unplugging one releases only its stone.
-5. Projector: the main canvas window (see the projector notes; Non-Commercial max 1280 × 1280).
+5. Projector (overhead, no mapping): `output` COMP, page **Projector**: Show = Main canvas, Display = the projector (1 = the first external display), **Open on Display**. A borderless window fills that display with the canvas, black around it, no cursor, nothing of TD visible; you keep editing on the laptop. **Esc** (with the projector window focused) or **Close** closes it. Non-Commercial max 1280 × 1280: the image is scaled up to the projector.
 
 ## 3. Mac B (interaction zone)
 
@@ -55,6 +59,9 @@ Label the boards (K1 / K2) once they are flashed.
 2. `tracking` COMP: Source **depth** (Kinect), Mount as rigged; capture the empty-room background.
    Keyboard Visitors (q w e r) still work for testing.
 3. `touch` COMP: **Serial off** (no boards on this Mac).
-4. Projector: the tracked-area output (`output/null_out_tracked_area`).
+4. Projector (angled, needs mapping): `output` COMP, page **Projector**: Show = Interaction zone, Display = the projector, **Open on Display**. Then:
+   - **Alignment Grid** on: a frame, a half-size square and a centre cross on top of the image.
+   - **Corner Pin** on, and move **Top Left / Top Right / Bottom Left / Bottom Right** (fractions of the image: 0,1 / 1,1 / 0,0 / 1,0 = unchanged) until the frame's corners sit on the real corners of the zone on the floor. The settings save with the file.
+   - Alignment Grid off again.
 5. The main canvas still renders on this Mac too; switch `loop` Source to **off** there to save
    GPU if needed.
