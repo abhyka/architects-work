@@ -4,18 +4,18 @@ Puts everything together. Per surface (docs/contracts.md "Layers per surface"):
   null_out_main_canvas    loop (F6) -> network (F4) on top     projector image
   null_out_tracked_area   feet (F2) on black                   projector image
 And one combined TEST VIEW (null_out_test, 1280 x 1280) for demos and recordings:
-every surface to scale where it sits on the floor (from op.Config), the corridor LED
-strip along the bottom, and a panel with the live state, counts and connections.
+every surface to scale where it sits on the floor (from op.Config), centred in the floor
+area, and a panel with the live state, counts and connections. (The LED corridor strip
+was removed with the leds COMP, 3 Dec 2026; LEDs are out of the PoC.)
 
 Promoted: Rect(name, i) - pixel rect component for the test-view shader uniforms
-(name = main / tracked / strip; i = 0 x, 1 y, 2 w, 3 h; top-left origin),
+(name = main / tracked; i = 0 x, 1 y, 2 w, 3 h; top-left origin),
 PanelText() - the panel's text.
 """
 
 SIZE = 1280                   # test view resolution (Non-Commercial max)
 MARGIN = 24
 FLOOR_W = 784                 # floor area on the left; the panel uses the rest
-STRIP_H = 64
 
 
 class OutputExt:
@@ -41,9 +41,9 @@ class OutputExt:
         x0 = min(r[0] for r in rects); y0 = min(r[1] for r in rects)
         x1 = max(r[0] + r[2] for r in rects); y1 = max(r[1] + r[3] for r in rects)
         panel = bool(self.ownerComp.par.Panel.eval())
-        # Panel off: no info text, no LED strip, the floor uses the whole view
+        # Panel off: no info text, the floor uses the whole view
         floor_w = FLOOR_W if panel else SIZE - 2 * MARGIN
-        floor_h = SIZE - 3 * MARGIN - STRIP_H if panel else SIZE - 2 * MARGIN
+        floor_h = SIZE - 2 * MARGIN
         s = min(floor_w / max(x1 - x0, 1e-3), floor_h / max(y1 - y0, 1e-3))     # pixels per metre
         ox = MARGIN + (floor_w - (x1 - x0) * s) / 2
         oy = MARGIN + (floor_h - (y1 - y0) * s) / 2
@@ -51,10 +51,7 @@ class OutputExt:
         def px(r):
             return (ox + (r[0] - x0) * s, oy + (r[1] - y0) * s, r[2] * s, r[3] * s)
 
-        strip = (MARGIN, SIZE - MARGIN - STRIP_H, SIZE - 2 * MARGIN, STRIP_H)
-        if op.Leds.Count == 0 or not panel:
-            strip = (0, 0, 0, 0)
-        return {'main': px(main), 'tracked': px(tracked) if tracked else (0, 0, 0, 0), 'strip': strip}
+        return {'main': px(main), 'tracked': px(tracked) if tracked else (0, 0, 0, 0)}
 
     def Rect(self, name, i):
         return float(self._layout()[name][i])
@@ -75,7 +72,6 @@ class OutputExt:
         touch = table('/project1/touch/null_out_touch')
         conns = table('/project1/network/null_out_connections')
         venue = dict(table('/project1/config/null_out_venue'))
-        L = op.Leds
         lines = [
             'ORGANIC CONNECTIONS',
             'test view  -  %s  -  %s' % (venue.get('version', '?'), venue.get('hall', '')),
@@ -98,7 +94,4 @@ class OutputExt:
             lines += ['  %s-%s  %-5s  %.2f' % (r[0], r[1], r[2], float(r[3])) for r in conns[:8]]
         else:
             lines.append('  -')
-        lines += ['', 'LEDs   %d  /  %d universes' % (L.Count, L.Universes),
-                  'Art-Net  %s  %s' % ('on' if L.par.Artnet.eval() else 'off', L.par.Nodeip.eval()),
-                  'corridor signals  %d' % len(L.ext.LedsExt.signals)]
         return '\n'.join(lines)
