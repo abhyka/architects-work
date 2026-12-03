@@ -32,6 +32,7 @@ def venue_network(venue):
     n.pop('note', None)
     n.pop('visitor_spacing', None)
     n.pop('feet_rings', None)
+    n.pop('feet_ring_scale', None)
     n.pop('visitor_reach', None)
     return n
 

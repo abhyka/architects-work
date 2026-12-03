@@ -68,6 +68,24 @@ void Shade(float age, float lv, float kind, float dim, vec3 p, out vec3 col, out
     if (uSlice.x > .5) a *= uSlice.x < 1.5 ? near : 1. - near;
 }
 
+// 3 Dec (Halim: feet visuals like the main canvas): lines as quads of uLineW px between their two
+// ends, like render_v9's mat_v9_lines (a GL line is always 1 px). The geometry is a 1 x 1
+// Rectangle SOP: corner x > 0 = end B, corner y = +-0.5 across. uLineW <= 0 = old 1 px lines
+// are not possible any more on a Rectangle, so the quad is at least 1 px wide.
+uniform float uLineW;
+vec4 LineQuad(vec3 pa, vec3 pb, out bool endB) {
+    vec3 corner = TDPos();
+    endB = corner.x > 0.;
+    vec4 ca = TDWorldToProj(vec4(pa, 1.)), cb = TDWorldToProj(vec4(pb, 1.));
+    vec2 sa = ca.xy / ca.w * uRes * .5, sb = cb.xy / cb.w * uRes * .5;
+    vec2 dir = sb - sa;
+    dir = length(dir) > 1e-4 ? normalize(dir) : vec2(1., 0.);
+    vec2 side = vec2(-dir.y, dir.x) * corner.y * max(uLineW, 1.);
+    vec4 cp = endB ? cb : ca;
+    cp.xy += side / (uRes * .5) * cp.w;
+    return cp;
+}
+
 // idle web lifetime (25 Nov, Halim: fade, don't shrink): 1 while young, 0 once a part is
 // older than lifetime + fade length; the fade sweeps through the web in the order it grew
 float Alive(float age) { return 1. - smoothstep(uLife.x, uLife.x + uLife.y, age); }

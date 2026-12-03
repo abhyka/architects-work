@@ -1,12 +1,12 @@
 {
   "version": "poc",
   "hall": "PoC test floor",
-  "source": "Halim, 25 Nov 2026: proof-of-concept size. The interaction zone is set by one Kinect v1 at 5 m height tracking at 4 m distance (57 x 43 deg -> about 4.3 x 3.2 m at 4 m, about 3.6 x 2.6 m at adult head height)",
+  "source": "Halim, 25 Nov 2026: proof-of-concept size. The interaction zone is set by one Kinect v1 at 5 m height tracking at 4 m distance (57 x 43 deg -> about 4.3 x 3.2 m at 4 m, about 3.6 x 2.6 m at adult head height). 3 Dec 2026: main canvas 4 x 2.5 m = 16:10, the overhead projector's aspect (NP-M311W, 1280 x 800); keystones moved with it",
   "units": "metres",
   "coordinates": "floor space: x = across the 4 m width, y = depth from the back wall (0) toward the visitors; origin = back-left corner of the main canvas",
   "space": {
     "width": 4.0,
-    "depth": 7.0
+    "depth": 5.5
   },
   "surfaces": [
     {
@@ -15,18 +15,18 @@
       "x": 0.0,
       "y": 0.0,
       "w": 4.0,
-      "h": 4.0,
+      "h": 2.5,
       "output_w": 1280,
-      "output_h": 1280,
+      "output_h": 800,
       "projectors": 1,
       "layers": "loop, network",
-      "note": "keystones live here; the pre-rendered idle loop + live keystone strands"
+      "note": "keystones live here; 16:10 like the overhead projector (1280 x 800); edges fade out (output Vignette)"
     },
     {
       "name": "tracked_area",
       "kind": "floor",
       "x": 0.0,
-      "y": 4.0,
+      "y": 2.5,
       "w": 4.0,
       "h": 3.0,
       "output_w": 1280,
@@ -38,7 +38,7 @@
   ],
   "tracked_area": {
     "x": 0.0,
-    "y": 4.0,
+    "y": 2.5,
     "w": 4.0,
     "h": 3.0,
     "note": "interaction zone = Kinect depth tracking area"
@@ -47,7 +47,7 @@
     {
       "id": "K1",
       "x": 0.85,
-      "y": 0.8,
+      "y": 0.55,
       "height": 0.95,
       "size": 0.25,
       "label": "K1"
@@ -55,7 +55,7 @@
     {
       "id": "K2",
       "x": 3.1,
-      "y": 1.05,
+      "y": 0.7,
       "height": 0.95,
       "size": 0.25,
       "label": "K2"
@@ -63,7 +63,7 @@
     {
       "id": "K3",
       "x": 1.15,
-      "y": 3.05,
+      "y": 1.9,
       "height": 0.95,
       "size": 0.25,
       "label": "K3"
@@ -71,7 +71,7 @@
     {
       "id": "K4",
       "x": 3.05,
-      "y": 3.2,
+      "y": 2.0,
       "height": 0.95,
       "size": 0.25,
       "label": "K4"
@@ -108,6 +108,7 @@
     "visitor_reach": 1.2,
     "visitor_spacing": 0.33,
     "feet_rings": 6,
+    "feet_ring_scale": 1.5,
     "v9": {
       "note": "v9 networks (code/python/growth/network_v9.py): floor = main canvas, keystones = fixed nodes, node count = density x floor area (the study: 40 nodes on 7 x 7 m); spread = the 5 strands of a link fan out into separate branches (29 Nov, Halim: no bold lines), 1 = 4.5 % / 9 % of the link length at the middle; omit = study bundle; ks_links = a link between every pair of keystones, grown only by touch (30 Nov)",
       "height": 2.0,

@@ -224,7 +224,7 @@ def _side(p0, p1):
 
 def bake(venue, seed):
     H, ks = venue_setup(venue)
-    settings = {k: v for k, v in venue_network(venue).items() if k not in ('thickness', 'visitor_spacing', 'visitor_reach', 'feet_rings')}
+    settings = {k: v for k, v in venue_network(venue).items() if k not in ('thickness', 'visitor_spacing', 'visitor_reach', 'feet_rings', 'feet_ring_scale')}
     v = json.load(open(os.path.join(ROOT, 'config', 'venue_%s.json' % venue)))
     c = next(s for s in v['surfaces'] if s['name'] == 'main_canvas')
     nw = v.get('network', {})
@@ -232,7 +232,8 @@ def bake(venue, seed):
     net = build_venue_net(seed, H, [(k[0], k[1]) for k in ks], settings, zone=(t['w'], t['h']),
                           visitor_spacing=float(nw.get('visitor_spacing', 0.33)),
                           visitor_reach=float(nw.get('visitor_reach', 1.2)))
-    net['rings'] = feet_rings(seed, settings, n=int(nw.get('feet_rings', 6)))
+    net['rings'] = feet_rings(seed, settings, n=int(nw.get('feet_rings', 6)),
+                              scale=float(nw.get('feet_ring_scale', 1.0)))
     return pack(net, H, (c['x'], c['y'], c['w'], c['h']), venue, seed, settings)
 
 

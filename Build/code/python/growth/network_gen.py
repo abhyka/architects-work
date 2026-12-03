@@ -547,12 +547,13 @@ def feet_ring(g, R=0.3):
     return {'L': L, 'D': D, 'PT': PT, 'PD': PD, 'T_front': t_front, 'R': R}
 
 
-def feet_rings(seed, settings=None, n=6):
-    """n ring variants (radius 0.27-0.34 m), from their own generator (a roomy container
-    around the origin), so they never change the web."""
+def feet_rings(seed, settings=None, n=6, scale=1.0):
+    """n ring variants (radius 0.27-0.34 m x scale), from their own generator (a roomy container
+    around the origin), so they never change the web. scale: venue network.feet_ring_scale
+    (3 Dec, Halim: rings 1.5 x bigger on the PoC)."""
     g = Gen(seed + 104729, (1.5, 1.0, 1.5), settings)
     g.init_noise()
-    return [feet_ring(g, R=g.rr(0.27, 0.34)) for _ in range(n)]
+    return [feet_ring(g, R=g.rr(0.27, 0.34) * scale) for _ in range(n)]
 
 
 def build_venue_net(seed, H, keystones, settings=None, zone=None, visitor_spacing=0.33,

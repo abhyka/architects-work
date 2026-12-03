@@ -68,7 +68,7 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 │   └── data/networks/v9/                # v9 networks: study exports (v9_floor7_seed<n>.npz) + per venue (poc/poc_seed<n>.npz), git-ignored
 ├── tools/export_v9_bank.py              # exports v9 networks from the study (headless Chrome + Playwright)
 ├── config/
-│   ├── venue_poc.json                   # PoC: canvas 4 x 4 m + interaction zone 4 x 3 m (Kinect at 5 m)
+│   ├── venue_poc.json                   # PoC: canvas 4 x 2.5 m (16:10, the projector's aspect; was 4 x 4 until 3 Dec) + interaction zone 4 x 3 m
 │   ├── venue_barebones.json             # Hall 4 wall 7 x 3 m, touch on canvas
 │   ├── venue_baseline.json              # Hall 4 floor: main canvas 7x7 + tracked area 3x7, K1-K4, H1-H5, 25 m LEDs
 │   ├── venue_bestcase.json              # functionally the same as baseline; 42 m LEDs (more/other hardware)
@@ -108,7 +108,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 
 ## 4. The growth system
 
-**Update 28 Nov 2026: the chosen visual is v9 · Adaptive network** (v2's look on the 7 × 7 m floor, with keystones, links that strengthen with use, fade, have a lifetime and die back from root to head, blue signal waves). **Active plan: `docs/td-port-plan-v9.md`** (when it and the study disagree, the study wins). Example networks: `code/data/networks/v9/` (seeds 1201, 2402, 3603: 40 nodes, 6 keystones, ~120 links, ~190–235k segments, floor ±3.5 m, 2 m deep); more with `tools/export_v9_bank.py` or `__dbg.export9()` in the study. Split: network geometry baked outside TD (changes only on regrow), per-link / per-node state in a small numpy extension (every frame), the look in one GLSL MAT on instanced quads. **Adjustable size (28 Nov):** `code/python/growth/network_v9.py` generates v9 networks for any floor from the venue config: node count = density × floor area (same spacing as the study), keystones = fixed nodes at the config positions (`--venue poc` → 13 nodes on 4 × 4 m, K1–K4 = nodes 0–3). v5 (particle sculpture) and v4 are parked alternatives; everything below is background for the generator, the bank and the clocks.
+**Update 28 Nov 2026: the chosen visual is v9 · Adaptive network** (v2's look on the 7 × 7 m floor, with keystones, links that strengthen with use, fade, have a lifetime and die back from root to head, blue signal waves). **Active plan: `docs/td-port-plan-v9.md`** (when it and the study disagree, the study wins). Example networks: `code/data/networks/v9/` (seeds 1201, 2402, 3603: 40 nodes, 6 keystones, ~120 links, ~190–235k segments, floor ±3.5 m, 2 m deep); more with `tools/export_v9_bank.py` or `__dbg.export9()` in the study. Split: network geometry baked outside TD (changes only on regrow), per-link / per-node state in a small numpy extension (every frame), the look in one GLSL MAT on instanced quads. **Adjustable size (28 Nov):** `code/python/growth/network_v9.py` generates v9 networks for any floor from the venue config: node count = density × floor area (same spacing as the study), keystones = fixed nodes at the config positions (`--venue poc` → 8 nodes on 4 × 2.5 m since 3 Dec (13 on the old 4 × 4 m), K1–K4 = nodes 0–3). v5 (particle sculpture) and v4 are parked alternatives; everything below is background for the generator, the bank and the clocks.
 
 ### Background: pre-baked network, two renderers (25 Nov 2026)
 
@@ -118,7 +118,7 @@ Project-specific rules (Halim, 25 Nov):
 - **Keystones are config-driven** (position, `size`, any count) and are fixed hubs of the baked network.
 - **Touch rules stay** (`NetworkExt`): a strand is baked between every keystone pair, each with its own growth clock driven by the connection strengths.
 - **Main canvas:** a long **pre-rendered idle loop** + live keystone / visitor strands on top, from the same baked network. **Interaction zone:** a baked ring of mycelium grows around each visitor's feet, turned toward the canvas, and their branch grows from it across the edge into the web (25 Nov).
-- PoC size: `venue_poc.json` (canvas 4 × 4 m, zone 4 × 3 m).
+- PoC size: `venue_poc.json` (canvas 4 × 2.5 m = 16:10 like the overhead projector, 1280 × 800, edges fade out; zone 4 × 3 m).
 
 **Clean slate (25 Nov):** the old visuals (live space colonization `growth` with reactive mode, back layers, visitor branches; `lines` with glowing lines and flowing dust) are removed from the project and parked in git tag **`visuals-v1`**. The new visuals are built from scratch along the port plan.
 
