@@ -52,7 +52,8 @@ const char *WIFI_PASS = "your-password";
 IPAddress TD_HOST(192, 168, 129, 5);          // the Mac running TouchDesigner (26 Nov: en0; README: how to find it)
 const uint16_t TD_PORT = 7000;                // touch COMP OSC In port
 
-// WHICH KEYSTONE THIS BOARD IS: 1 = K1, 2 = K2 (one board per stone; ids from config/venue_*.json)
+// WHICH KEYSTONE THIS BOARD IS: 1 = K1 ... 4 = K4 (one board per stone; ids from config/venue_*.json)
+// 3 Dec: board 5B420129111 flashed as K4 (build with -DBOARD=4)
 #ifndef BOARD
 #define BOARD 1
 #endif
@@ -61,6 +62,7 @@ const char *PAD_ID[NUM_PADS] = {BOARD == 1 ? "K1" : BOARD == 2 ? "K2" : BOARD ==
 const int PAD_PIN[NUM_PADS]  = {4};                         // the pad wire: GPIO 4 on every board
 const int TEST_BUTTON_PIN = -1;                              // button to GND = touches this stone, -1 = none
 
+const bool STATUS_LED = false;    // on-board RGB LED (blue/green/red/white status); false = always off
 const bool USE_LEDS = false;      // no LED strip for the PoC (1 Dec): skips the strip, its test and the corridor
 
 // addressable LED strip (data in through a 330 ohm resistor)
@@ -77,6 +79,12 @@ const int RECAL_PIN = 0;                                     // the BOOT button:
 const float TOUCH_ON  = 0.15;    // touched when the reading moved 15 % from the baseline
 const float TOUCH_OFF = 0.07;    // released again below 7 % (wide gap: no flicker, 26 Nov)
 const uint32_t DEBOUNCE_MS = 80; // a change has to last this long before it counts
+// release relative to the touch (3 Dec): a hand on bare foil reads +3.7, but a body standing
+// next to the stone (or a hand hovering) still reads +0.1-0.2, above TOUCH_OFF: the stone
+// stayed "touched" until the 60 s limit. Now it also releases once the reading falls below
+// this share of the touch's peak (+3.7 peak -> released below +1.1). Light touches (+0.2 peak)
+// keep TOUCH_OFF as the floor.
+const float RELEASE_SHARE = 0.30;
 const float VALUE_FULL = 0.60;   // a 60 % change = value 1.0
 // stuck touch: a stone that stays touched for MAX_HOLD_MS releases and takes its current level
 // as the new baseline (a bag leaning on it, a wet coating, a pad squashed onto metal). A hand
@@ -93,6 +101,8 @@ WiFiUDP udp;
 Adafruit_NeoPixel strip(NUM_LEDS, STRIP_PIN, NEO_GRB + NEO_KHZ800);
 float baseline[NUM_PADS];
 float change[NUM_PADS];
+float peak[NUM_PADS];                        // highest change during the current touch
+float rearm[NUM_PADS];                       // after a release: a new touch must beat this until the pad rests
 uint32_t touchedSince[NUM_PADS];             // start of the current touch
 uint32_t pendingSince[NUM_PADS];             // debounce: when the reading first crossed over
 bool touched[NUM_PADS];
@@ -177,6 +187,7 @@ static void calibrate() {
 // ---- status LED ----
 static void status(uint8_t r, uint8_t g, uint8_t b) {
 #ifdef RGB_BUILTIN
+  if (!STATUS_LED) r = g = b = 0;               // 3 Dec: off, the stone glows through otherwise
   rgbLedWrite(RGB_BUILTIN, r, g, b);
 #endif
 }
@@ -260,9 +271,12 @@ void setup() {
   Serial.begin(115200);
   delay(300);
   Serial.println("\nOrganic Connections keystone");
+  status(0, 0, 0);
   for (int k = 0; k < NUM_PADS; k++) {
     touched[k] = false;
     change[k] = 0;
+    peak[k] = 0;
+    rearm[k] = 0;
   }
   if (USE_LEDS) {
   strip.begin();
@@ -323,12 +337,19 @@ void loop() {
       if (change[k] < 0) baseline[k] += (target - baseline[k]) * 0.05f;
       else if (change[k] < TOUCH_OFF * 0.5f) baseline[k] += (target - baseline[k]) * 0.001f;
     }
-    bool t = touched[k] ? (change[k] > TOUCH_OFF) : (change[k] > TOUCH_ON);
+    if (touched[k]) peak[k] = max(peak[k], change[k]);
+    float off = max(TOUCH_OFF, peak[k] * RELEASE_SHARE);
+    // a hand lifting off reads +3.7 -> +0.3 -> 0: without this, the release at +1.1 was followed
+    // by a second touch at +0.3 (3 Dec). Re-armed once the reading is back under TOUCH_ON.
+    if (!touched[k] && change[k] < TOUCH_ON) rearm[k] = 0;
+    bool t = touched[k] ? (change[k] > off) : (change[k] > max(TOUCH_ON, rearm[k]));
     if (k == 0 && button) { t = true; change[k] = VALUE_FULL; }
     if (t == touched[k]) pendingSince[k] = now;  // debounce: only a change that lasts counts
     else if (now - pendingSince[k] < DEBOUNCE_MS) t = touched[k];
     if (t != touched[k]) {                       // changed: tell TD right away
       touched[k] = t;
+      if (!t) rearm[k] = off;
+      peak[k] = t ? change[k] : 0;
       sendTouch(k);
       Serial.printf("%s %s\n", PAD_ID[k], t ? "TOUCHED" : "released");
     }
@@ -337,6 +358,7 @@ void loop() {
     } else if (now - touchedSince[k] > MAX_HOLD_MS) {
       baseline[k] = raw;                        // steady for too long: not a hand
       change[k] = 0;
+      peak[k] = 0;
       touched[k] = false;
       sendTouch(k);
       Serial.printf("%s released (held %lus: new baseline %.0f)\n", PAD_ID[k],
