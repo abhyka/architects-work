@@ -91,6 +91,11 @@ const float VALUE_FULL = 0.60;   // a 60 % change = value 1.0
 // that is really still there just touches again. (26 Nov: "is it steady?" checks failed both
 // ways: a calm hand looked stuck, and pad noise looked like a hand.)
 const uint32_t MAX_HOLD_MS = 60000;
+// weak touch (3 Dec): a "touch" that never got firmer than WEAK_PEAK is a body standing next to
+// the stone, not a hand on it (hand on bare foil +3.7, someone leaning on the box +0.15-0.3).
+// It releases after WEAK_HOLD_MS and takes its level as the new baseline. K4 sat 7 x 60 s.
+const float WEAK_PEAK = 0.60;
+const uint32_t WEAK_HOLD_MS = 8000;
 
 const uint32_t SEND_MS = 50;       // value messages, 20 per second
 const uint32_t HEARTBEAT_MS = 500; // resend touch state, in case a packet got lost
@@ -154,6 +159,15 @@ static void sendValue(int k) {
 // ---- touch ----
 static float readPad(int k) {
   return (float)touchRead(PAD_PIN[k]);
+}
+
+// 3 Dec: the K1 board jumped +0.05 <-> +0.23 from one sample to the next with nobody near;
+// smoothing over ~25 ms (EMA, loop ~5 ms) calms it without slowing a touch noticeably
+static float readPadSmooth(int k) {
+  static float sm[NUM_PADS];
+  float r = readPad(k);
+  sm[k] = sm[k] <= 0 ? r : sm[k] + (r - sm[k]) * 0.2f;
+  return sm[k];
 }
 
 // how far the reading moved from the baseline, as a share of it (positive = touched)
@@ -328,7 +342,7 @@ void loop() {
   bool button = TEST_BUTTON_PIN >= 0 && digitalRead(TEST_BUTTON_PIN) == LOW;
 
   for (int k = 0; k < NUM_PADS; k++) {
-    float raw = readPad(k);
+    float raw = readPadSmooth(k);
     change[k] = padChange(k, raw);
     // follow slow drift while untouched (temperature, humidity, a pad moved): quickly when the
     // reading moved away from "touched", very slowly when a little toward it
@@ -336,6 +350,9 @@ void loop() {
       float target = raw;
       if (change[k] < 0) baseline[k] += (target - baseline[k]) * 0.05f;
       else if (change[k] < TOUCH_OFF * 0.5f) baseline[k] += (target - baseline[k]) * 0.001f;
+      // 3 Dec: a steady offset under TOUCH_ON (new K1 sat at +0.14-0.22 with nobody near,
+      // its baseline taken while the cable moved) is followed too, slowly (~25 s)
+      else if (change[k] < TOUCH_ON) baseline[k] += (target - baseline[k]) * 0.0002f;
     }
     if (touched[k]) peak[k] = max(peak[k], change[k]);
     float off = max(TOUCH_OFF, peak[k] * RELEASE_SHARE);
@@ -355,14 +372,16 @@ void loop() {
     }
     if (!touched[k] || (k == 0 && button)) {
       touchedSince[k] = now;
-    } else if (now - touchedSince[k] > MAX_HOLD_MS) {
-      baseline[k] = raw;                        // steady for too long: not a hand
+    } else if (now - touchedSince[k] > (peak[k] < WEAK_PEAK ? WEAK_HOLD_MS : MAX_HOLD_MS)) {
+      bool weak = peak[k] < WEAK_PEAK;
+      baseline[k] = raw;                        // steady for too long / too weak: not a hand
       change[k] = 0;
       peak[k] = 0;
+      rearm[k] = 0;
       touched[k] = false;
       sendTouch(k);
-      Serial.printf("%s released (held %lus: new baseline %.0f)\n", PAD_ID[k],
-                    (unsigned long)(MAX_HOLD_MS / 1000), raw);
+      Serial.printf("%s released (%s %lus: new baseline %.0f)\n", PAD_ID[k], weak ? "weak for" : "held",
+                    (unsigned long)((weak ? WEAK_HOLD_MS : MAX_HOLD_MS) / 1000), raw);
     }
   }
   if (USE_LEDS) showPads();
