@@ -32,8 +32,8 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    and turns so its front points along their branch. It grows once, from the back around
    both sides at Ring Speed; when the halves meet at the front their branch starts there
    (the part inside the ring is hidden: hide = ring radius / VEL0). The branch's base is
-   dragged along with the person (null_out_strandoff: offset person - grid point, fading
-   out over Drag Length m along the branch), so ring and branch stay joined while they
+   dragged along with the person (null_out_strandoff: offset person - grid point; since 3 Dec
+   the whole branch moves by it, Drag Length removed), so ring and branch stay joined while they
    walk; only when they move Follow Margin past another grid point does a new branch grow
    from the ring (the old one fades). A person who leaves: their ring fades where they
    were. null_out_rings_a / _b (RING_SLOTS samples, newest first): x y z angle / variant g
@@ -42,7 +42,7 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    canvas, constantly"): with Feet Rings off (default) there are no rings. Each person claims
    the Branches nearest grid points (not taken by someone nearer), every frame, with only
    Follow Margin of hysteresis. Each claimed strand's base sits exactly at the person (offset
-   person - grid point, faded out over Drag Length along it) and it LOOPS: grows from the
+   person - grid point; 3 Dec, Halim: the WHOLE branch moves with them, not only its root) and it LOOPS: grows from the
    person at Visitor Speed up to Reach x its length, fades out over Loop Fade s, starts again
    from 0, the person's branches staggered over the loop, so new branches keep leaving the
    person toward the canvas while they stand there. Unclaimed: fades where it is (Fade Time).
@@ -57,8 +57,8 @@ Outputs:
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
                    visitor strands) ga, gb, fade (opacity, 1 for keystone strands), hide
                    (birth units hidden from end a: the part inside a feet ring), T, strength
-  null_out_strandoff (CHOP, 1 sample per strand) ox, oz (base offset, m), drag (birth units
-                   over which it fades out along the strand), pad
+  null_out_strandoff (CHOP, 1 sample per strand) ox, oz (offset of the whole strand, m),
+                   pad0, pad (unused; was drag until 3 Dec)
   null_out_dust    (CHOP, DUST_SLOTS samples) dust slots for the strands that are grown now
                    (most grown first): start (first main-strand segment in the strand
                    textures), nseg (main-strand segments; stored 3x, so segment j is at
@@ -189,10 +189,9 @@ class ClockExt:
                 scriptOp.appendChan(name).vals = [float(r[off + c]) for r in rows]
         elif scriptOp.name == 'script_strandoff':
             n = len(self.strands)
-            drag = float(self.ownerComp.par.Draglength.eval()) / VEL0
             scriptOp.numSamples = max(n, 1)
             for name, vals in (('ox', [s['ox'] for s in self.strands]), ('oz', [s['oz'] for s in self.strands]),
-                               ('drag', [drag] * n), ('pad', [0.0] * n)):
+                               ('pad0', [0.0] * n), ('pad', [0.0] * n)):
                 scriptOp.appendChan(name).vals = vals if n else [0.0]
         elif scriptOp.name == 'script_dust':
             grown = sorted((i for i, s in enumerate(self.strands) if s['ga'] > 0 or s['gb'] > 0),
@@ -283,7 +282,7 @@ class ClockExt:
 
     def _visitorClocks(self, dt, p):
         """People -> feet rings (one per person, following them) and visitor strands (one per
-        claimed grid point, its base dragged along with the person)."""
+        claimed grid point, the whole branch moved along with the person)."""
         vis = [i for i, s in enumerate(self.strands) if s['visitor']]
         if not vis:
             return
@@ -353,7 +352,7 @@ class ClockExt:
                 if per['fade'] <= 0:
                     del self.people[pid]
 
-        # visitor strands: claimed ones grow from their person's ring, base dragged along
+        # visitor strands: claimed ones grow from their person's ring, whole branch moved along
         owner = {per['k']: per for per in self.people.values() if per['alive']}
         for k, i in enumerate(vis):
             s = self.strands[i]
