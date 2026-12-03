@@ -375,25 +375,31 @@ class ClockExt:
         self._ring_y = ring_y
 
     def _streamClocks(self, dt, p, vis, anchors, present, up, fade_out):
-        """No rings (3 Dec): each person owns their nearest grid strands, bases at the person,
-        each strand growing and fading in a loop, staggered, so branches keep streaming from
-        the person toward the canvas."""
+        """No rings (3 Dec): each person owns grid strands (the nearest free ones when they
+        appear, then kept while they are tracked), bases at the person's live position, each
+        strand growing and fading in a loop, staggered, so full branches keep streaming from
+        the person toward the canvas and move along with them."""
         nb = max(1, int(p.Branches.eval())) if hasattr(p, 'Branches') else 3
         reach = float(p.Reach.eval()) if hasattr(p, 'Reach') else 1.0
         loopfade = max(float(p.Loopfade.eval()), 0.05) if hasattr(p, 'Loopfade') else 1.0
-        margin = float(p.Followmargin.eval())
         self.people = {}                                     # no rings
-        # who owns which strand: nearest people first, each takes its nb nearest free points
+        # who owns which strand (3 Dec): a person KEEPS their strands while tracked, so the whole
+        # set moves with them (base offset = their live position) and keeps growing; only new
+        # people / free slots take the nearest free strands
         prev = getattr(self, '_owned', {})                   # strand k -> person id (last frame)
+        owned, count = {}, {}
+        for k, pid in prev.items():
+            if pid in present and count.get(pid, 0) < nb:
+                owned[k] = pid
+                count[pid] = count.get(pid, 0) + 1
         cand = []
         for pid, (X, Z) in present.items():
+            if count.get(pid, 0) >= nb:
+                continue
             for k in range(len(vis)):
-                d = math.hypot(float(anchors[k][0]) - X, float(anchors[k][2]) - Z)
-                if prev.get(k) == pid:
-                    d -= margin                              # keep what you have unless clearly worse
-                cand.append((d, pid, k))
+                if k not in owned:
+                    cand.append((math.hypot(float(anchors[k][0]) - X, float(anchors[k][2]) - Z), pid, k))
         cand.sort()
-        owned, count = {}, {}
         for d, pid, k in cand:
             if k in owned or count.get(pid, 0) >= nb:
                 continue
