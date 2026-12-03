@@ -207,6 +207,7 @@ if __name__ == '__main__':
     ap.add_argument('--size', nargs=3, type=float, metavar=('W', 'D', 'HEIGHT'))
     ap.add_argument('--nodes', type=int)
     ap.add_argument('--density', type=float)
+    ap.add_argument('--density-scale', type=float, default=1.0, help='x the density (render_v9 Density, 3 Dec)')
     ap.add_argument('--seed', type=int)
     ap.add_argument('--seeds', default='')
     ap.add_argument('--spread', type=float, help='strands as separate branches (1 = default spread; omit = study bundle)')
@@ -221,7 +222,7 @@ if __name__ == '__main__':
         H, ks, dens, sub, spread, kl = (W / 2, Ht / 2, Dp / 2), None, DENSITY, '', None, False
         name = 'v9_%gx%g_seed%%d.npz' % (W, Dp)
         name = name.replace('%%', '%')
-    dens = a.density or dens
+    dens = (a.density or dens) * a.density_scale
     spread = a.spread if a.spread is not None else spread
     for sd in seeds:
         t0 = time.time()

@@ -19,6 +19,8 @@ Custom pars (page V9): Network (file, relative to the project folder), Load (pul
 P7: Bank (folder of .npz networks, listed by folder_bank), Bank Index (Network = that file),
 Regrow (pulse: V9StateExt.Regrow), Regrow Every (min, 0 = off; timer_regrow runs only while the
 experience state is idle).
+Density (3 Dec, Halim: more 'seeds' on the main canvas): x the venue's node density (config
+network.v9.density, the study's 40 nodes on 7 x 7 m), used by the next Bake.
 Bake Networks (pulse, 3 Dec): runs network_v9.py for the Bank folder's venue (seeds 1-5) with TD's
 own Python, then loads network 0. The .npz files are git-ignored, so every Mac bakes its own; on
 open, an empty Bank folder is baked automatically. The pulse is added by _ensureBakePar (the
@@ -108,7 +110,10 @@ class V9Ext:
         folder = self._bankFolder()
         venue = os.path.basename(folder.rstrip('/'))
         script = os.path.join(project.folder, 'code', 'python', 'growth', 'network_v9.py')
+        dp = getattr(self.ownerComp.par, 'Density', None)   # 3 Dec: x the venue's node density
+        scale = float(dp.eval()) if dp is not None else 1.0
         r = subprocess.run([sys.executable, script, '--venue', venue, '--seeds', seeds,
+                            '--density-scale', str(scale),
                             '--out', os.path.dirname(folder.rstrip('/'))],
                            capture_output=True, text=True, timeout=300, cwd=project.folder)
         print('[render_v9 Bake]', r.stdout[-1500:], r.stderr[-1500:])
