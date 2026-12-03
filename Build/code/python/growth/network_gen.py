@@ -359,10 +359,11 @@ class Gen:
         S, H = self.S, self.H
         N = S['nodes']
         hubs = [tuple(f) for f in (fixed or [])]
-        for _ in range(N - len(hubs)):
+        fx, fz = (S['fill'], S['fill']) if S.get('fill') else (0.86, 0.82)   # 3 Dec: S['fill'] = how far
+        for _ in range(N - len(hubs)):                                      # to the edges (study: .86 / .82)
             best, bd = None, -1
             for _k in range(14):
-                c = (self.rr(-1, 1) * H[0] * 0.86, self.rr(-1, 1) * H[1] * 0.82, self.rr(-1, 1) * H[2] * 0.82)
+                c = (self.rr(-1, 1) * H[0] * fx, self.rr(-1, 1) * H[1] * 0.82, self.rr(-1, 1) * H[2] * fz)
                 m = math.inf
                 for h in hubs:
                     m = min(m, self.vlen(self.sub(c, h)))
