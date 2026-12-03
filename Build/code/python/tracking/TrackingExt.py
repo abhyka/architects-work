@@ -254,6 +254,13 @@ class TrackingExt:
         v = str(p.Showcorner.eval())
         return int(v) - 1 if v in ('1', '2', '3', '4') else None
 
+    def _hideCorner(self):
+        """Show Corner off once calibration is complete (3 Dec): the ring is added as a fake
+        person ('calib'), so left on it kept the state at approaching and drew feet branches."""
+        p = getattr(self.ownerComp.par, 'Showcorner', None)
+        if p is not None:
+            p.val = 'off'
+
     def CaptureCorner(self):
         """Average the biggest blob's raw position for CAPTURE_S s and store it for Show Corner."""
         c = self._showCorner()
@@ -297,6 +304,7 @@ class TrackingExt:
             self._auto = None
             self.calib['H'] = self._homography(self.calib['raw'], self.CalibTargets())
             self._saveCalibration()
+            self._hideCorner()
         self._showStatus()
 
     def ClearCalibration(self):
@@ -341,6 +349,7 @@ class TrackingExt:
         self.calib['raw'][cap['i']] = [float(np.median(a[:, 0])), float(np.median(a[:, 1]))]
         if all(r is not None for r in self.calib['raw']):
             self.calib['H'] = self._homography(self.calib['raw'], self.CalibTargets())
+            self._hideCorner()                       # all four done: the ring is not a visitor
         self._saveCalibration()
         self._showStatus()
 
