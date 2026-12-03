@@ -31,6 +31,15 @@ Sources (custom par Source):
                              Flip X mirrors left/right, Flip Y reverses the depth (Far ->
                              canvas edge); both = the camera turned 180 degrees (3 Dec).
 
+Calibration (depth, 3 Dec): the mount math assumes the camera sits centred on the zone and that
+Near / Far are exactly its edges; in a real room that is never quite true, and the angled
+projection is pinned by hand. Calibrate page: pick a Show Corner (1-4: a ring appears 0.5 m in
+from that corner of the tracked area), stand on that ring, press Capture Corner (1 s average of
+the biggest blob). After all four, the camera's raw floor position (sideways m, distance m) maps
+to the floor through a homography (4-point perspective map), so the ring lands under the feet
+wherever the projector and camera stand. Saved to config/tracking_calibration.json (room-
+specific, like the background). Use Calibration off = the old Mount / Flip mapping.
+
 Keyboard (any Source, for testing): keys in Keys (default q w e r) toggle a person standing at
 one of evenly spread spots, Keyboard Distance m in front of the canvas edge.
 
@@ -42,6 +51,7 @@ out for a moment keeps their id instead of popping.
 Promoted: Tick() (called every frame), People (list of dicts), Reset().
 """
 
+import json
 import math
 import os
 import random
@@ -72,6 +82,9 @@ class TrackingExt:
         self._bg_frames = None
         if not hasattr(self, 'depth_bg'):
             self.depth_bg = self._loadDepthBackground()
+        if not hasattr(self, 'calib'):
+            self.calib = self._loadCalibration()     # {'raw': [[rx, ry] x4 or None], 'H': 3x3 or None}
+        self._cap = None                             # capturing a corner: {'i', 'until', 'pts'}
         self._write()
 
     @property
@@ -92,6 +105,10 @@ class TrackingExt:
             obs = self._stub(dt, area)
         if p.Keyboard.eval():                     # test visitors, on top of any source
             obs = obs + self._keyboard(area)
+        c = self._showCorner()
+        if c is not None:                         # calibration: a ring where to stand
+            tx, ty = self.CalibTargets(area)[c]
+            obs = obs + [('calib', tx, ty)]
         self._update(obs, dt)
         self._write()
         if src == 'depth':
@@ -193,6 +210,120 @@ class TrackingExt:
             self.kb_prev[ch.name] = v
         d = min(float(self.ownerComp.par.Keyboarddistance.eval()), ah)
         return [('key%d' % i, ax + (i + 0.5) / n * aw, ay + d) for i in sorted(self.kb_people) if i < n]
+
+    # ------------------------------------------------------------ calibration
+
+    INSET = 0.5             # m: calibration targets sit this far in from the zone's corners
+    CAPTURE_S = 1.0         # s: a corner's raw position is averaged over this long
+
+    def _calibPath(self):
+        return os.path.join(project.folder, 'config', 'tracking_calibration.json')
+
+    def _loadCalibration(self):
+        try:
+            with open(self._calibPath()) as f:
+                c = json.load(f)
+            return {'raw': c.get('raw', [None] * 4), 'H': c.get('H')}
+        except Exception:
+            return {'raw': [None] * 4, 'H': None}
+
+    def _saveCalibration(self):
+        try:
+            with open(self._calibPath(), 'w') as f:
+                json.dump(self.calib, f, indent=1)
+        except OSError:
+            pass
+
+    def CalibTargets(self, area=None):
+        """The four floor points to stand on (m): 1 canvas edge / x min, 2 canvas edge / x max,
+        3 corridor edge / x min, 4 corridor edge / x max, each INSET in from the corner."""
+        ax, ay, aw, ah = area or self._area()
+        i = min(self.INSET, aw / 4, ah / 4)
+        return [(ax + i, ay + i), (ax + aw - i, ay + i), (ax + i, ay + ah - i), (ax + aw - i, ay + ah - i)]
+
+    def _showCorner(self):
+        p = self.ownerComp.par
+        if not hasattr(p, 'Showcorner'):
+            return None
+        v = str(p.Showcorner.eval())
+        return int(v) - 1 if v in ('1', '2', '3', '4') else None
+
+    def CaptureCorner(self):
+        """Average the biggest blob's raw position for CAPTURE_S s and store it for Show Corner."""
+        c = self._showCorner()
+        if c is None:
+            return
+        self._cap = {'i': c, 'until': self.time + self.CAPTURE_S, 'pts': []}
+        self._showStatus()
+
+    def ClearCalibration(self):
+        self.calib = {'raw': [None] * 4, 'H': None}
+        self._cap = None
+        try:
+            os.remove(self._calibPath())
+        except OSError:
+            pass
+        self._showStatus()
+
+    def _showStatus(self):
+        """Write CalibStatus into the Status field (an expression on it never refreshed, 3 Dec)."""
+        p = getattr(self.ownerComp.par, 'Calibstatus', None)
+        if p is not None:
+            p.val = self.CalibStatus
+
+    @property
+    def CalibStatus(self):
+        if self._cap is not None:
+            return 'capturing corner %d...' % (self._cap['i'] + 1)
+        got = [str(i + 1) for i, r in enumerate(self.calib['raw']) if r is not None]
+        if self.calib.get('H') is not None:
+            return 'calibrated (corners %s)' % ' '.join(got)
+        return 'corners captured: %s' % (' '.join(got) or 'none')
+
+    def _captureStep(self, raw):
+        """raw: (rx, ry) of the biggest blob this frame, or None."""
+        cap = self._cap
+        if raw is not None:
+            cap['pts'].append(raw)
+        if self.time < cap['until']:
+            return
+        self._cap = None
+        if not cap['pts']:
+            self._showStatus()
+            return                                   # nobody seen: nothing stored
+        a = np.array(cap['pts'], np.float64)
+        self.calib['raw'][cap['i']] = [float(np.median(a[:, 0])), float(np.median(a[:, 1]))]
+        if all(r is not None for r in self.calib['raw']):
+            self.calib['H'] = self._homography(self.calib['raw'], self.CalibTargets())
+        self._saveCalibration()
+        self._showStatus()
+
+    @staticmethod
+    def _homography(src, dst):
+        """3x3 perspective map taking the 4 src points onto the 4 dst points (DLT)."""
+        A = []
+        for (x, y), (u, v) in zip(src, dst):
+            A.append([x, y, 1, 0, 0, 0, -u * x, -u * y, -u])
+            A.append([0, 0, 0, x, y, 1, -v * x, -v * y, -v])
+        _, _, vt = np.linalg.svd(np.array(A, np.float64))
+        H = vt[-1].reshape(3, 3)
+        return (H / H[2, 2]).tolist()
+
+    @staticmethod
+    def _applyH(H, x, y):
+        h = H
+        w = h[2][0] * x + h[2][1] * y + h[2][2]
+        return ((h[0][0] * x + h[0][1] * y + h[0][2]) / w, (h[1][0] * x + h[1][1] * y + h[1][2]) / w)
+
+    def _raw(self, b):
+        """The camera's own floor estimate of a blob, before any Flip / Near / Far: front =
+        (sideways m, distance m), overhead = (sideways m, down-the-image m)."""
+        p = self.ownerComp.par
+        hx = math.tan(math.radians(float(p.Fov.eval()) * 0.5))
+        if p.Mount.eval() == 'front':
+            return ((b['u'] - 0.5) * 2.0 * hx * b['z'], b['z'])
+        hy = math.tan(math.radians(float(p.Vfov.eval()) * 0.5))
+        return ((b['u'] - 0.5) * 2.0 * hx * b['z'], (b['v'] - 0.5) * 2.0 * hy * b['z'])
 
     # ------------------------------------------------------------ webcam
 
@@ -297,10 +428,16 @@ class TrackingExt:
                                    float(p.Heightthresh.eval()), float(p.Minblobsize.eval()))
         self.depth_cells = cells
         ax, ay, aw, ah = area
+        if self._cap is not None:                    # calibration: the biggest blob's raw position
+            big = max(blobs, key=lambda b: b['size']) if blobs else None
+            self._captureStep(self._raw(big) if big else None)
+        H = self.calib.get('H') if getattr(p, 'Usecalib', None) is not None and p.Usecalib.eval() else None
         pts = []
         for b in blobs:
             u, v = b['u'], b['v']
-            if p.Mount.eval() == 'front':
+            if H is not None:                        # 3 Dec: 4-corner calibration
+                x, y = self._applyH(H, *self._raw(b))
+            elif p.Mount.eval() == 'front':
                 if p.Dflipx.eval():
                     u = 1.0 - u
                 half = math.tan(math.radians(float(p.Fov.eval()) * 0.5))
