@@ -1,10 +1,10 @@
-// mat_strandparts.glsl - dust riding the keystone / visitor strands (render_v2/geo_strandparts),
+// mat_strandparts.glsl - dust riding the keystone / visitor strands (render_feet/geo_strandparts),
 // like the web's dust (mat_parts.glsl) so strands look like the canvas links.
 // 16 slots x PER specks; op.Growth null_out_dust (texture buffer uDust) gives each slot a
 // grown strand: start (first main segment), nseg, strand index, active. Specks are
 // stateless: u = (u0 + speed * time) mod nseg along the main path (segment j is stored at
 // start + 3j); a speck shows only where that point has grown (sA <= ga or sB <= gb).
-#include "v2_common"
+#include "feet_common"
 uniform sampler2D sStrandA, sStrandB, sStrandC;
 uniform samplerBuffer uStrands;   // ga, gb, fade, hide per strand
 uniform samplerBuffer uDust;      // start, nseg, strand, active per slot

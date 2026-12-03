@@ -1,4 +1,4 @@
-// glsl_v2_comp_pixel.glsl - the prototype's COMP pass: sharp render + two glow levels,
+// feet_comp_pixel.glsl - the feet zone comp pass (render_feet/glsl_zone_comp): sharp render + two glow levels,
 // soft tone curve (1 - e^-x), light vignette, gamma .9.
 // Inputs: 0 render (full res), 1 blur at 1/4, 2 blur at 1/8.
 uniform float uGlow;       // .55

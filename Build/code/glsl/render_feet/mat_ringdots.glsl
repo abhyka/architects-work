@@ -1,6 +1,6 @@
-// mat_ringdots.glsl - flower dots on the feet rings (render_v2/geo_ringdots); same slots and
+// mat_ringdots.glsl - flower dots on the feet rings (render_feet/geo_ringdots); same slots and
 // clocks as mat_rings.glsl, same dot drawing as mat_dots.glsl.
-#include "v2_common"
+#include "feet_common"
 uniform sampler2D sRingDotsA, sRingDotsC;
 uniform samplerBuffer uRingA, uRingB;
 uniform vec2 uRingBlock;

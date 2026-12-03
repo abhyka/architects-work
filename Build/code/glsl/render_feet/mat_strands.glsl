@@ -1,8 +1,8 @@
-// mat_strands.glsl - live keystone pair strands (render_v2/geo_strands).
+// mat_strands.glsl - live keystone pair strands (render_feet/geo_strands).
 // One instance per strand segment (null_out_strand_*); each strand grows from its stones by
 // the clocks in op.Growth null_out_strands (texture buffer uStrands: ga, gb, fade, hide).
 // A point shows where sA <= ga or sB <= gb.
-#include "v2_common"
+#include "feet_common"
 uniform sampler2D sStrandA, sStrandB, sStrandC;
 uniform samplerBuffer uStrands;
 uniform samplerBuffer uStrandOff;  // ox, oz, drag, -: visitor branch base follows its person

@@ -1,10 +1,10 @@
-// mat_rings.glsl - feet rings of mycelium around visitors (render_v2/geo_rings).
+// mat_rings.glsl - feet rings of mycelium around visitors (render_feet/geo_rings).
 // RING_SLOTS slots x BLOCK segments; op.Growth null_out_rings_a / _b (texture buffers
 // uRingA: x y z angle, uRingB: variant, g, fade, active) place a baked ring variant
 // (null_out_ring_*, local: person at 0, front = -z) at a visitor point, turned so its front
 // points along their branch. g is the ring's clock: it grows from the back around both
 // sides; the branch takes over where the halves meet.
-#include "v2_common"
+#include "feet_common"
 uniform sampler2D sRingA, sRingB, sRingC;
 uniform samplerBuffer uRingA, uRingB;
 uniform vec2 uRingBlock;          // segments / dots per variant (ring_block)

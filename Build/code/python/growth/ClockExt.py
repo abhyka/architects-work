@@ -51,7 +51,7 @@ Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 fade),
                    mode_time, scatter, seed, time (s, wraps hourly),
                    hx hy hz (meta_H, container half size), visitors (claimed anchors),
-                   ring_seg ring_dot (feet ring block sizes, for render_v2), fx fy fz (v4 field
+                   ring_seg ring_dot (feet ring block sizes, for render_feet), fx fy fz (v4 field
                    cells), npts (skeleton points, v4 bound particles), life fade_len (birth
                    units: a part of the web fades from age life to life + fade_len)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
@@ -62,7 +62,7 @@ Outputs:
   null_out_dust    (CHOP, DUST_SLOTS samples) dust slots for the strands that are grown now
                    (most grown first): start (first main-strand segment in the strand
                    textures), nseg (main-strand segments; stored 3x, so segment j is at
-                   start + 3j), strand (index), active (0/1). Drawn by render_v2 mat_strandparts.
+                   start + 3j), strand (index), active (0/1). Drawn by render_feet mat_strandparts.
 
 Promoted: Tick() (every frame, execute_clock), SetMode(name), FadeNow(), Regrow(), Clock (dict),
 Strands (list), OnCookChop(scriptOp), OnLoad().
@@ -77,8 +77,8 @@ CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 't
                'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot', 'fx', 'fy', 'fz', 'npts',
                'life', 'fade_len')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
-DUST_SLOTS = 16         # strands that can carry dust at once (render_v2 draws 3000 specks each)
-RING_SLOTS = 12         # feet rings on screen at once (render_v2 mat_rings / mat_ringdots)
+DUST_SLOTS = 16         # strands that can carry dust at once (render_feet draws 3000 specks each)
+RING_SLOTS = 12         # feet rings on screen at once (render_feet mat_rings / mat_ringdots)
 VEL0 = 0.55             # network_gen: metres per birth unit
 
 
@@ -375,25 +375,31 @@ class ClockExt:
         self._ring_y = ring_y
 
     def _streamClocks(self, dt, p, vis, anchors, present, up, fade_out):
-        """No rings (3 Dec): each person owns their nearest grid strands, bases at the person,
-        each strand growing and fading in a loop, staggered, so branches keep streaming from
-        the person toward the canvas."""
+        """No rings (3 Dec): each person owns grid strands (the nearest free ones when they
+        appear, then kept while they are tracked), bases at the person's live position, each
+        strand growing and fading in a loop, staggered, so full branches keep streaming from
+        the person toward the canvas and move along with them."""
         nb = max(1, int(p.Branches.eval())) if hasattr(p, 'Branches') else 3
         reach = float(p.Reach.eval()) if hasattr(p, 'Reach') else 1.0
         loopfade = max(float(p.Loopfade.eval()), 0.05) if hasattr(p, 'Loopfade') else 1.0
-        margin = float(p.Followmargin.eval())
         self.people = {}                                     # no rings
-        # who owns which strand: nearest people first, each takes its nb nearest free points
+        # who owns which strand (3 Dec): a person KEEPS their strands while tracked, so the whole
+        # set moves with them (base offset = their live position) and keeps growing; only new
+        # people / free slots take the nearest free strands
         prev = getattr(self, '_owned', {})                   # strand k -> person id (last frame)
+        owned, count = {}, {}
+        for k, pid in prev.items():
+            if pid in present and count.get(pid, 0) < nb:
+                owned[k] = pid
+                count[pid] = count.get(pid, 0) + 1
         cand = []
         for pid, (X, Z) in present.items():
+            if count.get(pid, 0) >= nb:
+                continue
             for k in range(len(vis)):
-                d = math.hypot(float(anchors[k][0]) - X, float(anchors[k][2]) - Z)
-                if prev.get(k) == pid:
-                    d -= margin                              # keep what you have unless clearly worse
-                cand.append((d, pid, k))
+                if k not in owned:
+                    cand.append((math.hypot(float(anchors[k][0]) - X, float(anchors[k][2]) - Z), pid, k))
         cand.sort()
-        owned, count = {}, {}
         for d, pid, k in cand:
             if k in owned or count.get(pid, 0) >= nb:
                 continue

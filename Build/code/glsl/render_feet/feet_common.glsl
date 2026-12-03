@@ -1,4 +1,4 @@
-// v2_common.glsl - shared code for the v2 network renderer (render_v2), included by every MAT.
+// feet_common.glsl - shared code for the feet zone renderer (render_feet), included by every MAT (was v2_common.glsl, 3 Dec).
 // Port of the prototype's line / dot shader (reference/volumetric-mycelium.html, VS + FS),
 // without its signal waves and accent colour (removed 25 Nov 2026: white only, no pulses).
 // All positions are in the generator frame (metres, canvas centred, y up, z = depth).
@@ -9,7 +9,7 @@ uniform float uTime;     // clock time (s, wraps)
 uniform vec3  uH;        // container half size (meta_H)
 uniform vec2  uRes;      // render resolution (px)
 uniform vec4  uLook;     // gain (.5), depth fog (.85), dust (.5), unused
-uniform vec4  uCam;      // x = camera distance to the mid plane (perspective / drift: render_v2)
+uniform vec4  uCam;      // x = camera distance to the mid plane (perspective / drift: render_feet)
 uniform vec2  uLife;     // lifetime, fade length (birth units): the idle web fades out with age
 uniform vec4  uSlice;    // set per Render TOP: x = 0 all, 1 near layer, 2 deep layer (Depth Blur)
 

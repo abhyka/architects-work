@@ -2,22 +2,16 @@
 
 The NEW growth core (docs/td-port-plan-v2-v4.md, P2): loads one pre-baked network
 (code/data/networks/<venue>/<seed>.npz, written by bake_bank.py) and hands it to the GPU as
-float textures. Renderer-agnostic: the v2 / v4 renderers only read these textures.
+float textures for render_feet (the feet projection) (3 Dec: the v2 main-canvas renderer and v4 were
+removed, so only the strand / ring textures are made; every array stays in the .npz).
 
 Every array of (n, 4) rows becomes a texture 1024 texels wide, one row per 1024 items, item
 i at texel (i % 1024, i // 1024) - in GLSL: texelFetch(tex, ivec2(i % 1024, i / 1024), 0).
 Padding after the last item: birth / sA = 1e9, so it never becomes visible.
 
-  null_out_lines_a / _b / _c    v2 line segments (start, end: x y z birth; level seed kind anchor)
-  null_out_dots_a / _c          flower + hub dots (x y z birth; size seed kind 0)
-  null_out_pts / null_out_info  skeleton for v4 (x y z birth; start len weight G)
   null_out_strand_a / _b / _c   keystone pair strands (x y z sA; x y z sA; sB0 sB1 index level)
-  null_out_part_a / _b          v2 dust specks riding the links (made on load: path start,
-                                length, u0, speed / offset x y z, seed)
   null_out_ring_a / _b / _c     feet ring variants (local; x y z birth; level seed kind variant)
   null_out_ring_dots_a / _c     feet ring flower dots
-  null_out_field_a / _b         v4 attraction field (y slices tiled in a grid, see _fieldAtlas):
-                                vector to the nearest skeleton point + birth / flow dir + weight
   null_out_net (table)          key, value: file, seed, counts, max_birth, H, canvas, strand pairs
 
 Coordinates: generator frame (container centred on the origin, x across, y up, z = depth
@@ -32,14 +26,9 @@ import os
 
 import numpy as np
 
-TEX = ('lines_a', 'lines_b', 'lines_c', 'dots_a', 'dots_c', 'pts', 'info',
-       'strand_a', 'strand_b', 'strand_c', 'ring_a', 'ring_b', 'ring_c', 'ring_dots_a', 'ring_dots_c')
-PAD_BIRTH = {'lines_a': 3, 'lines_b': 3, 'dots_a': 3, 'pts': 3, 'strand_a': 3, 'strand_b': 3,
+TEX = ('strand_a', 'strand_b', 'strand_c', 'ring_a', 'ring_b', 'ring_c', 'ring_dots_a', 'ring_dots_c')
+PAD_BIRTH = {'strand_a': 3, 'strand_b': 3,
              'ring_a': 3, 'ring_b': 3, 'ring_dots_a': 3}
-FIELD = ('field_a', 'field_b')     # v4 attraction field: (nz, ny, nx, 4) -> y slices tiled in a grid
-                                    # (cols = ceil(sqrt(ny))): texel (tx * nx + x, ty * nz + z)
-PARTS = ('part_a', 'part_b')        # v2 dust riding the links (made on load, see _parts)
-N_PARTS = 40000
 WIDTH = 1024
 
 
@@ -92,13 +81,6 @@ class GrowthExt:
         z = np.load(path)
         self.arrays = {k: z[k] for k in z.files}
         self.images = {k: self._image(k, self.arrays.get(k)) for k in TEX}
-        for k in FIELD:
-            f = self.arrays.get(k)
-            if f is not None and f.ndim == 4:
-                self.images[k] = self._fieldAtlas(f)
-        pa, pb = self._parts(self.arrays, seed)
-        self.images['part_a'] = self._image('part_a', pa)
-        self.images['part_b'] = self._image('part_b', pb)
         a = self.arrays
         self.info = {
             'file': os.path.relpath(path, project.folder),
@@ -166,45 +148,8 @@ class GrowthExt:
         img[:n] = arr
         return np.ascontiguousarray(img.reshape(rows, WIDTH, 4), dtype=np.float32)
 
-    @staticmethod
-    def _fieldAtlas(f):
-        """(nz, ny, nx, 4) -> one image with the ny horizontal slices tiled in a grid of
-        cols = ceil(sqrt(ny)) columns (stays under the 1280 px Non-Commercial limit for a
-        7 x 7 m canvas: 108 x 108 cells x 19 slices -> 540 x 432)."""
-        nz, ny, nx = f.shape[:3]
-        cols = int(np.ceil(np.sqrt(ny)))
-        rows = int(np.ceil(ny / cols))
-        img = np.zeros((rows * nz, cols * nx, 4), np.float32)
-        for y in range(ny):
-            tx, ty = y % cols, y // cols
-            img[ty * nz:(ty + 1) * nz, tx * nx:(tx + 1) * nx] = f[:, y]
-        return np.ascontiguousarray(img)
-
-    @staticmethod
-    def _parts(a, seed):
-        """The prototype's v2 particles: N_PARTS specks riding the links (weighted by
-        points), each with a start u, a speed of 4-14 points/s and a small offset (70 % within
-        1.5 cm, the rest 1.5-6 cm). part_a: path start in pts, path length, u0, speed;
-        part_b: offset x y z, seed. Rendered stateless on the GPU (mat_parts.glsl)."""
-        info = a.get('info')
-        if info is None or not len(info):
-            return np.zeros((0, 4), np.float32), np.zeros((0, 4), np.float32)
-        links = info[:, 2] > 0.99                       # weight 1 = link paths
-        st = np.unique(info[links, 0]).astype(np.int64)
-        ln = info[st, 1].astype(np.float64)
-        rng = np.random.default_rng(int(seed) * 7919 + 1)
-        k = rng.choice(len(st), N_PARTS, p=ln / ln.sum())
-        u0 = rng.random(N_PARTS) * ln[k]
-        sp = rng.uniform(4, 14, N_PARTS)
-        sr = np.where(rng.random(N_PARTS) < .7, rng.uniform(0, .015, N_PARTS), rng.uniform(.015, .06, N_PARTS))
-        d = rng.normal(size=(N_PARTS, 3))
-        d /= np.linalg.norm(d, axis=1, keepdims=True)
-        pa = np.stack([st[k], ln[k], u0, sp], axis=1).astype(np.float32)
-        pb = np.concatenate([d * sr[:, None], rng.random((N_PARTS, 1))], axis=1).astype(np.float32)
-        return pa, pb
-
     def _cookTextures(self):
-        for k in TEX + PARTS + FIELD:
+        for k in TEX:
             t = self.ownerComp.op('script_' + k)
             if t is not None:
                 t.cook(force=True)
