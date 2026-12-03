@@ -52,6 +52,8 @@ class GrowthExt:
         self.images = {}
 
     def onInitTD(self):
+        if not self.Bank():                        # a fresh checkout (another Mac): the .npz bank
+            self.BakeBank()                        # is git-ignored, so bake it here first
         self.Load()
 
     # ------------------------------------------------------------ promoted
