@@ -39,7 +39,7 @@ void main() {
         float T = g.z;
         float fr = max(st.x - s, st.y - (T - s));
         float dd = abs(g.w), sa2 = g.w >= 0. ? s : T - s;
-        float dead = dd > 0. ? smoothstep(0., .1, sa2 + max(del, 0.) - dd) : 1.;
+        float dead = dd > 0. ? smoothstep(-.1, 0., sa2 + max(del, 0.) - dd) : 1.;   // 3 Dec: window behind the front (was ahead: the first 10 cm vanished at once)
         dead *= step(1e-5, st.x + st.y);   // off link: hidden
         float ha = st.w - del;
         vis = step(0., fr) * smoothstep(-.02, .05, ha) * smoothstep(.08, .3, st.z) * dead;

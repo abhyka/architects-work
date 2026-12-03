@@ -5,7 +5,7 @@
 #include "feet_common"
 uniform sampler2D sStrandA, sStrandB, sStrandC;
 uniform samplerBuffer uStrands;
-uniform samplerBuffer uStrandOff;  // ox, oz, drag, -: visitor branch base follows its person
+uniform samplerBuffer uStrandOff;  // ox, oz, -, -: visitor branch follows its person (whole branch)
 uniform float uStrandGain;      // strands are single lines among triple-drawn links: lift them
 
 #ifdef TD_VERTEX_SHADER
@@ -24,8 +24,8 @@ void main() {
     if (P.w < K.w) age = -1.;                            // inside a feet ring: hidden
     vec4 O = texelFetch(uStrandOff, int(C.z + .5));
     vec3 qa = PA.xyz, qb = PB.xyz;
-    qa.xz += O.xy * (1. - smoothstep(K.w, K.w + O.z, PA.w));   // base dragged to the person's ring
-    qb.xz += O.xy * (1. - smoothstep(K.w, K.w + O.z, PB.w));
+    qa.xz += O.xy;                                       // 3 Dec: the whole branch moves with its person
+    qb.xz += O.xy;                                       // (was: only the base, fading out over Drag Length)
     vec3 pa = Scatter(qa, C.w, C.z * .37, 0.), pb = Scatter(qb, C.w, C.z * .37, 0.);
     bool eb;
     vec4 cp = LineQuad(pa, pb, eb);                      // 3 Dec: Line Width px quad
