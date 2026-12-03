@@ -23,13 +23,16 @@ void main() {
     vec4 S = texelFetch(uRingA, slot);
     vec4 Q = texelFetch(uRingB, slot);               // variant, g, fade, active
     int seg = int(Q.x + .5) * blk + local;
-    bool e = TDPos().x > .5;
-    vec4 P = e ? texelFetch(sRingB, TexAt(seg), 0) : texelFetch(sRingA, TexAt(seg), 0);
+    vec4 PA = texelFetch(sRingA, TexAt(seg), 0), PB = texelFetch(sRingB, TexAt(seg), 0);
     vec4 C = texelFetch(sRingC, TexAt(seg), 0);      // level, seed, kind, variant
-    vec3 p = Scatter(Place(P.xyz, S), C.x, C.y, C.z);
+    vec3 pa = Scatter(Place(PA.xyz, S), C.x, C.y, C.z), pb = Scatter(Place(PB.xyz, S), C.x, C.y, C.z);
+    bool e;
+    vec4 cp = LineQuad(pa, pb, e);                   // 3 Dec: Line Width px quad (was a GL line)
+    vec4 P = e ? PB : PA;
+    vec3 p = e ? pb : pa;
     float vis, dz;
-    Shade(Q.y - P.w, C.x, C.z, uStrandGain * Q.z, p, oV.col, oV.a, vis, dz);
-    gl_Position = (Q.w < .5 || P.w > 1e8) ? vec4(2., 2., 2., 1.) : TDWorldToProj(vec4(p, 1.));
+    Shade(Q.y - P.w, C.x, C.z, uStrandGain * Q.z / max(uLineW, 1.), p, oV.col, oV.a, vis, dz);
+    gl_Position = (Q.w < .5 || P.w > 1e8) ? vec4(2., 2., 2., 1.) : cp;
 }
 #endif
 
