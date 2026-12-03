@@ -19,7 +19,11 @@ Custom pars (page V9): Network (file, relative to the project folder), Load (pul
 P7: Bank (folder of .npz networks, listed by folder_bank), Bank Index (Network = that file),
 Regrow (pulse: V9StateExt.Regrow), Regrow Every (min, 0 = off; timer_regrow runs only while the
 experience state is idle).
-Promoted: Load(path=None), NextNetwork(), CookTextures(), Info (dict: counts, H, seed), Arrays (numpy arrays).
+Bake Networks (pulse, 3 Dec): runs network_v9.py for the Bank folder's venue (seeds 1-5) with TD's
+own Python, then loads network 0. The .npz files are git-ignored, so every Mac bakes its own; on
+open, an empty Bank folder is baked automatically. The pulse is added by _ensureBakePar (the
+file was last edited without a TD connection).
+Promoted: Load(path=None), NextNetwork(), Bake(seeds), CookTextures(), Info (dict: counts, H, seed), Arrays (numpy arrays).
 """
 
 import json
@@ -37,6 +41,9 @@ class V9Ext:
         self.ownerComp = ownerComp
         self.Arrays = {}
         self.Info = {}
+        self._ensureBakePar()
+        if not self._bankFiles():                  # a fresh checkout (another Mac): bake first
+            self.Bake(load=False)
         try:
             self.Load(cook=False)                  # the Script TOPs can't call the extension yet
             run("op(%r).CookTextures()" % ownerComp.path, delayFrames=1)
@@ -93,6 +100,31 @@ class V9Ext:
         Network par follows it (expression) and parexec_v9 loads it."""
         self.ownerComp.par.Bankindex = int(self.ownerComp.par.Bankindex.eval()) + 1
 
+    def Bake(self, seeds='1-5', load=True):
+        """Bakes the v9 networks of the Bank folder's venue (code/data/networks/v9/<venue>) with
+        network_v9.py, ~0.5 s per network, then shows network 0. Returns True when it worked."""
+        import subprocess
+        import sys
+        folder = self._bankFolder()
+        venue = os.path.basename(folder.rstrip('/'))
+        script = os.path.join(project.folder, 'code', 'python', 'growth', 'network_v9.py')
+        r = subprocess.run([sys.executable, script, '--venue', venue, '--seeds', seeds,
+                            '--out', os.path.dirname(folder.rstrip('/'))],
+                           capture_output=True, text=True, timeout=300, cwd=project.folder)
+        print('[render_v9 Bake]', r.stdout[-1500:], r.stderr[-1500:])
+        if r.returncode != 0:
+            self.Info = {'error': 'bake failed: ' + r.stderr.strip()[-300:]}
+            self._writeInfo()
+            return False
+        fb = self.ownerComp.op('folder_bank')
+        if fb is not None:
+            fb.par.refreshpulse.pulse()
+            fb.cook(force=True)
+        self.ownerComp.par.Bankindex = 0
+        if load:
+            run("op(%r).Load()" % self.ownerComp.path, delayFrames=2)
+        return True
+
     def CookTextures(self):
         for k in NAMES:
             s = self.ownerComp.op('script_' + k)
@@ -115,6 +147,28 @@ class V9Ext:
         scriptOp.copyNumpyArray(img.reshape(rows, w, 4))
 
     # ------------------------------------------------------------ helpers
+
+    def _bankFolder(self):
+        p = getattr(self.ownerComp.par, 'Bank', None)
+        f = p.eval() if p is not None else 'code/data/networks/v9/poc'
+        return f if os.path.isabs(f) else os.path.join(project.folder, f)
+
+    def _bankFiles(self):
+        f = self._bankFolder()
+        return [n for n in os.listdir(f) if n.endswith('.npz')] if os.path.isdir(f) else []
+
+    def _ensureBakePar(self):
+        """Adds the Bake Networks pulse to page V9 and to parexec_v9's list, once."""
+        c = self.ownerComp
+        try:
+            if getattr(c.par, 'Bake', None) is None:
+                page = next((pg for pg in c.customPages if pg.name == 'V9'), None) or c.appendCustomPage('V9')
+                page.appendPulse('Bake', label='Bake Networks')
+            pe = c.op('parexec_v9')
+            if pe is not None and 'Bake' not in pe.par.pars.eval().split():
+                pe.par.pars = (pe.par.pars.eval() + ' Bake').strip()
+        except Exception as e:
+            print('[render_v9] could not add the Bake pulse:', e)
 
     def _writeInfo(self):
         t = self.ownerComp.op('table_info')
