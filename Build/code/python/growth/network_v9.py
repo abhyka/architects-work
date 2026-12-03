@@ -157,7 +157,7 @@ def build_v9(seed, H, nodes=None, keystones=None, settings=None, density=DENSITY
         i, dl = int(Ep[v * 4]), Ep[v * 4 + 2]
         if i >= 0 and dl >= 0:
             md[i] = max(md[i], dl)
-    meta = dict(seed=int(seed), version=9, H=list(H), params={k: S[k] for k in ('nodes', 'branch', 'twigs', 'umbel', 'fscale', 'gens', 'hyl')},
+    meta = dict(seed=int(seed), version=9, H=list(H), params={k: S[k] for k in ('nodes', 'branch', 'twigs', 'umbel', 'fscale', 'gens', 'hyl', 'fill') if k in S},
                 density=density, fixed_keystones=bool(keystones), spread=spread)
     meta['ks_links'] = list(getattr(g, 'ks_links', []))
     return dict(meta=meta, keystones=ks, ks_links=meta['ks_links'], nodes=[list(h) for h in hubs],
@@ -207,6 +207,8 @@ if __name__ == '__main__':
     ap.add_argument('--size', nargs=3, type=float, metavar=('W', 'D', 'HEIGHT'))
     ap.add_argument('--nodes', type=int)
     ap.add_argument('--density', type=float)
+    ap.add_argument('--density-scale', type=float, default=1.0, help='x the density (render_v9 Density, 3 Dec)')
+    ap.add_argument('--fill', type=float, help='nodes placed up to this share of the half size from the centre (render_v9 Fill, 3 Dec; omit = the study, .86 / .82)')
     ap.add_argument('--seed', type=int)
     ap.add_argument('--seeds', default='')
     ap.add_argument('--spread', type=float, help='strands as separate branches (1 = default spread; omit = study bundle)')
@@ -221,11 +223,12 @@ if __name__ == '__main__':
         H, ks, dens, sub, spread, kl = (W / 2, Ht / 2, Dp / 2), None, DENSITY, '', None, False
         name = 'v9_%gx%g_seed%%d.npz' % (W, Dp)
         name = name.replace('%%', '%')
-    dens = a.density or dens
+    dens = (a.density or dens) * a.density_scale
     spread = a.spread if a.spread is not None else spread
     for sd in seeds:
         t0 = time.time()
-        net = build_v9(sd, H, nodes=a.nodes, keystones=ks, density=dens, spread=spread, ks_links=kl)
+        net = build_v9(sd, H, nodes=a.nodes, keystones=ks, density=dens, spread=spread, ks_links=kl,
+                       settings={'fill': a.fill} if a.fill else None)
         path = os.path.join(a.out, sub, (name % (a.venue, sd)) if a.venue else (name % sd))
         save_npz(net, path)
         print('%s  nodes %d  keystones %s  edges %d (keystone links %s)  segs %d  pts %d  %.1fs' % (
