@@ -25,6 +25,8 @@ Each projector has its **own page** on the `output` COMP, its own chain and its 
 
 Each page: **Display**, **Open on Display**, **Close**, **Alignment Grid**; Angled also has **Corner Pin** and the four corners. The test view (floor to scale) is for the laptop screen and recordings only, not a projector.
 
+**Display numbers:** TD numbers displays in its own order, and the Mac's own screen isn't always 0 (on Mac A: 0 = the projector, 1 = the built-in screen). So Display defaults to **-1 = first external display**. With two projectors on one Mac, set the numbers by hand (TD Textport: `[(m.index, m.displayName) for m in monitors]` lists them).
+
 ## 1. Flash the two keystone boards
 
 Same sketch (`firmware/keystone_esp32/keystone_esp32.ino`), one line different:
@@ -58,7 +60,7 @@ Label the boards (K1 / K2) once they are flashed.
 3. Check: `touch/null_out_touch` shows K1 / K2 touched while a hand is on the stone. Keys 1–4
    still work alongside.
 4. Each board has its own 2 s timeout: unplugging one releases only its stone.
-5. Projector (overhead, no mapping): `output` COMP, page **Overhead**: Display = the projector (1 = the first external display), **Open on Display**. A borderless window fills that display with the canvas, black around it, no cursor, nothing of TD visible; you keep editing on the laptop. **Esc** (with the projector window focused) or **Close** closes it. Non-Commercial max 1280 × 1280: the image is scaled up to the projector.
+5. Projector (overhead, no mapping): `output` COMP, page **Overhead**: Display **-1** (default: the first display that isn't the Mac's main screen, i.e. the projector), **Open on Display**. A borderless window fills that display with the canvas, black around it, no cursor, nothing of TD visible; you keep editing on the laptop. **Esc** (with the projector window focused) or **Close** closes it. Non-Commercial max 1280 × 1280: the image is scaled up to the projector.
 
 ## 3. Mac B (interaction zone)
 
@@ -66,7 +68,7 @@ Label the boards (K1 / K2) once they are flashed.
 2. `tracking` COMP: Source **depth** (Kinect), Mount as rigged; capture the empty-room background.
    Keyboard Visitors (q w e r) still work for testing.
 3. `touch` COMP: **Serial off** (no boards on this Mac).
-4. Projector (angled, needs mapping): `output` COMP, page **Angled**: Display = the projector, **Open on Display**. Then:
+4. Projector (angled, needs mapping): `output` COMP, page **Angled**: Display **-1** (the projector), **Open on Display**. Then:
    - **Alignment Grid** on: a frame, a half-size square and a centre cross on top of the image.
    - **Corner Pin** on (same page), and move **Top Left / Top Right / Bottom Left / Bottom Right** (fractions of the image: 0,1 / 1,1 / 0,0 / 1,0 = unchanged) until the frame's corners sit on the real corners of the zone on the floor. The settings save with the file.
    - Alignment Grid off again.
