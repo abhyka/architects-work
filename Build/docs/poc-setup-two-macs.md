@@ -12,7 +12,7 @@ Why no link: on the main canvas *approaching* counts as idle (people in the zone
 and the feet rings don't depend on touches. If the two halves should react to each other later
 (e.g. a touch shown at people's feet), add OSC between the Macs then.
 
-No LEDs for now: firmware `USE_LEDS = false`, `leds` COMP USB Strip off.
+No LEDs for now: firmware `USE_LEDS = false`; the `leds` COMP is removed from `visual.toe` (3 Dec; still in `functionality.toe`).
 
 ## Projector setup (2 Dec)
 
