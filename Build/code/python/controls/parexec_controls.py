@@ -12,3 +12,28 @@ def onPulse(par):
         path, name = row[1].val.split(' ')
         getattr(op(path).par, name).pulse()
     return
+
+
+# Dummy Run (3 Dec, Halim: "a dummy run on the whole project"): simulated visitors and keystone
+# touches drive everything (states, main canvas, feet projection). On: tracking Source -> stub
+# (walkers come in, wander, leave), touch Random on; how many walkers and touches per phase come
+# from table_dummy through timer_dummy -> null_dummy (tracking Walkers / touch Randomrate read it).
+# Off: the real inputs come back as they were (stored on this COMP).
+
+def onValueChange(par, prev):
+    if par.name != 'Dummy':
+        return
+    tr, to, me = op.Tracking, op.Touch, parent()
+    tm = me.op('timer_dummy')
+    if par.eval():
+        me.store('dummy_prev', dict(source=tr.par.Source.eval(), random=to.par.Random.eval()))
+        tr.par.Source = 'stub'
+        to.par.Random = True
+        tm.par.initialize.pulse()
+        run("op(%r).par.start.pulse()" % tm.path, delayFrames=2)
+    else:
+        prevs = me.fetch('dummy_prev', dict(source='depth', random=False))
+        tr.par.Source = prevs['source']
+        to.par.Random = prevs['random']
+        tm.par.initialize.pulse()
+    return

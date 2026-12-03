@@ -149,8 +149,8 @@ class TrackingExt:
                 self.walkers.append({'key': 'w%d' % r.randrange(10 ** 9), 'x': x, 'y': ay + ah,
                                      'target': None, 'stops': r.randint(1, 4), 'wait': 0.0,
                                      'speed': r.uniform(0.5, 1.2), 'leaving': False, 'gone': False})
-        if len(alive) > want and alive:
-            alive[0]['leaving'] = True
+        for w in alive[:max(0, len(alive) - want)]:   # too many: the extra ones head out
+            w['leaving'] = True                       # (3 Dec, Dummy Run: was one at a time)
 
         obs = []
         for w in self.walkers:
