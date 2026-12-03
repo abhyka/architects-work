@@ -1,7 +1,7 @@
 # Organic Connections — TouchDesigner build brief (CLAUDE.md)
 
 > Put this file in the root of the TouchDesigner project folder (next to the `.toe`). Claude Code reads it at the start of every session.
-> Last updated: 28 Nov 2026 (**v9 chosen as the visual**, section 4; active plan `docs/td-port-plan-v9.md`). Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
+> Last updated: 3 Dec 2026 (**polishing stage: working file `polishing.toe`**, control panel `op.Controls`; v9 chosen 28 Nov, plan `docs/td-port-plan-v9.md`). Source of truth for concept and venue details: the project docs `project-state-2026-11-17.md` and `technical-plan-draft.md`, the **A@W Feature List (F1–F6)** and the **Hall 4/5 Placement Blueprint** (drawings 01–07). Data formats: `docs/contracts.md`.
 
 ---
 
@@ -54,7 +54,8 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 ```
 / (project root)
 ├── CLAUDE.md
-├── visual.toe                           # working file from 28 Nov (v9 visual work; copied from functionality.toe)
+├── polishing.toe                        # working file from 3 Dec (polishing stage; saved from visual.toe)
+├── visual.toe                           # v9 visual work 28 Nov - 3 Dec (copied from functionality.toe)
 ├── functionality.toe                    # functionality phase (inputs, LEDs, states); start.toe = earlier look tests
 ├── reference/
 │   └── volumetric-mycelium.html         # web study (v1–v9); **v9 is the chosen visual** (open with #v9)
@@ -84,6 +85,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
+| `controls` (`op.Controls`) | control panel (3 Dec): pages Main canvas / Feet / Projectors / Inputs; every value is **bound** to the real parameter (stored there), pulses forwarded by `parexec_controls` via `table_pulses` | built | — |
 | `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
 | `loop` (`op.Loop`) | F6 loop projection (Source: **v9** live render / v2 live render / movie (the pre-rendered idle loop, later) / noise / off) | v9 live in the output (28 Nov); each renderer only renders while selected (v4 / v5 removed from `visual.toe` 28 Nov) | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track / **Kinect depth** via `freenect_kinect` → `renderselect_kinect_depth` inside the COMP, Mount overhead / front); **Keyboard Visitors** on top of any Source (29 Nov): keys q w e r toggle a person at one of four spots 0.6 m in front of the canvas | stub built; Kinect depth tested at the desk (front, no background yet); webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
