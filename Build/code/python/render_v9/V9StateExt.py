@@ -43,6 +43,10 @@ P7 (29 Nov): Regrow() - every living link dies back (wither), then V9Ext.NextNet
 the next network of the bank, which grows from the keystones. A touch cancels a wither.
 Connect / Reach / Release (29 Nov, Halim): one stone -> halfway toward all others; several held
 together -> a network forms between them, then lights.
+3 Dec (Halim: "the connection shrinks to one side"): a keystone link grown from both stones is
+whole from both ends when they meet (was: whole from one end, so it died back one-sided), stays
+while both stones are held, and when its life ends retracts into both stones (shrink) instead of
+dying back from one root. Reach strands on a shrinking link retract instead of vanishing.
 Promoted: Reset(), Regrow(), Connect(a, b), Reach(a), Release(node), ReleaseKeystone(k), Tick(), Touch(node), TouchKeystone(k), OnCookState(scriptOp).
 """
 
@@ -250,12 +254,13 @@ class V9StateExt:
                 if e['ga'] + e['gb'] >= e['T']:
                     e.pop('spd', None)
                     e.pop('cap', None)
-                    if e.pop('both', None):           # met in the middle: split the length
-                        e['ga'] = e['T'] - e['gb'] if e['gb'] < e['T'] else e['T']
                     e['state'] = 'on'
                     e['age'] = 0.0
                     e['life'] = 0.0
-                    if e['frm'] == e['a']:
+                    if e.pop('both', None):           # met in the middle: whole from both stones
+                        e['ga'] = e['gb'] = e['T']    # (3 Dec: was whole from one side only)
+                        e['mid'] = True               # -> later retracts into both stones
+                    elif e['frm'] == e['a']:
                         e['ga'] = e['T']
                     else:
                         e['gb'] = e['T']
@@ -265,22 +270,33 @@ class V9StateExt:
                 if e['w'] < 0.07:
                     e['state'] = 'shrink'
                 e['age'] += dt
+                if e.get('ks') and e['a'] in self.heldN and e['b'] in self.heldN:
+                    e['age'] = 0.0                # 3 Dec: both stones still held -> stays
+                    e['w'] = max(e['w'], 0.6)
                 if not e['life']:
                     e['life'] = life9 * rr(0.6, 1.4)
                 if e['age'] > e['life']:
-                    e['state'] = 'die'
-                    e['df'] = 0.0
+                    if e.get('mid'):              # grown from both stones: back into both
+                        e['state'] = 'shrink'
+                    else:
+                        e['state'] = 'die'
+                        e['df'] = 0.0
             elif st == 'die':
                 e['df'] += dt * rate * 1.1
                 if e['df'] > e['T'] + e['md'] + 0.3:
                     e.update(state='off', ga=0.0, gb=0.0, w=0.0, wd=0.0, h=0.0, df=0.0, age=0.0, life=0.0)
+                    e.pop('mid', None)
             elif st == 'shrink':
+                if e.get('mid'):                   # each half only needs to reach the middle
+                    e['ga'] = min(e['ga'], e['T'] * 0.5 + 0.06)
+                    e['gb'] = min(e['gb'], e['T'] * 0.5 + 0.06)
                 e['h'] = max(-1.0, e['h'] - dt * 3)
                 if e['h'] <= 0:
                     e['ga'] = max(0.0, e['ga'] - dt * rate * 1.4)
                     e['gb'] = max(0.0, e['gb'] - dt * rate * 1.4)
                     if e['ga'] <= 0 and e['gb'] <= 0:
                         e.update(state='off', w=0.0, age=0.0, life=0.0)
+                        e.pop('mid', None)
         for i, nd in enumerate(self.nodes):
             on = self._nodeOn(i) and (i in self.ks or any(
                 (self.E[k]['a'] == i and self.E[k]['ga'] >= self.E[k]['T'] - 0.01) or
@@ -340,7 +356,9 @@ class V9StateExt:
                     c, t = e.get(cur, 0.0), e[tgt]
                     if c != t:
                         e[cur] = min(t, c + rs) if c < t else max(t, c - rs * 1.5)
-                if e['state'] not in ('on', 'grow', 'die'):
+                if e['state'] == 'shrink':         # 3 Dec: retract with the link (was cut in one frame)
+                    e['rta'] = e['rtb'] = 0.0
+                elif e['state'] == 'off':
                     e['ra'] = e['rb'] = e['rta'] = e['rtb'] = 0.0
         kw = 1.0 - math.exp(-dt / 0.35)            # shown strength follows w over ~.35 s (no pops)
         for e in self.E:
@@ -392,8 +410,10 @@ class V9StateExt:
                 e.update(state='grow', frm=e['a'], gb=0.0, ga=max(0.0, T - df), df=0.0)
         elif st in ('shrink', 'grow'):
             e.update(state='grow', h=max(e['h'], 0.0))
-        if not both and st != 'die':
-            e['frm'] = frm
+        if not both:
+            e.pop('mid', None)
+            if st != 'die':
+                e['frm'] = frm
         if both:
             e['both'] = True
             e.pop('cap', None)
@@ -446,6 +466,7 @@ class V9StateExt:
         to grow, owner = the touched stone). A Connect takes over a reaching link: no cap, no owner."""
         e = self.E[k]
         e.pop('q', None)
+        e.pop('mid', None)
         st = e['state']
         if owner is None:
             e.pop('cap', None)
