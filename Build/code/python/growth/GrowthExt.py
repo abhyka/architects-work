@@ -2,7 +2,7 @@
 
 The NEW growth core (docs/td-port-plan-v2-v4.md, P2): loads one pre-baked network
 (code/data/networks/<venue>/<seed>.npz, written by bake_bank.py) and hands it to the GPU as
-float textures for render_v2's feet zone (3 Dec: the v2 main-canvas renderer and v4 were
+float textures for render_feet (the feet projection) (3 Dec: the v2 main-canvas renderer and v4 were
 removed, so only the strand / ring textures are made; every array stays in the .npz).
 
 Every array of (n, 4) rows becomes a texture 1024 texels wide, one row per 1024 items, item

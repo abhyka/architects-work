@@ -51,7 +51,7 @@ Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 fade),
                    mode_time, scatter, seed, time (s, wraps hourly),
                    hx hy hz (meta_H, container half size), visitors (claimed anchors),
-                   ring_seg ring_dot (feet ring block sizes, for render_v2), fx fy fz (v4 field
+                   ring_seg ring_dot (feet ring block sizes, for render_feet), fx fy fz (v4 field
                    cells), npts (skeleton points, v4 bound particles), life fade_len (birth
                    units: a part of the web fades from age life to life + fade_len)
   null_out_strands (CHOP, 1 sample per strand, strand_pairs order: keystone pairs, then
@@ -62,7 +62,7 @@ Outputs:
   null_out_dust    (CHOP, DUST_SLOTS samples) dust slots for the strands that are grown now
                    (most grown first): start (first main-strand segment in the strand
                    textures), nseg (main-strand segments; stored 3x, so segment j is at
-                   start + 3j), strand (index), active (0/1). Drawn by render_v2 mat_strandparts.
+                   start + 3j), strand (index), active (0/1). Drawn by render_feet mat_strandparts.
 
 Promoted: Tick() (every frame, execute_clock), SetMode(name), FadeNow(), Regrow(), Clock (dict),
 Strands (list), OnCookChop(scriptOp), OnLoad().
@@ -77,8 +77,8 @@ CLOCK_CHANS = ('grow_t', 'max_birth', 'mode', 'mode_time', 'scatter', 'seed', 't
                'hx', 'hy', 'hz', 'visitors', 'ring_seg', 'ring_dot', 'fx', 'fy', 'fz', 'npts',
                'life', 'fade_len')
 TIME_WRAP = 3600.0      # 'time' wraps every hour (keeps float precision for the shaders)
-DUST_SLOTS = 16         # strands that can carry dust at once (render_v2 draws 3000 specks each)
-RING_SLOTS = 12         # feet rings on screen at once (render_v2 mat_rings / mat_ringdots)
+DUST_SLOTS = 16         # strands that can carry dust at once (render_feet draws 3000 specks each)
+RING_SLOTS = 12         # feet rings on screen at once (render_feet mat_rings / mat_ringdots)
 VEL0 = 0.55             # network_gen: metres per birth unit
 
 
