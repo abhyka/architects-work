@@ -23,6 +23,8 @@ def onPulse(par):
         parent.Tracking.ClearDepthBackground()
     elif par.name == 'Capturecorner':          # Calibrate page (3 Dec)
         parent.Tracking.CaptureCorner()
+    elif par.name == 'Autocalib':
+        parent.Tracking.AutoCalibrate()
     elif par.name == 'Clearcalib':
         parent.Tracking.ClearCalibration()
     elif par.name == 'Capturebg':

@@ -39,6 +39,9 @@ the biggest blob). After all four, the camera's raw floor position (sideways m, 
 to the floor through a homography (4-point perspective map), so the ring lands under the feet
 wherever the projector and camera stand. Saved to config/tracking_calibration.json (room-
 specific, like the background). Use Calibration off = the old Mount / Flip mapping.
+Auto Calibrate (3 Dec, for one person alone): the ring walks the four corners by itself; at
+each, stand still on it for STILL_S s (after you moved MOVE_M away from the last corner) and it
+captures, then moves on. Pressing Capture Corner at the laptop measured the laptop spot.
 
 Keyboard (any Source, for testing): keys in Keys (default q w e r) toggle a person standing at
 one of evenly spread spots, Keyboard Distance m in front of the canvas edge.
@@ -85,6 +88,7 @@ class TrackingExt:
         if not hasattr(self, 'calib'):
             self.calib = self._loadCalibration()     # {'raw': [[rx, ry] x4 or None], 'H': 3x3 or None}
         self._cap = None                             # capturing a corner: {'i', 'until', 'pts'}
+        self._auto = None                            # Auto Calibrate: {'i', 't0', 'hist', 'last'}
         self._write()
 
     @property
@@ -242,6 +246,8 @@ class TrackingExt:
         return [(ax + i, ay + i), (ax + aw - i, ay + i), (ax + i, ay + ah - i), (ax + aw - i, ay + ah - i)]
 
     def _showCorner(self):
+        if self._auto is not None:
+            return self._auto['i']
         p = self.ownerComp.par
         if not hasattr(p, 'Showcorner'):
             return None
@@ -256,9 +262,47 @@ class TrackingExt:
         self._cap = {'i': c, 'until': self.time + self.CAPTURE_S, 'pts': []}
         self._showStatus()
 
+    STILL_S = 2.0           # s: Auto Calibrate captures after standing this still ...
+    STILL_M = 0.06          # m: ... (every raw sample within this of the median)
+    MOVE_M = 0.3            # m: and only after moving this far from the previous corner
+    WALK_S = 2.0            # s: time to walk to a new ring before stillness counts
+
+    def AutoCalibrate(self):
+        """Start the hands-free walk over the four corners (new calibration)."""
+        self.calib = {'raw': [None] * 4, 'H': None}
+        self._cap = None
+        self._auto = {'i': 0, 't0': self.time, 'hist': [], 'last': None}
+        self._showStatus()
+
+    def _autoStep(self, raw):
+        a = self._auto
+        if raw is None or self.time - a['t0'] < self.WALK_S:
+            a['hist'] = []
+            return
+        if a['last'] is not None and math.hypot(raw[0] - a['last'][0], raw[1] - a['last'][1]) < self.MOVE_M:
+            a['hist'] = []                           # still at the previous corner
+            return
+        a['hist'].append((self.time, raw))
+        a['hist'] = [h for h in a['hist'] if self.time - h[0] <= self.STILL_S]
+        pts = np.array([h[1] for h in a['hist']], np.float64)
+        med = np.median(pts, axis=0)
+        if np.max(np.hypot(*(pts - med).T)) > self.STILL_M:
+            a['hist'] = [h for h in a['hist'] if math.hypot(h[1][0] - med[0], h[1][1] - med[1]) <= self.STILL_M][-1:]
+            return
+        if self.time - a['hist'][0][0] < self.STILL_S - 0.1:
+            return
+        self.calib['raw'][a['i']] = [float(med[0]), float(med[1])]
+        a.update(i=a['i'] + 1, t0=self.time, hist=[], last=(float(med[0]), float(med[1])))
+        if a['i'] >= 4:
+            self._auto = None
+            self.calib['H'] = self._homography(self.calib['raw'], self.CalibTargets())
+            self._saveCalibration()
+        self._showStatus()
+
     def ClearCalibration(self):
         self.calib = {'raw': [None] * 4, 'H': None}
         self._cap = None
+        self._auto = None
         try:
             os.remove(self._calibPath())
         except OSError:
@@ -275,6 +319,8 @@ class TrackingExt:
     def CalibStatus(self):
         if self._cap is not None:
             return 'capturing corner %d...' % (self._cap['i'] + 1)
+        if self._auto is not None:
+            return 'auto: stand still on ring %d' % (self._auto['i'] + 1)
         got = [str(i + 1) for i, r in enumerate(self.calib['raw']) if r is not None]
         if self.calib.get('H') is not None:
             return 'calibrated (corners %s)' % ' '.join(got)
@@ -431,7 +477,11 @@ class TrackingExt:
         if self._cap is not None:                    # calibration: the biggest blob's raw position
             big = max(blobs, key=lambda b: b['size']) if blobs else None
             self._captureStep(self._raw(big) if big else None)
-        H = self.calib.get('H') if getattr(p, 'Usecalib', None) is not None and p.Usecalib.eval() else None
+        if self._auto is not None:
+            big = max(blobs, key=lambda b: b['size']) if blobs else None
+            self._autoStep(self._raw(big) if big else None)
+        H = None if self._auto is not None else self.calib.get('H')
+        H = H if getattr(p, 'Usecalib', None) is not None and p.Usecalib.eval() else None
         pts = []
         for b in blobs:
             u, v = b['u'], b['v']
