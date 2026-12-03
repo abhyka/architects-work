@@ -14,9 +14,16 @@ and the feet rings don't depend on touches. If the two halves should react to ea
 
 No LEDs for now: firmware `USE_LEDS = false`; the `leds` COMP is removed from `visual.toe` (3 Dec; still in `functionality.toe`).
 
-## Projector setup (2 Dec)
+## Projector setup (2 Dec, split 3 Dec)
 
-Both Macs use the same **Projector** page on the `output` COMP (`switch_projector` → grid overlay → `cornerpin_projector` → `container_projector` → `window_projector`): which image, which display, open / close, an alignment grid and a corner pin. The overhead projector needs no corner pin; the angled one does.
+Each projector has its **own page** on the `output` COMP, its own chain and its own window, so both can be set up (and even open) at the same time:
+
+| Page | Shows | Chain | Mapping |
+|---|---|---|---|
+| **Overhead** (Mac A) | main canvas (`null_out_main_canvas`) | `select_overhead` → grid → `null_overhead` → `container_overhead` → `window_overhead` | none (straight down) |
+| **Angled** (Mac B) | interaction zone (`null_out_tracked_area`) | `select_angled` → grid → `cornerpin_angled` → `null_angled` → `container_angled` → `window_angled` | Corner Pin |
+
+Each page: **Display**, **Open on Display**, **Close**, **Alignment Grid**; Angled also has **Corner Pin** and the four corners. The test view (floor to scale) is for the laptop screen and recordings only, not a projector.
 
 ## 1. Flash the two keystone boards
 
@@ -51,7 +58,7 @@ Label the boards (K1 / K2) once they are flashed.
 3. Check: `touch/null_out_touch` shows K1 / K2 touched while a hand is on the stone. Keys 1–4
    still work alongside.
 4. Each board has its own 2 s timeout: unplugging one releases only its stone.
-5. Projector (overhead, no mapping): `output` COMP, page **Projector**: Show = Main canvas, Display = the projector (1 = the first external display), **Open on Display**. A borderless window fills that display with the canvas, black around it, no cursor, nothing of TD visible; you keep editing on the laptop. **Esc** (with the projector window focused) or **Close** closes it. Non-Commercial max 1280 × 1280: the image is scaled up to the projector.
+5. Projector (overhead, no mapping): `output` COMP, page **Overhead**: Display = the projector (1 = the first external display), **Open on Display**. A borderless window fills that display with the canvas, black around it, no cursor, nothing of TD visible; you keep editing on the laptop. **Esc** (with the projector window focused) or **Close** closes it. Non-Commercial max 1280 × 1280: the image is scaled up to the projector.
 
 ## 3. Mac B (interaction zone)
 
@@ -59,9 +66,9 @@ Label the boards (K1 / K2) once they are flashed.
 2. `tracking` COMP: Source **depth** (Kinect), Mount as rigged; capture the empty-room background.
    Keyboard Visitors (q w e r) still work for testing.
 3. `touch` COMP: **Serial off** (no boards on this Mac).
-4. Projector (angled, needs mapping): `output` COMP, page **Projector**: Show = Interaction zone, Display = the projector, **Open on Display**. Then:
+4. Projector (angled, needs mapping): `output` COMP, page **Angled**: Display = the projector, **Open on Display**. Then:
    - **Alignment Grid** on: a frame, a half-size square and a centre cross on top of the image.
-   - **Corner Pin** on, and move **Top Left / Top Right / Bottom Left / Bottom Right** (fractions of the image: 0,1 / 1,1 / 0,0 / 1,0 = unchanged) until the frame's corners sit on the real corners of the zone on the floor. The settings save with the file.
+   - **Corner Pin** on (same page), and move **Top Left / Top Right / Bottom Left / Bottom Right** (fractions of the image: 0,1 / 1,1 / 0,0 / 1,0 = unchanged) until the frame's corners sit on the real corners of the zone on the floor. The settings save with the file.
    - Alignment Grid off again.
 5. The main canvas still renders on this Mac too; switch `loop` Source to **off** there to save
    GPU if needed.
