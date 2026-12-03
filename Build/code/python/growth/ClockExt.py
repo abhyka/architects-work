@@ -38,6 +38,14 @@ removed on 25 Nov 2026 (Halim: they don't work for our case; see docs/decisions.
    from the ring (the old one fades). A person who leaves: their ring fades where they
    were. null_out_rings_a / _b (RING_SLOTS samples, newest first): x y z angle / variant g
    fade active.
+   3 Dec (Halim: "remove the circles around the feet; branches from your position toward the
+   canvas, constantly"): with Feet Rings off (default) there are no rings. Each person claims
+   the Branches nearest grid points (not taken by someone nearer), every frame, with only
+   Follow Margin of hysteresis. Each claimed strand's base sits exactly at the person (offset
+   person - grid point, faded out over Drag Length along it) and it LOOPS: grows from the
+   person at Visitor Speed up to Reach x its length, fades out over Loop Fade s, starts again
+   from 0, the person's branches staggered over the loop, so new branches keep leaving the
+   person toward the canvas while they stand there. Unclaimed: fades where it is (Fade Time).
 
 Outputs:
   null_out_clock   (CHOP, 1 sample)  grow_t, max_birth, mode (0 grow 1 hold 2 fade),
@@ -309,6 +317,11 @@ class ClockExt:
         fade_out = dt / max(float(p.Fadetime.eval()), 0.05)
         ring_y = 0.8 * float(H[1])
 
+        if not (hasattr(p, 'Ringson') and p.Ringson.eval()):
+            self._streamClocks(dt, p, vis, anchors, present, up, fade_out)
+            self._ring_y = ring_y
+            return
+
         # feet rings: one per person, gliding after them
         for pid, (X, Z) in present.items():
             k = self.claims[pid]
@@ -360,6 +373,72 @@ class ClockExt:
             s['gb'] = -1.0
             s['strength'] = g / s['T'] if s['T'] > 0 else 0.0
         self._ring_y = ring_y
+
+    def _streamClocks(self, dt, p, vis, anchors, present, up, fade_out):
+        """No rings (3 Dec): each person owns their nearest grid strands, bases at the person,
+        each strand growing and fading in a loop, staggered, so branches keep streaming from
+        the person toward the canvas."""
+        nb = max(1, int(p.Branches.eval())) if hasattr(p, 'Branches') else 3
+        reach = float(p.Reach.eval()) if hasattr(p, 'Reach') else 1.0
+        loopfade = max(float(p.Loopfade.eval()), 0.05) if hasattr(p, 'Loopfade') else 1.0
+        margin = float(p.Followmargin.eval())
+        self.people = {}                                     # no rings
+        # who owns which strand: nearest people first, each takes its nb nearest free points
+        prev = getattr(self, '_owned', {})                   # strand k -> person id (last frame)
+        cand = []
+        for pid, (X, Z) in present.items():
+            for k in range(len(vis)):
+                d = math.hypot(float(anchors[k][0]) - X, float(anchors[k][2]) - Z)
+                if prev.get(k) == pid:
+                    d -= margin                              # keep what you have unless clearly worse
+                cand.append((d, pid, k))
+        cand.sort()
+        owned, count = {}, {}
+        for d, pid, k in cand:
+            if k in owned or count.get(pid, 0) >= nb:
+                continue
+            owned[k] = pid
+            count[pid] = count.get(pid, 0) + 1
+        self._owned = owned
+        self.claims = {pid: k for k, pid in owned.items()}
+        for k, i in enumerate(vis):
+            s = self.strands[i]
+            T = s['T']
+            g = max(s['ga'], 0.0)
+            pid = owned.get(k)
+            s['hide'] = 0.0
+            if pid is not None:
+                X, Z = present[pid]
+                s['ox'], s['oz'] = X - float(anchors[k][0]), Z - float(anchors[k][2])
+                if s.get('loop') is None:                    # newly claimed: join the stagger
+                    mine = sorted(kk for kk, q in owned.items() if q == pid)
+                    j = mine.index(k) if k in mine else 0
+                    s['loop'] = 'wait'
+                    s['wait'] = j * (reach * T / max(up, 1e-3) + loopfade) / max(len(mine), 1)
+                    if g <= 0:
+                        s['fade'] = 1.0
+                if s['loop'] == 'wait':
+                    s['wait'] -= dt
+                    if s['wait'] <= 0:
+                        s['loop'], g, s['fade'] = 'grow', 0.0, 1.0
+                elif s['loop'] == 'grow':
+                    s['fade'] = min(1.0, s['fade'] + dt * 4.0)
+                    g = min(reach * T, g + up * dt)
+                    if g >= reach * T - 1e-6:
+                        s['loop'] = 'fade'
+                elif s['loop'] == 'fade':
+                    s['fade'] -= dt / loopfade
+                    if s['fade'] <= 0:
+                        s['loop'], g, s['fade'] = 'grow', 0.0, 0.0
+            else:
+                s['loop'] = None
+                if g > 0:
+                    s['fade'] -= fade_out                    # left: fade where it is
+                    if s['fade'] <= 0:
+                        g, s['fade'], s['ox'], s['oz'] = 0.0, 1.0, 0.0, 0.0
+            s['ga'] = g if g > 0 else -1.0
+            s['gb'] = -1.0
+            s['strength'] = g / T if T > 0 else 0.0
 
     def _exitAngle(self, k, anchors):
         """Ring angle so its front (local -z) points where visitor strand k leaves a ring of
