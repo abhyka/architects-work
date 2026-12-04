@@ -249,8 +249,12 @@ class V9StateExt:
                     e['gb'] += gr
                 elif e['frm'] == e['a']:
                     e['ga'] = e['ga'] + gr if cap is None else min(cap, e['ga'] + gr)
+                    if e.get('rch') is not None:   # 4 Dec: reaching from a while b's half (left
+                        e['gb'] = max(0.0, e['gb'] - dt * rate * 1.4)   # by a released b) keeps shrinking
                 else:
                     e['gb'] = e['gb'] + gr if cap is None else min(cap, e['gb'] + gr)
+                    if e.get('rch') is not None:
+                        e['ga'] = max(0.0, e['ga'] - dt * rate * 1.4)
                 if e['ga'] + e['gb'] >= e['T']:
                     e.pop('spd', None)
                     e.pop('cap', None)
