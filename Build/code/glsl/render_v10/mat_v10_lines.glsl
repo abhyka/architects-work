@@ -7,7 +7,7 @@
 // for this corner's end of the segment. The per-frame state comes from V10Ext through CHOPs on the
 // MAT's Arrays page (one sample = one array element); scalars are packed in uG[] (names below).
 // Left out (options off in the study's defaults): gradient light, coloured flow light (lights are white).
-uniform sampler2D sP0, sP1, sD0, sD1, sDA, sG;   // start xyz w0 / end xyz w1 / dist start / dist end / dist at attach / clock u0 u1 kind+2rnd
+uniform sampler2D sP0, sP1, sD0, sD1, sDA, sG;   // start xyz w0 / end xyz w1 / dist start / dist end / dist at attach / clock u0 u1 2kind+rnd
 uniform vec4 uL[18];         // lights: xyz, intensity (0-9 idle, 10-13 stones, 14-17 visitors)
 uniform vec4 uRip0[8];       // ripples: origin xyz, age s
 uniform float uRipA[8];      // ripple strength (0 = unused)
@@ -105,7 +105,7 @@ void main(){
   vec4 g4 = texelFetch(sG, tc, 0);
   float wt = endB ? B.w : A.w;
   float kind = g4.w >= 2. ? 1. : 0.;
-  float rnd = (g4.w - kind * 2.) * .5;
+  float rnd = g4.w - kind * 2.;              // packed as 2 x kind + rnd (rnd < 1)
   vec3 gro = vec3(g4.x, endB ? g4.z : g4.y, kind);
   vec4 dat = kind > .5 ? texelFetch(sDA, tc, 0) : dist;
 

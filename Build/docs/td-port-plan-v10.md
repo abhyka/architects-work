@@ -55,7 +55,7 @@ Source: the browser study `reference/mycelium-3d.html` at commit dc4ef55 (growth
 | `seg_d0` | network distance to K1–K4 at start |
 | `seg_d1` | network distance to K1–K4 at end |
 | `seg_da` | distance where a hypha hangs off its strand (mains: unused; the shader uses d0 / d1) |
-| `seg_g` | growth clock, u at start, u at end, kind + 2 × rnd |
+| `seg_g` | growth clock, u at start, u at end, 2 × kind + rnd |
 
 ### State CHOPs → MAT uniforms (names as in the study)
 

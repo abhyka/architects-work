@@ -8,7 +8,7 @@ with its defaults (Halim, 8 Dec). Two jobs:
      seg_p0  start x y z, weight     seg_d0  network distance to K1-K4 at the start
      seg_p1  end x y z, weight       seg_d1  network distance to K1-K4 at the end
      seg_da  distance where a hypha hangs off its strand
-     seg_g   growth clock, u at start, u at end, kind + 2 x rnd
+     seg_g   growth clock, u at start, u at end, 2 x kind + rnd
      spores  x y z rnd (2200, the study's mulberry32(99) list)
    RGBA32F, 1024 wide, texel i = segment i. Bake (pulse) runs network_v10.generate() in TD's Python
    (~3.5 s) for the Seed / Connections / Hyphae / Bottom branches pars, saves and loads it.
@@ -85,7 +85,7 @@ class V10Ext:
         A['seg_d0'] = D[0::2]
         A['seg_d1'] = D[1::2]
         A['seg_da'] = DA[0::2]
-        A['seg_g'] = np.column_stack([G[0::2, 0], G[0::2, 1], G[1::2, 1], G[0::2, 2] + 2 * R[0::2]])
+        A['seg_g'] = np.column_stack([G[0::2, 0], G[0::2, 1], G[1::2, 1], 2 * G[0::2, 2] + R[0::2]])
         A['spores'] = self._spores()
         self.Arrays = A
         self.pairD = [float(x) for x in d['pairD']]
