@@ -121,6 +121,7 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Look:**
     - Bloom = the study's UnrealBloom from TD nodes (8 Dec): half resolution, luminance > .35, 5 levels each half the size (Level TOP + Gaussian Blur sizes 4 / 8 / 11 / 14 / 18), weights .72 / .66 / .6 / .54 / .48 × Glow, added onto the render. Replaced a Bloom TOP, which gave no glow around small bright points (growing heads).
     - Line width .67 px at 1280 = the study's 1 px at 1920.
+    - Orbit view (8 Dec): `cam_orbit` circling (0, .3, 0) like the study's auto-rotating orbit camera, canvas outline `geo_frame`; Look page View / Orbit speed / distance / height.
     - The study's output step, linear → sRGB, as a lookup ramp (pattern + expression CHOP → Lookup TOP), within .0016 of the exact curve. A plain gamma 2.2 was tried first and lifted the darkest lines 2× too much.
     - Spores (`geo_spores`).
     - Keystone rings (`geo_rings`, Circle SOP instanced from the stones CHOP).

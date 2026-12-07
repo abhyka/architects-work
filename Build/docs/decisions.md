@@ -725,3 +725,12 @@
       3. Five levels, each half the size of the one before (Level TOP at half resolution, smooth sampling) with a Gaussian Blur. Sizes 4 / 8 / 11 / 14 / 18 match the study's kernels 3–11 at its mip sizes, scaled from 1920 to 1280 (TD's Gaussian has a spread of 0.214 × size).
       4. Weights .72 / .66 / .6 / .54 / .48 (the study's bloom factors with radius .35) × Glow (.45 = the study's strength), added onto the render.
   - **Checked:** at T = 40 the heads have the same small round glow at the tip as the study's. Brightness levels match (99th percentile 88 vs study 86). The held-stone glow, untuned: K1 239, 200, 146, 86, 53, 36, 26, 20, 12, 7, 4 vs study 217, 200, 148, 98, 62, 42, 31, 24, 14, 10, 6. This supersedes the S-curve / threshold tweak (the old `bloom_glow` is removed).
+- **Orbit view in TD (8 Dec, Halim: "add the orbit view"):**
+  - **What:** the study's orbit view, which the port had left out. Look page: **View** (Projector (top) / Orbit, default top), **Orbit speed** (.25 = the study's auto-rotate, one turn in 240 s), **Orbit distance** (4.94 m), **Orbit height** (25.2°). The same four are on the controls panel (Main canvas v10, after View drift), bound.
+  - **How (TD nodes):**
+    - `const_orbit` → `speed_orbit` turns the speed into an angle.
+    - `cam_orbit` (38° vertical, as the study's) looks at `orbit_target` (0, .3, 0), placed by expressions on that angle. It starts at the study's position (2.9, 2.4, 3.4) and turns the same way.
+    - `geo_frame` draws the canvas outline on the floor (wireframe rectangle, 0x161616 additive), only in the orbit view.
+    - The Render TOP's camera follows View.
+  - **Left out:** dragging to orbit with the mouse (the output is a projector image).
+  - **Checked:** at the same clock and the same orbit position, TD and the study show the same picture: angle, size, outline, strands hanging under the stones. View switches from the panel. No errors.
