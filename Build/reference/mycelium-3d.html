@@ -55,7 +55,9 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <button id="sFlow">Flow</button>
     </div>
     <div id="flowRows" style="display:none">
-      <div class="row">Separation<input id="fsep" type="range" min="4" max="40" step="1" value="12"><span></span></div>
+      <div class="row">Particles (k)<input id="pcount" type="range" min="2" max="40" step="1" value="14"><span></span></div>
+      <div class="row">Speed (cm/s)<input id="pspeed" type="range" min="1" max="40" step="0.5" value="7"><span></span></div>
+      <div class="row">Trail (cm)<input id="ptrail" type="range" min="0.3" max="10" step="0.1" value="2.2"><span></span></div>
       <div class="row">Swirl<input id="swirl" type="range" min="0" max="1.5" step="0.05" value="0.3"><span></span></div>
     </div>
     <div id="dashRows" style="display:none">
@@ -412,12 +414,11 @@ function makeDashes(geo, field, spacing, dlen) {
   g.setAttribute('rnd', new THREE.Float32BufferAttribute(oR, 1));
   return g;
 }
-// Flow: the network becomes a vector field and the lines are streamlines traced through it.
-// 1. every strand segment writes its direction (sign-aligned per cell), strength, height and network
-//    distances into a 3D grid (3 cm across, 10 cm high); 2. one aligned 3x3 blur in x / z; 3. seeds are
-//    points on the strong strands; each streamline is traced both ways (trilinear field + a little swirl
-//    noise) until the field fades, keeping at least Separation from every line drawn so far.
-function makeFlow(geo, dsep, swirl, seedN) {
+// Flow: the network becomes a vector field and a field of particles drifts through it.
+// Every strand segment writes its direction (sign-aligned per cell), strength, height and network
+// distances into a 3D grid (3 cm across, 10 cm high), then one aligned 3x3 blur in x / z; seeds are
+// points on the strong strands (where particles are born).
+function makeField(geo) {
   const P = geo.attributes.position.array, Dd = geo.attributes.dist.array, W = geo.attributes.wt.array;
   const cs = .03, ch = .1, X0 = -2.06, Z0 = -1.33, NX = Math.ceil(4.12 / cs), NZ = Math.ceil(2.66 / cs), NY = Math.ceil((VH + .1) / ch);
   const NC = NX * NY * NZ, V = new Float32Array(NC * 3), Wc = new Float32Array(NC), Yc = new Float32Array(NC), Dc = new Float32Array(NC * 4);
@@ -473,56 +474,63 @@ function makeFlow(geo, dsep, swirl, seedN) {
     for (let q = 0; q < 4; q++) d[q] /= yw;
     return {v: [vx / l, vy / l, vz / l], w, y: y / yw, d};
   };
-  // occupancy for the separation test
-  const occ = new Map(), oc = dsep;
-  const okey = (x, y, z) => Math.floor(x / oc) + ',' + Math.floor(y / .1) + ',' + Math.floor(z / oc);
-  const near = (p, lim) => { const ix = Math.floor(p[0] / oc), iy = Math.floor(p[1] / .1), iz = Math.floor(p[2] / oc);
-    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
-      const L = occ.get((ix + a) + ',' + (iy + b) + ',' + (iz + c)); if (!L) continue;
-      for (const q of L) if ((q[0] - p[0]) ** 2 + (q[1] - p[1]) ** 2 + (q[2] - p[2]) ** 2 < lim * lim) return true; }
-    return false; };
-  const mark = pts => { for (const p of pts) { const k = okey(...p); let L = occ.get(k); if (!L) occ.set(k, L = []); L.push(p); } };
-  const oP = [], oD = [], oW = [], oR = [], r = mulberry32(seed + 5), step = .008;
-  for (let i = seeds.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [seeds[i], seeds[j]] = [seeds[j], seeds[i]]; }
-  let lines = 0;
-  for (const s0 of seeds.slice(0, seedN)) {
-    if (near(s0, dsep)) continue;
-    const st = sample(s0, [1, 0, 0]); if (!st || st.w < .25) continue;
-    const half = dir0 => {                  // trace one way from the seed
-      const out = []; let p = s0.slice(), dir = dir0, L = 0;
-      while (L < 2.5) {
-        const a = sample(p, dir); if (!a || a.w < .12) break;
-        const nz = sw(p[0] * 3, p[1] * 3, p[2] * 3);
-        dir = norm(add(add(mul(a.v, 1), mul(nz, swirl)), mul(dir, .5)));
-        const q = add(p, mul(dir, step)); q[1] = q[1] + (a.y - q[1]) * .08;   // stay at the strand's height
-        if (near(q, dsep * .5) && L > dsep) break;
-        out.push({p: q, w: a.w, d: a.d}); p = q; L += step;
-      }
-      return out;
-    };
-    const f = half(st.v), b = half(mul(st.v, -1));
-    const pts = [...b.reverse(), {p: s0, w: st.w, d: st.d}, ...f];
-    if (pts.length < 8) continue;
-    mark(pts.map(o => o.p)); lines++;
-    const rr = r(), N = pts.length;
-    for (let i = 1; i < N; i++) {
-      const A = pts[i - 1], B = pts[i], ta = Math.min(1, Math.min(i - 1, N - i) / 25), tb = Math.min(1, Math.min(i, N - 1 - i) / 25);
-      oP.push(...A.p, ...B.p); oD.push(...A.d, ...B.d);
-      oW.push(Math.min(1, A.w) * .8 * ta, Math.min(1, B.w) * .8 * tb); oR.push(rr, rr);   // tapered ends
-    }
-  }
+  return {sample, seeds, sw};
+}
+// particles: each drifts along the field at Speed, drawn as a short streak (its Trail behind it), fades
+// in and out over its life (4-10 s) and is reborn on a random strong strand when the field runs out
+const PT = {n: 0, pos: null, dir: null, age: null, life: null, rnd: null, geo: null, field: null};
+function initParticles(field, n) {
+  PT.field = field; PT.n = n;
+  PT.pos = new Float32Array(n * 3); PT.dir = new Float32Array(n * 3); PT.age = new Float32Array(n); PT.life = new Float32Array(n); PT.rnd = new Float32Array(n);
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(oP, 3));
-  g.setAttribute('dist', new THREE.Float32BufferAttribute(oD, 4));
-  g.setAttribute('wt', new THREE.Float32BufferAttribute(oW, 1));
-  g.setAttribute('rnd', new THREE.Float32BufferAttribute(oR, 1));
-  g.userData.lines = lines;
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  g.setAttribute('dist', new THREE.BufferAttribute(new Float32Array(n * 8), 4));
+  g.setAttribute('wt', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  g.setAttribute('rnd', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  PT.geo = g;
+  for (let i = 0; i < n; i++) { spawn(i); PT.age[i] = Math.random() * PT.life[i]; }   // start spread over their lives
   return g;
+}
+function spawn(i) {
+  const sd = PT.field.seeds, s0 = sd[Math.floor(Math.random() * sd.length)], j = .015;
+  PT.pos[i * 3] = s0[0] + (Math.random() - .5) * j; PT.pos[i * 3 + 1] = s0[1] + (Math.random() - .5) * j; PT.pos[i * 3 + 2] = s0[2] + (Math.random() - .5) * j;
+  const a = PT.field.sample([PT.pos[i * 3], PT.pos[i * 3 + 1], PT.pos[i * 3 + 2]], [1, 0, 0]);
+  const v = a ? a.v : [1, 0, 0], sg = Math.random() < .5 ? -1 : 1;       // either way along the strand
+  PT.dir[i * 3] = v[0] * sg; PT.dir[i * 3 + 1] = v[1] * sg; PT.dir[i * 3 + 2] = v[2] * sg;
+  PT.age[i] = 0; PT.life[i] = 4 + Math.random() * 6; PT.rnd[i] = Math.random();
+}
+let ptFrame = 0;
+function updateParticles(dt) {
+  if (!PT.geo) return;
+  const speed = +$('pspeed').value / 100, trail = +$('ptrail').value / 100, swirl = +$('swirl').value, f = PT.field;
+  const P = PT.geo.attributes.position.array, Dd = PT.geo.attributes.dist.array, W = PT.geo.attributes.wt.array, R = PT.geo.attributes.rnd.array;
+  ptFrame++;
+  for (let i = 0; i < PT.n; i++) {
+    const o = i * 3, p = [PT.pos[o], PT.pos[o + 1], PT.pos[o + 2]], dir = [PT.dir[o], PT.dir[o + 1], PT.dir[o + 2]];
+    PT.age[i] += dt;
+    const a = f.sample(p, dir);
+    if (!a || a.w < .1 || PT.age[i] > PT.life[i]) { spawn(i); W[i * 2] = W[i * 2 + 1] = 0; continue; }
+    let nz = [0, 0, 0];
+    if (swirl > 0 && (i + ptFrame) % 3 === 0) nz = f.sw(p[0] * 3, p[1] * 3 + PT.rnd[i], p[2] * 3);   // noise every 3rd frame per particle
+    const d = norm(add(add(a.v, mul(nz, swirl)), mul(dir, 2.5)));
+    const sp = speed * (.6 + .8 * PT.rnd[i]);
+    p[0] += d[0] * sp * dt; p[2] += d[2] * sp * dt; p[1] += d[1] * sp * dt + (a.y - p[1]) * Math.min(1, dt * 2);
+    PT.pos[o] = p[0]; PT.pos[o + 1] = p[1]; PT.pos[o + 2] = p[2]; PT.dir[o] = d[0]; PT.dir[o + 1] = d[1]; PT.dir[o + 2] = d[2];
+    const tl = trail * (.6 + .8 * PT.rnd[i]);
+    P[i * 6] = p[0] - d[0] * tl; P[i * 6 + 1] = p[1] - d[1] * tl; P[i * 6 + 2] = p[2] - d[2] * tl;
+    P[i * 6 + 3] = p[0]; P[i * 6 + 4] = p[1]; P[i * 6 + 5] = p[2];
+    for (let q = 0; q < 4; q++) { Dd[i * 8 + q] = a.d[q]; Dd[i * 8 + 4 + q] = a.d[q]; }
+    const t = PT.age[i] / PT.life[i], fade = Math.min(1, t * 5) * Math.min(1, (1 - t) * 4), w = Math.min(1, a.w) * .95 * fade;
+    W[i * 2] = w * .15; W[i * 2 + 1] = w;                                   // the head is bright, the tail fades out
+    R[i * 2] = R[i * 2 + 1] = PT.rnd[i];
+  }
+  for (const k of ['position', 'dist', 'wt', 'rnd']) PT.geo.attributes[k].needsUpdate = true;
 }
 function applyStyle() {
   if (lines) { scene.remove(lines); if (lines.geometry !== netInfo.geo) lines.geometry.dispose(); }
+  if (style !== 'flow') PT.geo = null;
   const geo = style === 'lines' ? netInfo.geo
-    : style === 'flow' ? makeFlow(netInfo.geo, +$('fsep').value / 1000, +$('swirl').value, 6000)
+    : style === 'flow' ? initParticles(makeField(netInfo.geo), +$('pcount').value * 1000)
     : makeDashes(netInfo.geo, style === 'field', +$('dsp').value / 1000, +$('dlen').value / 1000);
   lines = new THREE.LineSegments(geo, lineMat);
   lines.frustumCulled = false;
@@ -539,7 +547,7 @@ function build() {
   netInfo = generate(seed, +$('dens').value, +$('conn').value);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
-  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${style === 'flow' ? lines.geometry.userData.lines + ' streamlines, ' : ''}${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'flow' ? 'segments' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
+  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
 const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN * 3), dr = new Float32Array(dustN);
@@ -645,12 +653,12 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'fsep', 'swirl'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
 ['sLines', 'sDash', 'sField', 'sFlow'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow'][i]; build(); });
-['dlen', 'dsp', 'fsep', 'swirl'].forEach(id => $(id).addEventListener('change', build));
+['dlen', 'dsp', 'pcount'].forEach(id => $(id).addEventListener('change', build));
 if (['#dashes', '#field', '#flow'].includes(location.hash)) style = location.hash.slice(1);
 $('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
 $('demo').onclick = () => setDemo(!demoOn);
@@ -724,6 +732,7 @@ function tick(now, manual) {
   const nH = S.held.filter(h => h).length, act = Math.max(...S.hold, ...S.pairS);
   $('state').textContent = (nH >= 2 ? 'network' : nH === 1 ? 'interacting' : act > .05 ? 'leaving' : visIn.length ? 'approaching' : 'idle')
     + (demoOn ? ' · auto demo' : '') + ` · ${fps.toFixed(0)} fps`;
+  if (style === 'flow') updateParticles(dt);
   if (cam === persp) controls.update(); else placeTop(T);
   if (manual) return;
   composer.render(dt);
