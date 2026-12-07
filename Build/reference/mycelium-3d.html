@@ -71,8 +71,8 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <div class="row">Dash (mm)<input id="dlen" type="range" min="3" max="40" step="1" value="12"><span></span></div>
       <div class="row">Spacing (mm)<input id="dsp" type="range" min="6" max="60" step="1" value="22"><span></span></div>
     </div>
-    <div class="row">Idle lights<input id="nL" type="range" min="2" max="10" step="1" value="6"><span></span></div>
-    <div class="row">Breath (s)<input id="breath" type="range" min="3" max="20" step="0.5" value="11"><span></span></div>
+    <div class="row">Idle lights<input id="nL" type="range" min="2" max="10" step="1" value="10"><span></span></div>
+    <div class="row">Breath (s)<input id="breath" type="range" min="3" max="20" step="0.5" value="7"><span></span></div>
     <div class="row">Light reach<input id="reach" type="range" min="0.15" max="1" step="0.01" value="0.36"><span></span></div>
     <div class="row">Darkness<input id="amb" type="range" min="0" max="0.12" step="0.002" value="0.02"><span></span></div>
     <div class="row">Touch weight<input id="tw" type="range" min="0.3" max="2.5" step="0.05" value="1"><span></span></div>
@@ -86,22 +86,22 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
     <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
-    <label class="chk"><input id="grow" type="checkbox"> growth (main strands grow out and draw back; fine branches fade with them)</label>
+    <label class="chk"><input id="grow" type="checkbox" checked> growth (main strands grow out and draw back; fine branches fade with them)</label>
     <div id="growRows" style="display:none">
-      <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="60"><span></span></div>
+      <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="125"><span></span></div>
       <div class="row">Growing strands<input id="gamt" type="range" min="0" max="1" step="0.05" value="1"><span></span></div>
-      <div class="row">Growth speed<input id="gspd2" type="range" min="0.5" max="4" step="0.1" value="1"><span></span></div>
-      <div class="row">Growth glow<input id="gglow" type="range" min="0" max="3" step="0.05" value="1"><span></span></div>
+      <div class="row">Growth speed<input id="gspd2" type="range" min="0.5" max="4" step="0.1" value="2.7"><span></span></div>
+      <div class="row">Growth glow<input id="gglow" type="range" min="0" max="3" step="0.05" value="1.8"><span></span></div>
       <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
     </div>
-    <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
+    <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="1"><span></span></div>
     <div class="row">Stone glow<input id="sglow" type="range" min="0" max="0.6" step="0.01" value="0.18"><span></span></div>
-    <label class="chk"><input id="deep" type="checkbox"> deep dark (only the lights reveal it, branches to the bottom)</label>
+    <label class="chk"><input id="deep" type="checkbox" checked> deep dark (only the lights reveal it, branches to the bottom)</label>
     <div id="deepRows" style="display:none">
-      <div class="row">Depth cue<input id="deepR" type="range" min="0" max="2" step="0.05" value="0.6"><span></span></div>
-      <div class="row">Low lights<input id="deepLow" type="range" min="0" max="1" step="0.05" value="0.5"><span></span></div>
+      <div class="row">Depth cue<input id="deepR" type="range" min="0" max="2" step="0.05" value="0"><span></span></div>
+      <div class="row">Low lights<input id="deepLow" type="range" min="0" max="1" step="0.05" value="1"><span></span></div>
     </div>
-    <label class="chk"><input id="colour" type="checkbox"> colour per keystone (fades with distance)</label>
+    <label class="chk"><input id="colour" type="checkbox" checked> colour per keystone (fades with distance)</label>
     <div id="creachRow" style="display:none">
       <div class="row">Colour reach (m)<input id="creach" type="range" min="0.2" max="3" step="0.05" value="1.2"><span></span></div>
       <div class="row">Colour strength<input id="csat" type="range" min="0" max="1" step="0.05" value="0.7"><span></span></div>
