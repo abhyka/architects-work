@@ -90,6 +90,8 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div id="growRows" style="display:none">
       <div class="row">Growth cycle (s)<input id="gcyc" type="range" min="20" max="240" step="5" value="60"><span></span></div>
       <div class="row">Idle reach<input id="greach" type="range" min="0.2" max="3" step="0.05" value="0.85"><span></span></div>
+      <label class="chk"><input id="glight" type="checkbox"> as light (glows run along the dark branches)</label>
+      <div class="row">Glow trail (m)<input id="gtrail" type="range" min="0.05" max="1.5" step="0.05" value="0.35"><span></span></div>
       <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
     </div>
     <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
@@ -387,6 +389,7 @@ uniform float uTW;               // touch weight
 uniform vec4 uGI, uDI, uGT;      // growth option: per stone idle front, idle die-back front, touch front (m along the network)
 uniform vec4 uTipI, uTipT;       // brightness of the growing tips (only while a front moves)
 uniform float uGrow;             // growth option amount (0 = everything fully grown)
+uniform float uGL, uTrail;       // growth as light: 1 = the network stays, glows run along it instead (trail length m)
 vec4 grownMask(vec4 dI, vec4 dT){   // soft fronts: grown where d < front, died back where d < die-back front
   vec4 idle = smoothstep(uGI, uGI - .03, dI) * smoothstep(uDI, uDI + .05, dI);
   return max(idle, smoothstep(uGT, uGT - .03, dT));
@@ -434,7 +437,15 @@ void main(){
   float grown = max(max(gm.x, gm.y), max(gm.z, gm.w));
   vec4 tipD = (uGI - dI) / .035, tipT = (uGT - dT) / .035;
   float tip = dot(exp(-tipD * tipD), uTipI) + dot(exp(-tipT * tipT), uTipT);   // a bright head on each growing tip
-  vRGB = mix(vRGB, vRGB * grown + uExp * vCol * min(tip, 1.5) * .8 * max(wt, .3), uGrow);
+  vec3 geoGrow = vRGB * grown + uExp * vCol * min(tip, 1.5) * .8 * max(wt, .3);
+  // growth as light: the branches stay dark; a glow runs out along them from each stone, bright at the head,
+  // fading behind it (a trail of light that grows); held stones keep their path softly lit behind the head
+  vec4 bI = max(uGI - dI, 0.), bT = max(uGT - dT, 0.);
+  vec4 gI = smoothstep(uGI, uGI - .03, dI) * exp(-bI / uTrail) * uTipI;
+  vec4 gT = smoothstep(uGT, uGT - .03, dT) * (.3 + .7 * exp(-bT / uTrail)) * uTipT;
+  float run = dot(gI, vec4(1.)) + dot(gT, vec4(1.));
+  vec3 lightGrow = vRGB * .3 + uExp * vCol * min(run, 2.) * .7 * (.4 + .6 * shade) * max(wt, .25);
+  vRGB = mix(vRGB, mix(geoGrow, lightGrow, uGL), uGrow);
   vRGB *= mix(1. - uFog, 1., smoothstep(0., uVH, p.y));   // depth: low threads (far from the projector) dimmer
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
@@ -497,7 +508,7 @@ const U = {
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
   uGI: {value: new THREE.Vector4()}, uDI: {value: new THREE.Vector4()}, uGT: {value: new THREE.Vector4()},
-  uTipI: {value: new THREE.Vector4()}, uTipT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uTipI: {value: new THREE.Vector4()}, uTipT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGL: {value: 0}, uTrail: {value: .35}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
 const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
@@ -853,6 +864,8 @@ const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 *
 function growUpdate(dt, T) {
   U.uGrow.value = ease(U.uGrow.value, $('grow').checked ? 1 : 0, 2, dt);
   const cyc = +$('gcyc').value, sp = +$('gspd').value;
+  const gl = U.uGL.value = ease(U.uGL.value, $('glight').checked ? 1 : 0, 2, dt); U.uTrail.value = +$('gtrail').value;
+  const lightMode = $('glight').checked;
   for (let k = 0; k < 4; k++) {
     // idle: each stone grows its own territory (Idle reach x half its nearest link, so idle territories
     // don't join; only touch connects stones), holds, dies back from the root, rests; 4 stones out of phase
@@ -864,11 +877,16 @@ function growUpdate(dt, T) {
     const gi = 'xyzw'[k];
     U.uGI.value[gi] = g; U.uDI.value[gi] = die;
     U.uTipI.value[gi] = t < .4 && t > .005 ? 1 : 0;
+    if (lightMode) {        // light: a glow runs out over 60 % of the cycle, fading as it goes; three runs per cycle
+      const tl = (t * 3) % 1;
+      U.uGI.value[gi] = D * 1.25 * smooth01(tl / .7);
+      U.uTipI.value[gi] = smooth01(tl / .04) * (1 - smooth01((tl - .45) / .4));
+    }
     // touch front
     let reach = 0; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) reach = Math.max(reach, netInfo.pairD[i] * .5 + .06); });
     const tgt = S.held[k] ? reach * 1.15 : 0, old = GR.gt[k];   // x1.15: the slowest strands reach the middle too
     GR.gt[k] = tgt > old ? Math.min(tgt, old + sp * dt) : Math.max(tgt, old - sp * .6 * dt);   // grows, then shrinks back more slowly
-    U.uGT.value[gi] = GR.gt[k]; U.uTipT.value[gi] = Math.abs(GR.gt[k] - old) > 1e-5 ? 1.3 : 0;
+    U.uGT.value[gi] = GR.gt[k]; U.uTipT.value[gi] = lightMode ? (GR.gt[k] > .01 ? 1.2 : 0) : Math.abs(GR.gt[k] - old) > 1e-5 ? 1.3 : 0;
   }
 }
 // keystone colours (8 Dec, client: "not disco, but colour is good"): soft, muted hues; Colour strength
@@ -919,7 +937,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd', 'greach'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd', 'greach', 'gtrail'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('under').addEventListener('change', build);
@@ -1010,7 +1028,7 @@ function tick(now, manual) {
   S.vis.forEach((v, i) => L[14 + i].set(v.x, .18, Math.min(v.z, 1.3), .75 * Math.max(0, Math.min(1, (3.3 - v.z) / 1.4))));
   // gradient light (option): the point lights fade out, the gradient's blobs wander and breathe the same way
   const gr = U.uGr.value = ease(U.uGr.value, $('grad').checked ? 1 : 0, 3, dt);
-  for (let i = 0; i < 10; i++) L[i].w *= 1 - gr;
+  for (let i = 0; i < 10; i++) L[i].w *= (1 - gr) * (1 - .8 * U.uGL.value * U.uGrow.value);   // growth as light replaces the breathing lights
   U.uGG.value = +$('grg').value * dimIdle; U.uGB.value = +$('grb').value;
   for (let i = 0; i < 5; i++) { const Li = idle[i], p = wanderPos(Li, T * .7);
     const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
