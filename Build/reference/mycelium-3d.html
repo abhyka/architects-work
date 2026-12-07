@@ -76,6 +76,9 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">Light reach<input id="reach" type="range" min="0.15" max="1" step="0.01" value="0.36"><span></span></div>
     <div class="row">Darkness<input id="amb" type="range" min="0" max="0.12" step="0.002" value="0.02"><span></span></div>
     <div class="row">Touch weight<input id="tw" type="range" min="0.3" max="2.5" step="0.05" value="1"><span></span></div>
+    <div class="row">Ripple<input id="ripA" type="range" min="0" max="2.5" step="0.05" value="1"><span></span></div>
+    <div class="row">Ripple speed<input id="ripV" type="range" min="0.2" max="2" step="0.05" value="0.7"><span></span></div>
+    <div class="row">Ripple push (cm)<input id="ripP" type="range" min="0" max="10" step="0.5" value="3"><span></span></div>
     <div class="row">Exposure<input id="exp" type="range" min="0.2" max="4" step="0.05" value="1.4"><span></span></div>
     <div class="row">Glow<input id="bloom" type="range" min="0" max="2" step="0.05" value="0.45"><span></span></div>
     <div class="row">Depth fade<input id="fog" type="range" min="0" max="0.9" step="0.01" value="0.55"><span></span></div>
@@ -277,6 +280,20 @@ function generate(seed, dens, nPer) {
 const LIGHT = /* glsl */`
 uniform vec4 uL[${MAXL}];        // xyz = position, w = intensity
 uniform float uR, uAmb, uTime, uExp, uVH, uFog, uSway;
+uniform vec4 uRip0[8];           // ripples: xyz = origin (a stone), w = age in s
+uniform float uRipA[8];          // ripple strength (0 = unused)
+uniform float uRipV, uRipW, uRipPush;   // speed m/s, band width m, push m
+float ripBand(vec3 p, int i){
+  if (uRipA[i] <= 0.) return 0.;
+  float r = length(p - uRip0[i].xyz), front = uRip0[i].w * uRipV;
+  return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front);
+}
+float rippleAt(vec3 p){ float s = 0.; for (int i = 0; i < 8; i++) s += ripBand(p, i); return s; }
+vec3 ripplePush(vec3 p){         // the wave nudges the threads outward and up as it passes (weight)
+  vec3 o = vec3(0.);
+  for (int i = 0; i < 8; i++){ float b = ripBand(p, i); vec3 d = p - uRip0[i].xyz; o += (normalize(d + vec3(0., .001, 0.)) * .7 + vec3(0., .5, 0.)) * b; }
+  return o * uRipPush;
+}
 vec3 sway(vec3 p){                  // a slight draft: the hanging ends move most (alive, and parallax from above)
   float hang = clamp((uVH - p.y) / uVH, 0., 1.);
   return p + vec3(sin(uTime * .23 + p.z * 2.3 + p.y * 3.1), 0., sin(uTime * .19 + p.x * 2.1 + p.y * 2.7)) * uSway * hang;
@@ -298,7 +315,7 @@ uniform float uPD[6];            // per pair: network distance between the two s
 uniform float uTW;               // touch weight
 varying float vB;
 float rip(float d, float age, float amp, float hold){
-  float front = age * .42;                                   // calm: a slow, wide swell through the network
+  float front = age * .75;                                   // a wide swell through the network (faster, 7 Dec)
   float band = exp(-pow((d - front) / .18, 2.)) * exp(-age * .28) * amp * 1.0;
   float flow = hold * exp(-d / .6) * (.7 + .3 * pow(.5 + .5 * sin(d * 5. - uTime * 1.1), 2.));
   return band + flow * 1.2 + hold * .25 * exp(-d / 1.6);
@@ -313,6 +330,8 @@ float route(float da, float db, float D, vec2 g){
 }
 void main(){
   vec3 p = sway(position);
+  float wave = rippleAt(p);
+  p += ripplePush(p);
   float li = lightAt(p);
   float shade = .55 + .9 * rnd;                        // some strands catch more light
   float sig = rip(dist.x, uAge.x, uRip.x, uHold.x) + rip(dist.y, uAge.y, uRip.y, uHold.y)
@@ -320,7 +339,7 @@ void main(){
   sig += route(dist.x, dist.y, uPD[0], uPair[0]) + route(dist.x, dist.z, uPD[1], uPair[1])
        + route(dist.x, dist.w, uPD[2], uPair[2]) + route(dist.y, dist.z, uPD[3], uPair[3])
        + route(dist.y, dist.w, uPD[4], uPair[4]) + route(dist.z, dist.w, uPD[5], uPair[5]);
-  vB = uExp * wt * (uAmb + li * shade * .55 + sig * uTW * .45);   // calm: touch lifts, never blazes
+  vB = uExp * wt * (uAmb + li * shade * .55 + sig * uTW * .55 + wave * uTW * 1.8);   // the ripple front: a thin bright ring travelling through the threads
   vB *= mix(1. - uFog, 1., smoothstep(0., uVH, p.y));   // depth: low threads (far from the projector) dimmer
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
@@ -335,7 +354,7 @@ varying float vB;
 void main(){
   vec3 p = position;
   p += vec3(sin(uTime * .05 + rnd * 40.), sin(uTime * .037 + rnd * 23.) * .6, cos(uTime * .043 + rnd * 31.)) * .06;
-  float li = lightAt(p);
+  float li = lightAt(p) + rippleAt(p) * 2.5;          // the ripple shows in the air too
   vB = uExp * li * (.15 + .85 * rnd * rnd) * .22;
   vec4 mv = modelViewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
@@ -372,6 +391,8 @@ controls.minDistance = 1.2; controls.maxDistance = 9;
 const U = {
   uL: {value: Array.from({length: MAXL}, () => new THREE.Vector4(0, -50, 0, 0))},
   uR: {value: .36}, uAmb: {value: .02}, uTime: {value: 0}, uExp: {value: 1.4}, uVH: {value: VH}, uFog: {value: .55}, uSway: {value: .008},
+  uRip0: {value: Array.from({length: 8}, () => new THREE.Vector4(0, 0, 0, 99))}, uRipA: {value: new Array(8).fill(0)},
+  uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
@@ -633,12 +654,16 @@ addEventListener('resize', resize);
 const S = {
   held: [false, false, false, false], hold: [0, 0, 0, 0], age: [99, 99, 99, 99], rip: [0, 0, 0, 0], flash: [0, 0, 0, 0],
   pairG: [0, 0, 0, 0, 0, 0], pairS: [0, 0, 0, 0, 0, 0], pairF: [0, 0, 0, 0, 0, 0],
-  vis: [0, 1, 2, 3].map(i => ({on: false, z: 3.6, x: -1.5 + i})), attract: 0,
+  vis: [0, 1, 2, 3].map(i => ({on: false, z: 3.6, x: -1.5 + i})), attract: 0, lastRip: [0, 0, 0, 0], rips: [],
 };
+function ripple(k, amp) {          // a spherical wave from stone k through the volume
+  S.rips.push({k, age: 0, amp: amp * +$('ripA').value}); if (S.rips.length > 8) S.rips.shift();
+}
 function press(k) {
   if (S.held[k]) return;
   const others = S.held.some(h => h);
-  S.held[k] = true; S.age[k] = 0; S.rip[k] = others ? .5 : 1; S.flash[k] = 1;
+  S.held[k] = true; S.age[k] = 0; S.rip[k] = others ? .6 : 1; S.flash[k] = 1; S.lastRip[k] = 0;
+  ripple(k, 1);
 }
 function release(k) { S.held[k] = false; }
 const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
@@ -688,7 +713,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
@@ -713,15 +738,16 @@ function tick(now, manual) {
   if (demoOn) { demoT += dt; while (demoI < DEMO.length && demoT >= DEMO[demoI][0]) { const a = DEMO[demoI][1]; if (a) a(); else { demoT = 0; demoI = -1; } demoI++; } }
   // keystones: quick attack, slow release (the weight is in the release)
   for (let k = 0; k < 4; k++) {
-    S.hold[k] = ease(S.hold[k], S.held[k] ? 1 : 0, S.held[k] ? 1.1 : .3, dt);   // calm: soft attack, long release
-    S.age[k] += dt; S.flash[k] *= Math.exp(-dt * .8);
+    S.hold[k] = ease(S.hold[k], S.held[k] ? 1 : 0, S.held[k] ? 2.4 : .3, dt);   // quick attack, long calm release
+    S.age[k] += dt; S.flash[k] *= Math.exp(-dt * 1.2);
+    if (S.held[k] && S.age[k] - S.lastRip[k] > 2.2) { S.lastRip[k] = S.age[k]; ripple(k, .55); }   // a pulse while held
   }
   PAIRS.forEach(([a, b], i) => {
     const both = S.held[a] && S.held[b];
     if (both) {
-      const was = S.pairG[i]; S.pairG[i] = Math.min(1, S.pairG[i] + dt / 4);
-      if (was < 1 && S.pairG[i] >= 1) S.pairF[i] = 1;            // the two fronts meet: flash
-      S.pairS[i] = ease(S.pairS[i], 1, 1, dt);
+      const was = S.pairG[i]; S.pairG[i] = Math.min(1, S.pairG[i] + dt / 1.5);
+      if (was < 1 && S.pairG[i] >= 1) { S.pairF[i] = 1; ripple(a, .9); ripple(b, .9); }   // the fronts meet: both stones ripple
+      S.pairS[i] = ease(S.pairS[i], 1, 3, dt);
     } else {
       S.pairS[i] = ease(S.pairS[i], 0, .25, dt);
       if (S.pairS[i] < .01) S.pairG[i] = 0;
@@ -730,6 +756,10 @@ function tick(now, manual) {
     U.uPair.value[i].set(S.pairG[i], S.pairS[i] * (1 + S.pairF[i] * .8));
   });
   U.uHold.value.set(...S.hold); U.uAge.value.set(...S.age); U.uRip.value.set(...S.rip);
+  S.rips = S.rips.filter(r => (r.age += dt) < 6);
+  for (let i = 0; i < 8; i++) { const r = S.rips[i];
+    if (r) { U.uRip0.value[i].set(KS[r.k][0], KS[r.k][1] - .05, KS[r.k][2], r.age); U.uRipA.value[i] = r.amp; } else U.uRipA.value[i] = 0; }
+  U.uRipV.value = +$('ripV').value; U.uRipPush.value = +$('ripP').value / 100;
   // visitors walk in to just before the canvas edge, or back out
   for (const v of S.vis) { const tz = v.on ? 1.75 : 3.6, sp = .9 * dt; v.z += Math.max(-sp, Math.min(sp, tz - v.z)); }
   const visIn = S.vis.filter(v => v.z < 3.2);
@@ -755,7 +785,7 @@ function tick(now, manual) {
     const I = i < nL ? Li.base * (.08 + .92 * br) * dimIdle : 0;
     L[i].set(Li.pos[0], Li.pos[1], Li.pos[2], I);
   });
-  for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2], (S.hold[k] * .7 + S.flash[k] * .5) * U.uTW.value);   // calm: a swell, no flash
+  for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2], (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
   S.vis.forEach((v, i) => L[14 + i].set(v.x, .18, Math.min(v.z, 1.3), .75 * Math.max(0, Math.min(1, (3.3 - v.z) / 1.4))));
   for (let i = 0; i < MAXL; i++) { cp[i * 3] = L[i].x; cp[i * 3 + 1] = L[i].y; cp[i * 3 + 2] = L[i].z; ci[i] = L[i].w; }
   cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
