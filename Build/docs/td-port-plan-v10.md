@@ -129,8 +129,8 @@ The most-used values also go on the `controls` panel (bound, as for v9).
     - K1 + K4 held → their band grows and lights.
     - K2 / K3 → swell, glow and ring.
     - 60 fps; render ~9 ms GPU + bloom ~2 ms on the dev laptop, with v9 off.
+- **Controls panel (8 Dec):** page "Main canvas v10" on `op.Controls`, bound to every render_v10 setting.
 - **Still open:**
   - Visitor lights with real tracking (the code reads `op.Tracking` `null_out_people`, not yet tested with people in the zone).
-  - A v10 page on the `controls` panel.
   - Side-by-side check against the study's 20 s clip.
   - Performance on the show Macs.

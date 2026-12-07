@@ -700,3 +700,8 @@
   - **Defaults** = the study's (Halim's 9 Dec settings).
   - **Checked:** textures identical to the file; idle matches the study's look; touch bands and rings work; 60 fps.
   - **Left out:** the four other styles, background flow, gradient light, light cores, orbit view.
+- **Controls panel: page Main canvas v10 (8 Dec, Halim):** first page of `op.Controls`, 40 controls, all **bound** to `render_v10` (stored there), as the other pages are.
+  - **Groups:** Loop Source; Lights + deep dark; Growth; Look + colour; Touch; test touches K1–K4; network (Seed, Connections, Hyphae, Bottom branches) with Bake and Reset.
+  - **Pulses:** forwarded through `table_pulses`.
+  - **Rename:** the v9 page is now "Main canvas v9".
+  - **Checked:** panel → render_v10 and back; a test touch from the panel reaches render_v10.
