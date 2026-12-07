@@ -690,3 +690,13 @@
 
 - **Port v10 to TD with the study's defaults (8 Dec, Halim: "build this in TD, using these settings; no need for dashes, field, flow and pixels"):** plan in `docs/td-port-plan-v10.md`. Same split as v9: the network is baked outside the frame loop (Python → .npz), loaded once into float data textures, drawn as instanced quads by one GLSL MAT (the study's line shader); lights / touch / ripples / growth fronts come from a small state extension through CHOPs into the MAT's uniform arrays; bloom and output with TD nodes. Left out for now: the four other styles, background flow, gradient light, light cores, orbit camera. New `render_v10` COMP next to `render_v9`, a `loop` Source v10.
 - **P0 done:** `code/python/growth/network_v10.py` is the study's generate() line for line (mulberry32, same noise, JS rounding). Seed 7 with the defaults (Connections 7, Hyphae 1, Bottom branches 1): 45 strands, 230k segments, identical to the study in every attribute (max difference 0.0, checked against the study's own code run in Node). Bakes in ~3.4 s with TD's Python (`code/data/networks/v10/poc_seed7.npz`, git-ignored).
+- **render_v10 built in TD (8 Dec, P1–P6, `polishing.toe`):**
+  - **What it is:** a new `render_v10` COMP (`op.RenderV10`) next to `render_v9`, and `loop` Source **v10**, now the default.
+  - **How it works:** the network .npz goes into float data textures. 230k instanced quads are drawn by one GLSL MAT, the study's line shader almost as is. The per-frame state (`V10Ext.Tick`, the study's tick in Python) reaches the MATs through Script CHOPs on the Arrays page. Scalars are packed into one vec4 array, so no per-frame parameter expressions are needed.
+  - **Look:**
+    - MAX blending; Bloom TOP for Glow; spores; keystone rings.
+    - The study's projector camera with drift.
+    - Linear → sRGB at the end as in the study's OutputPass. Rejected: Level TOP gamma 2.2, which doubled the darkest lines and lost the deep-dark feel. The sRGB curve is built from TD nodes (pattern + expression CHOP → Lookup TOP).
+  - **Defaults** = the study's (Halim's 9 Dec settings).
+  - **Checked:** textures identical to the file; idle matches the study's look; touch bands and rings work; 60 fps.
+  - **Left out:** the four other styles, background flow, gradient light, light cores, orbit view.

@@ -111,25 +111,26 @@ Source: the browser study `reference/mycelium-3d.html` at commit dc4ef55 (growth
 
 The most-used values also go on the `controls` panel (bound, as for v9).
 
-## 5. Phases (one commit each)
+## 5. Phases
 
 - **P0 — network in Python, checked:** done 8 Dec (`network_v10.py`, seed 7 identical to the study).
-- **P1 — loader:** `render_v10` COMP, `V10Ext` loads the .npz into the 6 textures; check every texel against the file. Bake pulse (TD's Python runs `network_v10.py`).
-- **P2 — draw:**
-  - `geo_lines` + `mat_lines` with all segments fully lit, MAX blending, top camera as the study (fov 30, height so the 4 × 2.5 m canvas fills 1280 × 800).
-  - Compare with a study screenshot.
-- **P3 — lights:**
-  - `V10StateExt` idle lights, breathing and deep-dark relocation, plus stone glow.
-  - Arrays into the MAT.
-  - Compare idle with the study.
-- **P4 — touch:**
-  - Hold, flash, ripples, pairs / routes.
-  - Inputs from `op.Touch`, visitors from `op.Tracking`.
-- **P5 — growth:**
-  - Growth uniforms and touch fronts / band weights.
-  - Compare the 20 s clip script with `media/renders/v10_compare_20s/15_growth_fourth_take.mp4`.
-- **P6 — look:**
-  - Colour per keystone, Bloom TOP, spores, sway, camera drift.
-  - `loop` Source v10.
-  - Control panel page.
-- **P7 — performance:** at 60 fps at 1280 × 800 with 230k segments (the shader loops over 18 lights and 8 ripples per vertex: watch the GPU time).
+- **P1–P6 built 8 Dec** in `polishing.toe` (`/project1/render_v10`, `op.RenderV10`), one pass:
+  - **Loader:** `V10Ext` loads `code/data/networks/v10/poc_seed7.npz` into the 6 data textures + spores. Every texel was checked against the file (difference 0.0). **Bake** regenerates from the Seed / Connections / Hyphae / Bottom branches pars.
+  - **Draw:** `geo_lines` (230,415 instanced quads) + `mat_lines` (the study's line shader), MAX blending, Render TOP 1280 × 800, 4× antialias, 16-bit float. `cam_top` is the study's projector view (perspective 30° vertical, height so the canvas fills the frame, View drift).
+  - **State:** `V10Ext.Tick` (execute_tick) ports the study's tick: touch, ripples, routes, idle lights with deep dark, stone glow, visitor lights, colours, growth fronts. It writes 5 Script CHOPs → the MATs' Arrays page.
+  - **Look:**
+    - Bloom TOP (Glow), threshold .35.
+    - The study's output step, linear → sRGB, as a lookup ramp (pattern + expression CHOP → Lookup TOP), within .0016 of the exact curve. A plain gamma 2.2 was tried first and lifted the darkest lines 2× too much.
+    - Spores (`geo_spores`).
+    - Keystone rings (`geo_rings`, Circle SOP instanced from the stones CHOP).
+  - **Output:** `loop` Source **v10** (now the default); `render_v10` only renders while selected.
+  - **Checked:**
+    - Idle looks like the study's (dark, soft coloured tufts under the stones).
+    - K1 + K4 held → their band grows and lights.
+    - K2 / K3 → swell, glow and ring.
+    - 60 fps; render ~9 ms GPU + bloom ~2 ms on the dev laptop, with v9 off.
+- **Still open:**
+  - Visitor lights with real tracking (the code reads `op.Tracking` `null_out_people`, not yet tested with people in the zone).
+  - A v10 page on the `controls` panel.
+  - Side-by-side check against the study's 20 s clip.
+  - Performance on the show Macs.
