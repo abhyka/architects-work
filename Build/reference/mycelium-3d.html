@@ -86,9 +86,9 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
     <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
-    <label class="chk"><input id="grow" type="checkbox"> growth (every branch grows and dies back from its root)</label>
+    <label class="chk"><input id="grow" type="checkbox"> growth (main strands grow out and draw back; fine branches fade with them)</label>
     <div id="growRows" style="display:none">
-      <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="40"><span></span></div>
+      <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="60"><span></span></div>
       <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
     </div>
     <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
@@ -136,7 +136,7 @@ const KS_FLOOR = [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
 // 7 Dec: the keystones hang; their nodes sit at the top of the volume, right under the stones' bottoms
 const KS = KS_FLOOR.map(([x, y]) => [x - CW / 2, VH, y - CD / 2]);
 const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
-const GR = {dmax: [3, 3, 3, 3], gt: [0, 0, 0, 0], ph: [0, .27, .55, .8]};   // growth option state (see growUpdate)
+const GR = {gt: [0, 0, 0, 0], ph: [0, .27, .55, .8]};   // growth option state (see growUpdate)
 const MAXL = 18;                       // lights in the shader: idle (<=10) + 4 stones + 4 visitors
 
 // ---------- small vector helpers (arrays) ----------
@@ -215,14 +215,27 @@ function generate(seed, dens, nPer, under) {
     s.T = s.pts.map((p, i) => norm(sub(s.pts[Math.min(n - 1, i + 1)], s.pts[Math.max(0, i - 1)])));
     s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
   }
-  const P = [], D = [], Wt = [], R = [];
+  const P = [], D = [], Wt = [], R = [], G = [], DA = [];
   let segs = 0, rr = 0; const CAP = 600000;
-  const seg = (p0, p1, d0, d1, w0, w1) => {
+  // growth data (9 Dec, fourth take; own random stream so the geometry is unchanged): per vertex the
+  // clock it lives on (gC), where it sits along its main strand / root 0..1 (u), kind (gK: 0 = main
+  // strand or root, grows; 1 = fine hypha, fades in and out with its parent) and the network distance at
+  // the point where it hangs off its parent (gDA)
+  const rg = mulberry32(seed ^ 0x5bd1e995);
+  let gC = 0, gK = 0, gU = 0, gDA = null;
+  const seg = (p0, p1, d0, d1, w0, w1, u0 = gU, u1 = gU) => {
     if (segs >= CAP) return; segs++;
     P.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
     D.push(d0[0], d0[1], d0[2], d0[3], d1[0], d1[1], d1[2], d1[3]);
     Wt.push(w0, w1); R.push(rr, rr);
+    G.push(gC, u0, gK, gC, u1, gK);
+    const a0 = gK ? gDA : d0, a1 = gK ? gDA : d1;
+    DA.push(a0[0], a0[1], a0[2], a0[3], a1[0], a1[1], a1[2], a1[3]);
   };
+  for (const s of strands) {                 // each strand grows out from one of its two stones
+    s.gc = rg(); const fromA = rg() < .5;
+    s.u = s.arc.map(x => fromA ? x / s.L : 1 - x / s.L);
+  }
   // 3. each strand: a slim braided bundle (3-6 fibres), gathered tight, opening a little now and then
   for (const s of strands) {
     const m = 3 + Math.floor(r() * 4), rb = .006, n = s.pts.length;
@@ -235,16 +248,17 @@ function generate(seed, dens, nPer, under) {
         const open = 1 + 1.5 * (Math.exp(-a / .05) + Math.exp(-(s.L - a) / .05));
         const ang = ph + tw * a, [Nn, Bn] = s.F[i], rq = rad * part * open;
         const p = add(s.pts[i], add(mul(Nn, Math.cos(ang) * rq), mul(Bn, Math.sin(ang) * rq)));
-        if (prev) seg(prev, p, pd, s.d[i], wj, wj);
+        gC = s.gc; gK = 0;
+        if (prev) seg(prev, p, pd, s.d[i], wj, wj, s.u[i - 1], s.u[i]);
         prev = p; pd = s.d[i];
       }
     }
   }
   // 4. walker for fans and explorers: forks in one plane, smooth flow, optional target height
   const walk = (p0, dir0, fn0, L, d0, w0, o) => {
-    const stack = [[p0, dir0, fn0, L, 0, d0, w0]];
+    const stack = [[p0, dir0, fn0, L, 0, d0, w0, 0]];
     while (stack.length && segs < CAP) {
-      let [p, dir, fn, Lb, gen, d, w] = stack.pop();
+      let [p, dir, fn, Lb, gen, d, w, pl] = stack.pop();
       rr = r();
       const step = o.step || .01;
       let t = 0;
@@ -257,12 +271,12 @@ function generate(seed, dens, nPer, under) {
         t += step;
         const dq = d.map(x => x + step);
         const f0 = w * Math.pow(Math.max(0, 1 - (t - step) / Lb), .5), f1 = w * Math.pow(Math.max(0, 1 - t / Lb), .5);
-        seg(p, q, d, dq, f0, f1);
+        if (o.trunk) seg(p, q, d, dq, f0, f1, (pl + t - step) / L, (pl + t) / L); else seg(p, q, d, dq, f0, f1);
         if (gen < o.maxGen && Lb - t > .08 && r() < o.fork) {
           const a = (16 + r() * 14) * Math.PI / 180, perp = norm(cross(dir, fn));
           const cd = norm(add(mul(dir, Math.cos(a)), mul(perp, Math.sin(a))));
           dir = norm(add(mul(dir, Math.cos(a * .6)), mul(perp, -Math.sin(a * .6))));
-          stack.push([q, cd, fn, (Lb - t) * (.7 + .2 * r()), gen + 1, dq, w * .85]);
+          stack.push([q, cd, fn, (Lb - t) * (.7 + .2 * r()), gen + 1, dq, w * .85, pl + t]);
         }
         p = q; d = dq;
       }
@@ -275,12 +289,14 @@ function generate(seed, dens, nPer, under) {
     for (let h = 0, cnt = Math.round(s.L * 12 * dens); h < cnt; h++) {      // a light coat, lying along
       const i = Math.floor(r() * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
       const rad = add(mul(Nn, Math.cos(a)), mul(Bn, Math.sin(a)));
+      gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
       walk(add(s.pts[i], mul(rad, .008 * r())), norm(add(mul(s.T[i], r() < .5 ? -1 : 1), mul(rad, .15))), rad, .03 + r() * .06, s.d[i], .2, SHEATH);
     }
     for (let h = 0, cnt = Math.round(s.L * 6 * dens); h < cnt; h++) {       // vein fans off the strand
       const i = Math.floor(.1 * n + r() * .8 * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
       const rad = add(mul(Nn, Math.cos(a) * 1.4), mul(Bn, Math.sin(a) * .4));   // mostly sideways, not down
       const dir = norm(add(rad, mul(s.T[i], (r() - .5) * 1.2)));
+      gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
       walk(s.pts[i], dir, norm(cross(dir, s.T[i])), .1 + Math.pow(r(), 1.4) * .35, s.d[i], .32 + .12 * r(), {...FAN, lvl: s.pts[i][1], lvlK: .4});
     }
   }
@@ -293,8 +309,9 @@ function generate(seed, dens, nPer, under) {
       let ang, tries = 0;                                                   // away from the other stones
       do { ang = r() * 6.283; tries++; } while (tries < 20 && others.some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .5));
       const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85]);   // out, then down
+      gC = rg(); gK = 0;
       walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .6 + r() * 1.2, d0, .55,
-        {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15});
+        {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15, trunk: 1});
     }
   });
   // 6. deep dark option (7 Dec): undergrowth - fine branches hanging from the bands down into the lower
@@ -306,6 +323,7 @@ function generate(seed, dens, nPer, under) {
       for (let h = 0, cnt = Math.round(s.L * 9 * dens * under); h < cnt; h++) {
         const i = Math.floor(.08 * n + r() * .84 * n), a = r() * 6.283;
         const dir = norm([Math.cos(a) * .6, -.8 - r() * .4, Math.sin(a) * .6]);
+        gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
         walk(s.pts[i], dir, norm(cross(dir, [0, 1, 0])), .25 + Math.pow(r(), 1.2) * .7, s.d[i], .28 + .1 * r(),
           {...UNDER, lvl: .04 + Math.pow(r(), 1.5) * .3});
       }
@@ -314,8 +332,9 @@ function generate(seed, dens, nPer, under) {
       const d0 = KS.map((_, j) => DK[j][k]);
       for (let i = 0, cnt = Math.round(10 * dens * under); i < cnt; i++) {
         const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
+        gC = rg(); gK = 0;
         walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, d0, .4,
-          {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12});
+          {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12, trunk: 1});
       }
     });
   }
@@ -325,6 +344,8 @@ function generate(seed, dens, nPer, under) {
   g.setAttribute('dist', new THREE.Float32BufferAttribute(D, 4));
   g.setAttribute('wt', new THREE.Float32BufferAttribute(Wt, 1));
   g.setAttribute('rnd', new THREE.Float32BufferAttribute(R, 1));
+  g.setAttribute('gro', new THREE.Float32BufferAttribute(G, 3));
+  g.setAttribute('dat', new THREE.Float32BufferAttribute(DA, 4));
   return {geo: g, segs, pairD, cords: cords.length};
 }
 
@@ -378,13 +399,15 @@ vec3 lightColAt(vec3 p){         // the same falloff, each light in its own colo
 }`;
 const lineVS = /* glsl */`
 attribute vec4 dist; attribute float wt; attribute float rnd;
+attribute vec3 gro;              // growth: clock, place along its main strand 0..1, kind (0 main, 1 fine hypha)
+attribute vec4 dat;              // growth: network distance where a hypha hangs off its strand
 ${LIGHT}
 uniform vec4 uHold, uAge, uRip;  // per keystone: held amount, s since touch, ripple amount
 uniform vec2 uPair[6];           // per pair: x = route grown 0..1, y = route strength
 uniform float uPD[6];            // per pair: network distance between the two stones
 uniform float uTW;               // touch weight
 uniform vec4 uGT;                // growth option: touch front per stone (m along the network)
-uniform float uGrow, uGCyc, uLmax;   // growth option amount, life cycle s, longest root-to-tip distance m
+uniform float uGrow, uGCyc;      // growth option amount, life cycle s
 uniform float uBandW[6];         // which bands the touch front may grow along (per pair, eased)
 uniform vec3 uKCol[4];           // optional colour per keystone (7 Dec)
 uniform float uColor, uCReach;   // colour amount (0 = black and white), reach in m along the network
@@ -422,22 +445,27 @@ void main(){
   vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
   // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
   vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55);   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
-  // growth option (9 Dec, third take): every branch lives on its own clock (rnd = one value per strand):
-  // grows out from its root, holds, then lets go at the root and vanishes toward the tip, and starts again;
-  // with every branch out of phase the network is never full or empty, always something growing or fading
-  float dm = min(min(dist.x, dist.y), min(dist.z, dist.w));            // distance from its root (the nearest stone)
-  float ph = fract(uTime / (uGCyc * (.7 + .6 * fract(rnd * 7.13))) + rnd * 13.7);
-  float g = uLmax * clamp(ph / .45, 0., 1.);                              // 0-.45 grow root to tip at a steady pace
-  float die = uLmax * clamp((ph - .6) / .35, 0., 1.);                    // .6-.95 dies back from the root
-  float life = smoothstep(g, g - .03, dm) * smoothstep(die, die + .05, dm) * step(ph, .97);
-  float tipG = exp(-pow((g - dm) / .035, 2.)) * step(ph, .45);           // a bright head on a growing tip
-  float tipD = exp(-pow((dm - die) / .05, 2.)) * step(.6, ph) * .4;      // a faint glow where it lets go
-  // touch: held stones grow their bands toward the other stones and keep them (as long as held)
-  vec4 dT = dist * (.88 + .24 * rnd);
-  vec4 gT = smoothstep(uGT, uGT - .03, dT);
-  float o0 = exp(-pow((dist.x + dist.y - uPD[0]) / .06, 2.)) * uBandW[0], o1 = exp(-pow((dist.x + dist.z - uPD[1]) / .06, 2.)) * uBandW[1],
-        o2 = exp(-pow((dist.x + dist.w - uPD[2]) / .06, 2.)) * uBandW[2], o3 = exp(-pow((dist.y + dist.z - uPD[3]) / .06, 2.)) * uBandW[3],
-        o4 = exp(-pow((dist.y + dist.w - uPD[4]) / .06, 2.)) * uBandW[4], o5 = exp(-pow((dist.z + dist.w - uPD[5]) / .06, 2.)) * uBandW[5];
+  // growth option (9 Dec, fourth take, Halim: "small branches look really bad"): only the main strands and
+  // the roots from the stones grow, each on its own slow clock: out from its stone (eased), hold, draw back
+  // into the stone, rest. The fine hyphae never grow on their own: they fade in softly once the front has
+  // passed the point where they hang off, and fade out before the front draws back past it
+  float cyc = uGCyc * (.75 + .5 * fract(gro.x * 7.13));
+  float ph = fract(uTime / cyc + gro.x * 13.7);
+  float F = 1.08 * smoothstep(0., .38, ph) * (1. - smoothstep(.66, .95, ph));   // front 0..1 along the strand
+  float uu = gro.y * (.95 + .1 * rnd);                                       // fibres of a bundle slightly apart
+  float lifeM = smoothstep(F, F - .025, uu);
+  float lifeH = smoothstep(gro.y + .03, gro.y + .16, F);
+  float life = mix(lifeM, lifeH, gro.z);
+  float tipG = exp(-pow((F - uu) / .02, 2.)) * (1. - smoothstep(.3, .38, ph)) * step(ph, .38) * (1. - gro.z) * .7;
+  float tipD = 0.;
+  // touch: held stones grow their bands toward the other stones and keep them (as long as held);
+  // hyphae fade in with their strand there too
+  vec4 dq = mix(dist, dat, gro.z);
+  vec4 dT = dq * (.88 + .24 * rnd);
+  vec4 gT = smoothstep(uGT, uGT - mix(.03, .2, gro.z), dT);
+  float o0 = exp(-pow((dq.x + dq.y - uPD[0]) / .06, 2.)) * uBandW[0], o1 = exp(-pow((dq.x + dq.z - uPD[1]) / .06, 2.)) * uBandW[1],
+        o2 = exp(-pow((dq.x + dq.w - uPD[2]) / .06, 2.)) * uBandW[2], o3 = exp(-pow((dq.y + dq.z - uPD[3]) / .06, 2.)) * uBandW[3],
+        o4 = exp(-pow((dq.y + dq.w - uPD[4]) / .06, 2.)) * uBandW[4], o5 = exp(-pow((dq.z + dq.w - uPD[5]) / .06, 2.)) * uBandW[5];
   gT *= vec4(max(o0, max(o1, o2)), max(o0, max(o3, o4)), max(o1, max(o3, o5)), max(o2, max(o4, o5)));
   float touchG = max(max(gT.x, gT.y), max(gT.z, gT.w));
   float grown = max(life, touchG);
@@ -503,7 +531,7 @@ const U = {
   uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
-  uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uLmax: {value: 2}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
 const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
@@ -690,9 +718,6 @@ function build() {
   netInfo = generate(seed, +$('dens').value, +$('conn').value, +$('under').value);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
-  { const d = netInfo.geo.attributes.dist.array; GR.dmax = [0, 0, 0, 0];
-    for (let i = 0; i < d.length; i += 4) { const m = Math.min(d[i], d[i + 1], d[i + 2], d[i + 3]);
-      for (let k = 0; k < 4; k++) if (d[i + k] === m && m < 20) GR.dmax[k] = Math.max(GR.dmax[k], m); } }
   $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
@@ -858,7 +883,7 @@ const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
 const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function growUpdate(dt, T) {
   U.uGrow.value = ease(U.uGrow.value, $('grow').checked ? 1 : 0, 2, dt);
-  U.uGCyc.value = +$('gcyc').value; U.uLmax.value = Math.max(...GR.dmax) + .05;
+  U.uGCyc.value = +$('gcyc').value;
   const sp = +$('gspd').value;
   // bands the touch front may use: with 2+ stones held only the bands between held stones; with one, all its bands
   const nHeld = S.held.filter(h => h).length;
