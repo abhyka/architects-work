@@ -389,6 +389,7 @@ uniform float uTW;               // touch weight
 uniform vec4 uGI, uDI, uGT;      // growth option: per stone idle front, idle die-back front, touch front (m along the network)
 uniform vec4 uTipI, uTipT;       // brightness of the growing tips (only while a front moves)
 uniform float uGrow;             // growth option amount (0 = everything fully grown)
+uniform float uBandW[6];         // growth as light: which bands touch light may run along (per pair, eased)
 uniform float uGL, uTrail;       // growth as light: 1 = the network stays, glows run along it instead (trail length m)
 vec4 grownMask(vec4 dI, vec4 dT){   // soft fronts: grown where d < front, died back where d < die-back front
   vec4 idle = smoothstep(uGI, uGI - .03, dI) * smoothstep(uDI, uDI + .05, dI);
@@ -443,6 +444,11 @@ void main(){
   vec4 bI = max(uGI - dI, 0.), bT = max(uGT - dT, 0.);
   vec4 gI = smoothstep(uGI, uGI - .03, dI) * exp(-bI / uTrail) * uTipI;
   vec4 gT = smoothstep(uGT, uGT - .03, dT) * (.3 + .7 * exp(-bT / uTrail)) * uTipT;
+  // touch light only runs along the band of strands between stones (da + db = D on a band), not into fans or roots
+  float o0 = exp(-pow((dist.x + dist.y - uPD[0]) / .06, 2.)) * uBandW[0], o1 = exp(-pow((dist.x + dist.z - uPD[1]) / .06, 2.)) * uBandW[1],
+        o2 = exp(-pow((dist.x + dist.w - uPD[2]) / .06, 2.)) * uBandW[2], o3 = exp(-pow((dist.y + dist.z - uPD[3]) / .06, 2.)) * uBandW[3],
+        o4 = exp(-pow((dist.y + dist.w - uPD[4]) / .06, 2.)) * uBandW[4], o5 = exp(-pow((dist.z + dist.w - uPD[5]) / .06, 2.)) * uBandW[5];
+  gT *= vec4(max(o0, max(o1, o2)), max(o0, max(o3, o4)), max(o1, max(o3, o5)), max(o2, max(o4, o5)));
   float run = dot(gI, vec4(1.)) + dot(gT, vec4(1.));
   vec3 lightGrow = vRGB * .3 + uExp * vCol * min(run, 2.) * .7 * (.4 + .6 * shade) * max(wt, .25);
   vRGB = mix(vRGB, mix(geoGrow, lightGrow, uGL), uGrow);
@@ -508,7 +514,7 @@ const U = {
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
   uGI: {value: new THREE.Vector4()}, uDI: {value: new THREE.Vector4()}, uGT: {value: new THREE.Vector4()},
-  uTipI: {value: new THREE.Vector4()}, uTipT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGL: {value: 0}, uTrail: {value: .35}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uTipI: {value: new THREE.Vector4()}, uTipT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGL: {value: 0}, uTrail: {value: .35}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
 const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
@@ -866,6 +872,10 @@ function growUpdate(dt, T) {
   const cyc = +$('gcyc').value, sp = +$('gspd').value;
   const gl = U.uGL.value = ease(U.uGL.value, $('glight').checked ? 1 : 0, 2, dt); U.uTrail.value = +$('gtrail').value;
   const lightMode = $('glight').checked;
+  // bands touch light may use: with 2+ stones held only the bands between held stones; with one, all its bands
+  const nHeld = S.held.filter(h => h).length;
+  PAIRS.forEach(([a, b], i) => { const w = nHeld >= 2 ? (S.held[a] && S.held[b] ? 1 : 0) : (S.held[a] || S.held[b] ? 1 : 0);
+    if (nHeld) U.uBandW.value[i] = ease(U.uBandW.value[i], w, 3, dt); });   // nobody holding: keep the bands so the light runs back along them
   for (let k = 0; k < 4; k++) {
     // idle: each stone grows its own territory (Idle reach x half its nearest link, so idle territories
     // don't join; only touch connects stones), holds, dies back from the root, rests; 4 stones out of phase
