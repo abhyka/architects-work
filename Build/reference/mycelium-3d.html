@@ -58,6 +58,7 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">Depth fade<input id="fog" type="range" min="0" max="0.9" step="0.01" value="0.55"><span></span></div>
     <div class="row">Sway (mm)<input id="sway" type="range" min="0" max="25" step="0.5" value="8"><span></span></div>
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
+    <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
     <label class="chk"><input id="cores" type="checkbox"> show the light cores</label>
     <label class="chk"><input id="dust" type="checkbox" checked> spores in the air</label>
@@ -102,71 +103,57 @@ function makeNoise(r) {                // smooth 3D vector field (sums of warped
 }
 
 // ---------- network generation ----------
-function generate(seed, dens) {
-  // v10 pass 2 (7 Dec, Halim): the keystones HANG: the network is attached under the stones (top of
-  // the volume) and hangs below them; dense web through the whole volume; structured fan hyphae
-  // (veins) instead of hair; thick braided cords with a sheath of hyphae; no floor mats.
+function generate(seed, dens, nPer) {
+  // v10 pass 3 (7 Dec, Halim: "kind of creepy for our audience; increase the connections but remove the
+  // spider-like webbing"): no junction mesh, no sagging cords, no bridges, no tufts. Every PAIR of stones
+  // is joined by a braided band of strands that leave from under the stones, sink to their own height,
+  // flow across and part / merge like a river delta. Root-like explorers reach from each stone toward
+  // the edges and fade (they fill the space without closing cells). Fine vein fans along the strands.
   const r = mulberry32(seed), noise = makeNoise(r), flow = makeNoise(r);
   const rv = () => { let v; do { v = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; } while (dot(v, v) > 1 || dot(v, v) < 1e-4); return norm(v); };
-  // 1. nodes: the 4 keystones (under the stones, top of the volume) + hubs hanging through the volume
-  const nodes = KS.map(p => ({p, ks: true}));
-  const nHub = 34;
-  for (let h = 0; h < nHub; h++) {
-    let best = null, bd = -1;
-    for (let t = 0; t < 20; t++) {
-      const c = [(r() * 2 - 1) * 1.85, .12 + r() * .7, (r() * 2 - 1) * 1.13];
-      let md = 1e9; for (const n of nodes) md = Math.min(md, len(sub(c, n.p)) * (n.ks ? .8 : 1));
-      if (md > bd) { bd = md; best = c; }
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // 1. strands per pair: a shared bowed base curve, each strand with its own height and lateral lane
+  const strands = [];
+  PAIRS.forEach(([a, b], pi) => {
+    const A = KS[a], B = KS[b], L0 = Math.hypot(B[0] - A[0], B[2] - A[2]);
+    const dir = norm([B[0] - A[0], 0, B[2] - A[2]]), side = [-dir[2], 0, dir[0]];
+    const bow = (r() - .5) * .35 * L0, ofs = r() * 50;
+    const m = nPer + Math.floor(r() * 3) - 1;
+    for (let j = 0; j < m; j++) {
+      const lane = ((j + .5) / m - .5) * 2 * (.12 + .1 * r()) * L0;     // spread across the band
+      const h = .25 + r() * .5, kq = 2 + r() * 3, pq = r() * 6.283, o2 = r() * 50;
+      const n = Math.ceil(L0 * 1.3 / .012), pts = [];
+      for (let i = 0; i <= n; i++) {
+        const s = i / n, env = Math.pow(Math.sin(Math.PI * s), .8);
+        const merge = .5 + .5 * Math.sin(s * kq * Math.PI + pq);          // lanes part and merge
+        const lat = (bow * 4 * s * (1 - s)) + lane * env * (.35 + .65 * merge);
+        const drop = sstep(0, .2, s) * sstep(1, .8, s);                     // down from the stone, level, up
+        let p = [A[0] + (B[0] - A[0]) * s + side[0] * lat, VH - (VH - h) * drop, A[2] + (B[2] - A[2]) * s + side[2] * lat];
+        const nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs);
+        p = add(p, mul(nz, .07 * env));
+        p[1] = Math.min(VH, Math.max(.06, p[1]));
+        pts.push(p);
+      }
+      const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+      strands.push({pi, a, b, pts, arc, L: arc[arc.length - 1]});
     }
-    nodes.push({p: best, ks: false});
-  }
-  // 2. cords: spanning tree + every node to its 3 nearest (keystones: 4)
-  const N = nodes.length, E = new Map();
-  const key = (a, b) => a < b ? a + ',' + b : b + ',' + a;
-  const all = [];
-  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) all.push([len(sub(nodes[a].p, nodes[b].p)), a, b]);
-  all.sort((x, y) => x[0] - y[0]);
-  const par = [...Array(N).keys()], find = x => par[x] === x ? x : (par[x] = find(par[x]));
-  for (const [d, a, b] of all) { const fa = find(a), fb = find(b); if (fa !== fb) { par[fa] = fb; E.set(key(a, b), [a, b]); } }
-  for (let a = 0; a < N; a++) {
-    const near = all.filter(e => e[1] === a || e[2] === a).slice(0, nodes[a].ks ? 4 : 3);
-    for (const [d, x, y] of near) if (d < (nodes[a].ks ? 1.4 : 1.0)) E.set(key(x, y), [x, y]);
-  }
-  // 3. trace every cord: it SAGS (hangs) between its ends, bows sideways a little, slow noise
-  const cords = [];
-  for (const [a, b] of E.values()) {
-    const A = nodes[a].p, B = nodes[b].p, L0 = len(sub(B, A));
-    const n = Math.max(10, Math.ceil(L0 / .012));
-    const dir = norm(sub(B, A)); let side = cross(dir, [0, 1, 0]); side = len(side) < 1e-3 ? [1, 0, 0] : norm(side);
-    const bow = (r() - .5) * .3 * L0, sag = (.06 + r() * .22) * Math.min(1, L0), ofs = [r() * 40, r() * 40, r() * 40];
-    const pts = [];
-    for (let i = 0; i <= n; i++) {
-      const s = i / n, bb = 4 * s * (1 - s);
-      let p = add(add(lerp3(A, B, s), mul(side, bow * bb)), [0, -sag * bb, 0]);
-      const big = noise(p[0] * 1.5 + ofs[0], p[1] * 1.5 + ofs[1], p[2] * 1.5 + ofs[2]);
-      const sm = noise(p[0] * 7 + ofs[1], p[1] * 7 + ofs[2], p[2] * 7 + ofs[0]);
-      const env = Math.sin(Math.PI * s);
-      p = add(p, mul(big, .06 * env * Math.min(1, L0)));
-      p = add(p, mul(sm, .008 * env));
-      p[1] = Math.min(Math.max(p[1], .05), VH);
-      pts.push(p);
-    }
-    const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
-    cords.push({a, b, pts, arc, L: arc[arc.length - 1], ks: nodes[a].ks || nodes[b].ks});
-  }
-  // 4. network distance from every keystone to every node (Dijkstra over the cords)
-  const adj = Array.from({length: N}, () => []);
-  for (const c of cords) { adj[c.a].push([c.b, c.L]); adj[c.b].push([c.a, c.L]); }
-  const dK = KS.map((_, k) => {
-    const d = Array(N).fill(1e3), done = Array(N).fill(false); d[k] = 0;
-    for (let it = 0; it < N; it++) {
-      let u = -1; for (let i = 0; i < N; i++) if (!done[i] && (u < 0 || d[i] < d[u])) u = i;
-      done[u] = true; for (const [v, w] of adj[u]) if (d[u] + w < d[v]) d[v] = d[u] + w;
-    }
-    return d;
   });
-  const pairD = PAIRS.map(([a, b]) => dK[a][b]);
-  // geometry buffers: position, dist to K1..K4 (network), weight, one random value per strand
+  // 2. network distances between the stones: nominal = mean strand length per pair, shortest over pairs
+  const DK = KS.map((_, i) => KS.map((_, j) => i === j ? 0 : 1e3));
+  PAIRS.forEach(([a, b], pi) => {
+    const ss = strands.filter(s => s.pi === pi), m = ss.reduce((t, s) => t + s.L, 0) / ss.length;
+    DK[a][b] = DK[b][a] = m;
+  });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) DK[i][j] = Math.min(DK[i][j], DK[i][k] + DK[k][j]);
+  const pairD = PAIRS.map(([a, b]) => DK[a][b]);
+  // along a strand of pair (a, b): da + db = D exactly (every strand of the pair lights for the route)
+  for (const s of strands) {
+    const D0 = DK[s.a][s.b];
+    s.d = s.arc.map(x => { const f = x / s.L, da = f * D0, db = (1 - f) * D0; return KS.map((_, k) => Math.min(DK[k][s.a] + da, DK[k][s.b] + db)); });
+    const n = s.pts.length;
+    s.T = s.pts.map((p, i) => norm(sub(s.pts[Math.min(n - 1, i + 1)], s.pts[Math.max(0, i - 1)])));
+    s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
+  }
   const P = [], D = [], Wt = [], R = [];
   let segs = 0, rr = 0; const CAP = 600000;
   const seg = (p0, p1, d0, d1, w0, w1) => {
@@ -175,34 +162,24 @@ function generate(seed, dens) {
     D.push(d0[0], d0[1], d0[2], d0[3], d1[0], d1[1], d1[2], d1[3]);
     Wt.push(w0, w1); R.push(rr, rr);
   };
-  const cordD = (c, i) => KS.map((_, k) => Math.min(dK[k][c.a] + c.arc[i], dK[k][c.b] + c.L - c.arc[i]));
-  for (const c of cords) {
-    c.d = c.pts.map((_, i) => cordD(c, i));
-    const n = c.pts.length;
-    c.T = c.pts.map((p, i) => norm(sub(c.pts[Math.min(n - 1, i + 1)], c.pts[Math.max(0, i - 1)])));
-    c.F = c.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
-  }
-  // 5. cords: thick braided bundles; strands part and rejoin along the way, splay at the nodes
-  for (const c of cords) {
-    const m = c.ks ? 10 + Math.floor(r() * 5) : 6 + Math.floor(r() * 4), rb = c.ks ? .013 : .008;
-    const n = c.pts.length;
+  // 3. each strand: a slim braided bundle (3-6 fibres), gathered tight, opening a little now and then
+  for (const s of strands) {
+    const m = 3 + Math.floor(r() * 4), rb = .006, n = s.pts.length;
     for (let j = 0; j < m; j++) {
-      const ph = r() * 6.283, rad = rb * (.3 + .7 * r()), tw = (r() < .5 ? -1 : 1) * (2 + r() * 4) * 6.283;
-      const kp = 3 + r() * 6, pp = r() * 6.283;
-      const wj = (c.ks ? .95 : .8) * (.65 + .35 * r());
+      const ph = r() * 6.283, rad = rb * (.3 + .7 * r()), tw = (r() < .5 ? -1 : 1) * (2 + r() * 3) * 6.283;
+      const kp = 2 + r() * 4, pp = r() * 6.283, wj = .85 * (.7 + .3 * r());
       let prev = null, pd = null; rr = r();
       for (let i = 0; i < n; i++) {
-        const a = c.arc[i], splay = 1 + 3 * (Math.exp(-a / .06) + Math.exp(-(c.L - a) / .06));
-        const part = .5 + .9 * (.5 + .5 * Math.sin(a * kp + pp));            // strands part and rejoin
-        const ang = ph + tw * a, [Nn, Bn] = c.F[i], rq = rad * splay * part;
-        const p = add(c.pts[i], add(mul(Nn, Math.cos(ang) * rq), mul(Bn, Math.sin(ang) * rq)));
-        if (prev) seg(prev, p, pd, c.d[i], wj, wj);
-        prev = p; pd = c.d[i];
+        const a = s.arc[i], part = .6 + .8 * (.5 + .5 * Math.sin(a * kp + pp));
+        const open = 1 + 1.5 * (Math.exp(-a / .05) + Math.exp(-(s.L - a) / .05));
+        const ang = ph + tw * a, [Nn, Bn] = s.F[i], rq = rad * part * open;
+        const p = add(s.pts[i], add(mul(Nn, Math.cos(ang) * rq), mul(Bn, Math.sin(ang) * rq)));
+        if (prev) seg(prev, p, pd, s.d[i], wj, wj);
+        prev = p; pd = s.d[i];
       }
     }
   }
-  // 6. hyphae walker. Fans fork in one plane (dichotomous, like veins) and follow a smooth flow;
-  //    o: {jit, flow, grav, fork, maxGen, step}
+  // 4. walker for fans and explorers: forks in one plane, smooth flow, optional target height
   const walk = (p0, dir0, fn0, L, d0, w0, o) => {
     const stack = [[p0, dir0, fn0, L, 0, d0, w0]];
     while (stack.length && segs < CAP) {
@@ -212,16 +189,16 @@ function generate(seed, dens) {
       let t = 0;
       while (t < Lb) {
         const fl = flow(p[0] * 2.2, p[1] * 2.2, p[2] * 2.2);
-        dir = norm(add(add(dir, mul(rv(), o.jit)), add(mul(fl, o.flow), [0, -o.grav, 0])));
+        dir = norm(add(add(dir, mul(rv(), o.jit)), add(mul(fl, o.flow), [0, o.lvl != null ? (o.lvl - p[1]) * o.lvlK : -o.grav, 0])));
         let q = add(p, mul(dir, step));
         if (q[1] > VH) { q[1] = VH; dir[1] = -Math.abs(dir[1]); }
-        if (q[1] < .03 || Math.abs(q[0]) > 2.05 || Math.abs(q[2]) > 1.3) break;
+        if (q[1] < .04 || Math.abs(q[0]) > 2.05 || Math.abs(q[2]) > 1.3) break;
         t += step;
         const dq = d.map(x => x + step);
         const f0 = w * Math.pow(Math.max(0, 1 - (t - step) / Lb), .5), f1 = w * Math.pow(Math.max(0, 1 - t / Lb), .5);
         seg(p, q, d, dq, f0, f1);
-        if (gen < o.maxGen && Lb - t > .06 && r() < o.fork) {       // fork: both halves turn away
-          const a = (18 + r() * 14) * Math.PI / 180, perp = norm(cross(dir, fn));
+        if (gen < o.maxGen && Lb - t > .08 && r() < o.fork) {
+          const a = (16 + r() * 14) * Math.PI / 180, perp = norm(cross(dir, fn));
           const cd = norm(add(mul(dir, Math.cos(a)), mul(perp, Math.sin(a))));
           dir = norm(add(mul(dir, Math.cos(a * .6)), mul(perp, -Math.sin(a * .6))));
           stack.push([q, cd, fn, (Lb - t) * (.7 + .2 * r()), gen + 1, dq, w * .85]);
@@ -230,67 +207,42 @@ function generate(seed, dens) {
       }
     }
   };
-  const SHEATH = {jit: .03, flow: .02, grav: .005, fork: 0, maxGen: 0, step: .01};
-  const FAN = {jit: .05, flow: .08, grav: .03, fork: .05, maxGen: 4, step: .01};
-  for (const c of cords) {
-    const n = c.pts.length;
-    // sheath: short hyphae lying along the cord (a fuzzy coat)
-    for (let h = 0, cnt = Math.round(c.L * 70 * dens); h < cnt; h++) {
-      const i = Math.floor(r() * n), [Nn, Bn] = c.F[i], a = r() * 6.283;
+  const FAN = {jit: .04, flow: .07, grav: .01, fork: .045, maxGen: 3, step: .01};
+  const SHEATH = {jit: .02, flow: .01, grav: 0, fork: 0, maxGen: 0, step: .01};
+  for (const s of strands) {
+    const n = s.pts.length;
+    for (let h = 0, cnt = Math.round(s.L * 12 * dens); h < cnt; h++) {      // a light coat, lying along
+      const i = Math.floor(r() * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
       const rad = add(mul(Nn, Math.cos(a)), mul(Bn, Math.sin(a)));
-      const dir = norm(add(mul(c.T[i], r() < .5 ? -1 : 1), mul(rad, .25)));
-      walk(add(c.pts[i], mul(rad, (c.ks ? .02 : .013) * r())), dir, rad, .03 + r() * .09, c.d[i], .22 + .1 * r(), SHEATH);
+      walk(add(s.pts[i], mul(rad, .008 * r())), norm(add(mul(s.T[i], r() < .5 ? -1 : 1), mul(rad, .15))), rad, .03 + r() * .06, s.d[i], .2, SHEATH);
     }
-    // fans: hyphae leaving the cord, forking in the plane of the cord (vein-like)
-    for (let h = 0, cnt = Math.round(c.L * 22 * dens); h < cnt; h++) {
-      const i = Math.floor(r() * n), [Nn, Bn] = c.F[i], a = r() * 6.283;
-      const rad = add(mul(Nn, Math.cos(a)), mul(Bn, Math.sin(a)));
-      const dir = norm(add(rad, mul(c.T[i], (r() - .5) * .8)));
-      walk(c.pts[i], dir, norm(cross(dir, c.T[i])), .15 + Math.pow(r(), 1.3) * .6, c.d[i], .38 + .14 * r(), FAN);
+    for (let h = 0, cnt = Math.round(s.L * 6 * dens); h < cnt; h++) {       // vein fans off the strand
+      const i = Math.floor(.1 * n + r() * .8 * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
+      const rad = add(mul(Nn, Math.cos(a) * 1.4), mul(Bn, Math.sin(a) * .4));   // mostly sideways, not down
+      const dir = norm(add(rad, mul(s.T[i], (r() - .5) * 1.2)));
+      walk(s.pts[i], dir, norm(cross(dir, s.T[i])), .1 + Math.pow(r(), 1.4) * .35, s.d[i], .32 + .12 * r(), {...FAN, lvl: s.pts[i][1], lvlK: .4});
     }
   }
-  // 7. hubs: a few fans; keystones: a hanging tuft under each stone
-  for (let h = KS.length; h < N; h++) {
-    const d = KS.map((_, k) => dK[k][h]);
-    for (let i = 0; i < Math.round(7 * dens); i++) { const v = rv(); walk(nodes[h].p, v, norm(cross(v, rv())), .08 + r() * .25, d, .32, FAN); }
-  }
+  // 5. explorers: root-like branches from under each stone toward open space and the edges
   KS.forEach((kp, k) => {
-    const d0 = KS.map((_, j) => dK[j][k]);
-    for (let i = 0; i < Math.round(36 * dens); i++) {
-      const a = r() * 6.283, out = [Math.cos(a), 0, Math.sin(a)];
-      const start = [kp[0] + out[0] * .1 * r(), VH - .005, kp[2] + out[2] * .1 * r()];
-      const dir = norm([out[0] * .7, -.7 - r() * .5, out[2] * .7]);
-      walk(start, dir, norm(cross(dir, [0, 1, 0])), .08 + Math.pow(r(), 1.3) * .35, d0, .3, {...FAN, grav: .05});
+    const d0 = KS.map((_, j) => DK[j][k]);
+    const others = KS.filter((_, j) => j !== k).map(q => Math.atan2(q[2] - kp[2], q[0] - kp[0]));
+    const cnt = Math.round(9 * dens);
+    for (let i = 0; i < cnt; i++) {
+      let ang, tries = 0;                                                   // away from the other stones
+      do { ang = r() * 6.283; tries++; } while (tries < 20 && others.some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .5));
+      const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .5, -.85, out[2] * .5]);
+      walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .6 + r() * 1.1, d0, .55,
+        {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .25 + r() * .45, lvlK: .35});
     }
   });
-  // 8. bridges: thin single threads across the gaps between cords (anastomosis), they sag too
-  for (let h = 0, cnt = Math.round(90 * dens); h < cnt; h++) {
-    const c1 = cords[Math.floor(r() * cords.length)], i1 = Math.floor(r() * c1.pts.length), A = c1.pts[i1];
-    let B = null, dB = null;
-    for (let t = 0; t < 16; t++) {
-      const c2 = cords[Math.floor(r() * cords.length)]; if (c2 === c1) continue;
-      const i2 = Math.floor(r() * c2.pts.length), q = c2.pts[i2], l = len(sub(q, A));
-      if (l > .2 && l < .75) { B = q; dB = c2.d[i2]; break; }
-    }
-    if (!B) continue;
-    const L0 = len(sub(B, A)), n = Math.ceil(L0 / .012), sag = .03 + r() * .1, ofs = r() * 50;
-    let prev = A, pd = c1.d[i1]; rr = r();
-    const w = .26 + .1 * r();
-    for (let i = 1; i <= n; i++) {
-      const s = i / n, bb = 4 * s * (1 - s);
-      let p = add(lerp3(A, B, s), [0, -sag * bb, 0]);
-      p = add(p, mul(noise(p[0] * 5 + ofs, p[1] * 5, p[2] * 5), .03 * bb));
-      const d = KS.map((_, k) => Math.min(c1.d[i1][k] + s * L0, dB[k] + (1 - s) * L0));
-      seg(prev, p, pd, d, w, w);
-      prev = p; pd = d;
-    }
-  }
+  const cords = strands;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
   g.setAttribute('dist', new THREE.Float32BufferAttribute(D, 4));
   g.setAttribute('wt', new THREE.Float32BufferAttribute(Wt, 1));
   g.setAttribute('rnd', new THREE.Float32BufferAttribute(R, 1));
-  return {geo: g, segs, pairD, nodes, cords: cords.length};
+  return {geo: g, segs, pairD, cords: cords.length};
 }
 
 // ---------- shaders: one lighting function, shared by filaments and spores ----------
@@ -405,12 +357,12 @@ let lines = null, netInfo = null, seed = 7;
 function build() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); }
   const t0 = performance.now();
-  netInfo = generate(seed, +$('dens').value);
+  netInfo = generate(seed, +$('dens').value, +$('conn').value);
   lines = new THREE.LineSegments(netInfo.geo, lineMat);
   lines.frustumCulled = false;
   scene.add(lines);
   U.uPD.value = netInfo.pairD.slice();
-  $('info').textContent = `seed ${seed} · ${netInfo.nodes.length} nodes · ${netInfo.cords} cords · ${(netInfo.segs / 1000).toFixed(0)}k segments · built in ${(performance.now() - t0).toFixed(0)} ms`;
+  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(netInfo.segs / 1000).toFixed(0)}k segments · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
 const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN * 3), dr = new Float32Array(dustN);
@@ -516,10 +468,10 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'dens'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
-$('dens').addEventListener('change', build);
+$('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
 $('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
 $('demo').onclick = () => setDemo(!demoOn);
 $('ptitle').onclick = () => $('panel').classList.toggle('min');
