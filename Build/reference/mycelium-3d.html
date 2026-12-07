@@ -86,6 +86,7 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
     <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
+    <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
     <div class="row">Stone glow<input id="sglow" type="range" min="0" max="0.6" step="0.01" value="0.18"><span></span></div>
     <label class="chk"><input id="deep" type="checkbox"> deep dark (only the lights reveal it, branches to the bottom)</label>
     <div id="deepRows" style="display:none">
@@ -153,7 +154,7 @@ function makeNoise(r) {                // smooth 3D vector field (sums of warped
 }
 
 // ---------- network generation ----------
-function generate(seed, dens, nPer, deep) {
+function generate(seed, dens, nPer, under) {
   // v10 pass 3 (7 Dec, Halim: "kind of creepy for our audience; increase the connections but remove the
   // spider-like webbing"): no junction mesh, no sagging cords, no bridges, no tufts. Every PAIR of stones
   // is joined by a braided band of strands that leave from under the stones, sink to their own height,
@@ -292,11 +293,11 @@ function generate(seed, dens, nPer, deep) {
   });
   // 6. deep dark option (7 Dec): undergrowth - fine branches hanging from the bands down into the lower
   // volume, so the bottom fills up; dim, only seen where a light passes low
-  if (deep) {
+  if (under > 0) {
     const UNDER = {jit: .035, flow: .1, grav: 0, fork: .05, maxGen: 3, step: .012, lvlK: .25};
     for (const s of strands) {
       const n = s.pts.length;
-      for (let h = 0, cnt = Math.round(s.L * 9 * dens); h < cnt; h++) {
+      for (let h = 0, cnt = Math.round(s.L * 9 * dens * under); h < cnt; h++) {
         const i = Math.floor(.08 * n + r() * .84 * n), a = r() * 6.283;
         const dir = norm([Math.cos(a) * .6, -.8 - r() * .4, Math.sin(a) * .6]);
         walk(s.pts[i], dir, norm(cross(dir, [0, 1, 0])), .25 + Math.pow(r(), 1.2) * .7, s.d[i], .28 + .1 * r(),
@@ -305,7 +306,7 @@ function generate(seed, dens, nPer, deep) {
     }
     KS.forEach((kp, k) => {                                               // more low roots from each stone
       const d0 = KS.map((_, j) => DK[j][k]);
-      for (let i = 0, cnt = Math.round(10 * dens); i < cnt; i++) {
+      for (let i = 0, cnt = Math.round(10 * dens * under); i < cnt; i++) {
         const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
         walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, d0, .4,
           {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12});
@@ -656,7 +657,7 @@ function build() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); lines = null; }
   const t0 = performance.now();
   if (netInfo) netInfo.geo.dispose();
-  netInfo = generate(seed, +$('dens').value, +$('conn').value, $('deep').checked);
+  netInfo = generate(seed, +$('dens').value, +$('conn').value, +$('under').value);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
   $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
@@ -866,10 +867,12 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
-$('dens').addEventListener('change', build); $('deep').addEventListener('change', build); $('conn').addEventListener('change', build);
+$('dens').addEventListener('change', build); $('under').addEventListener('change', build);
+$('deep').addEventListener('change', () => { if ($('deep').checked && +$('under').value === 0) { $('under').value = 1; showVal('under'); build(); } });   // deep dark brings the bottom branches (1) unless set
+$('conn').addEventListener('change', build);
 ['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow', 'pixels'][i]; build(); });
 ['dlen', 'dsp', 'pcount'].forEach(id => $(id).addEventListener('change', build));
 if (['#dashes', '#field', '#flow', '#pixels'].includes(location.hash)) style = location.hash.slice(1);
