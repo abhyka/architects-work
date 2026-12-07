@@ -89,6 +89,9 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <label class="chk"><input id="grow" type="checkbox"> growth (main strands grow out and draw back; fine branches fade with them)</label>
     <div id="growRows" style="display:none">
       <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="60"><span></span></div>
+      <div class="row">Growing strands<input id="gamt" type="range" min="0" max="1" step="0.05" value="1"><span></span></div>
+      <div class="row">Growth speed<input id="gspd2" type="range" min="0.5" max="4" step="0.1" value="1"><span></span></div>
+      <div class="row">Growth glow<input id="gglow" type="range" min="0" max="3" step="0.05" value="1"><span></span></div>
       <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
     </div>
     <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
@@ -408,6 +411,7 @@ uniform float uPD[6];            // per pair: network distance between the two s
 uniform float uTW;               // touch weight
 uniform vec4 uGT;                // growth option: touch front per stone (m along the network)
 uniform float uGrow, uGCyc;      // growth option amount, life cycle s
+uniform float uGAmt, uGSpd, uGGlow;   // growth: share of strands that grow, front speed, glow on growing tips
 uniform float uBandW[6];         // which bands the touch front may grow along (per pair, eased)
 uniform vec3 uKCol[4];           // optional colour per keystone (7 Dec)
 uniform float uColor, uCReach;   // colour amount (0 = black and white), reach in m along the network
@@ -451,12 +455,17 @@ void main(){
   // passed the point where they hang off, and fade out before the front draws back past it
   float cyc = uGCyc * (.75 + .5 * fract(gro.x * 7.13));
   float ph = fract(uTime / cyc + gro.x * 13.7);
-  float F = 1.08 * smoothstep(0., .38, ph) * (1. - smoothstep(.66, .95, ph));   // front 0..1 along the strand
+  // Speed: how quickly the front travels (the grow and draw-back parts of the life get shorter, the hold longer)
+  float tg = clamp(.38 / uGSpd, .04, .6), tb = clamp(.29 / uGSpd, .03, .34);
+  float F = 1.08 * smoothstep(0., tg, ph) * (1. - smoothstep(.95 - tb, .95, ph));   // front 0..1 along the strand
+  float still = step(uGAmt, fract(gro.x * 37.13));                       // Growing strands: the rest stay fully grown
+  F = mix(F, 1.2, still);
   float uu = gro.y * (.95 + .1 * rnd);                                       // fibres of a bundle slightly apart
   float lifeM = smoothstep(F, F - .025, uu);
   float lifeH = smoothstep(gro.y + .03, gro.y + .16, F);
   float life = mix(lifeM, lifeH, gro.z);
-  float tipG = exp(-pow((F - uu) / .02, 2.)) * (1. - smoothstep(.3, .38, ph)) * step(ph, .38) * (1. - gro.z) * .7;
+  float gw = .02 * (.6 + .6 * uGGlow);                                     // Growth glow: brighter and a little longer head
+  float tipG = exp(-pow((F - uu) / gw, 2.)) * (1. - smoothstep(tg * .8, tg, ph)) * step(ph, tg) * (1. - gro.z) * (1. - still) * .7 * uGGlow;
   float tipD = 0.;
   // touch: held stones grow their bands toward the other stones and keep them (as long as held);
   // hyphae fade in with their strand there too
@@ -531,7 +540,7 @@ const U = {
   uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
-  uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uGAmt: {value: 1}, uGSpd: {value: 1}, uGGlow: {value: 1}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
 const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
@@ -883,7 +892,7 @@ const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
 const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function growUpdate(dt, T) {
   U.uGrow.value = ease(U.uGrow.value, $('grow').checked ? 1 : 0, 2, dt);
-  U.uGCyc.value = +$('gcyc').value;
+  U.uGCyc.value = +$('gcyc').value; U.uGAmt.value = +$('gamt').value; U.uGSpd.value = +$('gspd2').value; U.uGGlow.value = +$('gglow').value;
   const sp = +$('gspd').value;
   // bands the touch front may use: with 2+ stones held only the bands between held stones; with one, all its bands
   const nHeld = S.held.filter(h => h).length;
@@ -944,7 +953,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('under').addEventListener('change', build);
