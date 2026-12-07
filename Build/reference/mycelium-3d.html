@@ -740,13 +740,12 @@ function tick(now, manual) {
   for (let k = 0; k < 4; k++) {
     S.hold[k] = ease(S.hold[k], S.held[k] ? 1 : 0, S.held[k] ? 2.4 : .3, dt);   // quick attack, long calm release
     S.age[k] += dt; S.flash[k] *= Math.exp(-dt * 1.2);
-    if (S.held[k] && S.age[k] - S.lastRip[k] > 2.2) { S.lastRip[k] = S.age[k]; ripple(k, .55); }   // a pulse while held
   }
   PAIRS.forEach(([a, b], i) => {
     const both = S.held[a] && S.held[b];
     if (both) {
       const was = S.pairG[i]; S.pairG[i] = Math.min(1, S.pairG[i] + dt / 1.5);
-      if (was < 1 && S.pairG[i] >= 1) { S.pairF[i] = 1; ripple(a, .9); ripple(b, .9); }   // the fronts meet: both stones ripple
+      if (was < 1 && S.pairG[i] >= 1) S.pairF[i] = 1;            // the fronts meet: a soft swell (ripples only on touch, Halim 7 Dec)
       S.pairS[i] = ease(S.pairS[i], 1, 3, dt);
     } else {
       S.pairS[i] = ease(S.pairS[i], 0, .25, dt);
