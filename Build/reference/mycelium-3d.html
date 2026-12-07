@@ -88,6 +88,12 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
     <label class="chk"><input id="colour" type="checkbox"> colour per keystone (fades with distance)</label>
     <div class="row" id="creachRow" style="display:none">Colour reach (m)<input id="creach" type="range" min="0.2" max="3" step="0.05" value="1.2"><span></span></div>
+    <label class="chk"><input id="bg" type="checkbox"> background flow field</label>
+    <div id="bgRows" style="display:none">
+      <div class="row">Flow strength<input id="bgS" type="range" min="0.1" max="3" step="0.05" value="1"><span></span></div>
+      <div class="row">Flow speed (cm/s)<input id="bgV" type="range" min="0.5" max="15" step="0.5" value="3"><span></span></div>
+      <div class="row">Flow particles (k)<input id="bgN" type="range" min="1" max="30" step="1" value="8"><span></span></div>
+    </div>
     <label class="chk"><input id="cores" type="checkbox"> show the light cores</label>
     <label class="chk"><input id="dust" type="checkbox" checked> spores in the air</label>
     <div class="k" id="info" style="margin-top:8px;color:#666;font-size:11px"></div>
@@ -605,6 +611,64 @@ const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN
 dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('rnd', new THREE.BufferAttribute(dr, 1));
 const dust = new THREE.Points(dg, new THREE.ShaderMaterial({uniforms: U, vertexShader: dustVS, fragmentShader: dustFS, ...maxBlend}));
 dust.frustumCulled = false; scene.add(dust);
+// background flow (7 Dec, option): faint particles drifting through the whole volume on a slow swirling
+// current (time-varying noise field), drawn as short streaks; lit by the lights and ripples like the rest;
+// in colour mode they take the colour of the nearest stone (straight-line distance)
+const bgVS = /* glsl */`
+attribute float wt;
+${LIGHT}
+uniform float uBg, uColor, uCReach;
+uniform vec3 uKCol[4], uKPos[4];
+varying float vB; varying vec3 vCol;
+void main(){
+  vec3 p = position;
+  vB = uBg * wt * (.05 + lightAt(p) * .35 + rippleAt(p) * 1.2);
+  vec4 kd = vec4(length(p - uKPos[0]), length(p - uKPos[1]), length(p - uKPos[2]), length(p - uKPos[3]));
+  vec4 kw = exp(-kd / uCReach);
+  float ks = kw.x + kw.y + kw.z + kw.w;
+  vCol = mix(vec3(1.), (uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w) / max(ks, 1e-4), clamp(ks, 0., 1.) * uColor);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+}`;
+const bgFS = /* glsl */`varying float vB; varying vec3 vCol; void main(){ gl_FragColor = vec4(vCol * min(vB, 1.5), 1.); }`;
+U.uBg = {value: 0}; U.uKPos = {value: KS.map(k => new THREE.Vector3(k[0], k[1], k[2]))};
+const BG = {n: 0, pos: null, age: null, life: null, spd: null, geo: null, noise: makeNoise(mulberry32(4242))};
+const bgLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({uniforms: U, vertexShader: bgVS, fragmentShader: bgFS, ...maxBlend}));
+bgLines.frustumCulled = false; bgLines.renderOrder = -1; scene.add(bgLines);
+function bgSpawn(i) {
+  BG.pos[i * 3] = (Math.random() * 2 - 1) * 2.05; BG.pos[i * 3 + 1] = Math.random() * VH; BG.pos[i * 3 + 2] = (Math.random() * 2 - 1) * 1.3;
+  BG.age[i] = 0; BG.life[i] = 6 + Math.random() * 8; BG.spd[i] = .6 + Math.random() * .8;
+}
+function bgInit(n) {
+  BG.n = n; BG.pos = new Float32Array(n * 3); BG.age = new Float32Array(n); BG.life = new Float32Array(n); BG.spd = new Float32Array(n);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  g.setAttribute('wt', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  bgLines.geometry.dispose(); bgLines.geometry = g; BG.geo = g;
+  for (let i = 0; i < n; i++) { bgSpawn(i); BG.age[i] = Math.random() * BG.life[i]; }
+}
+let bgFrame = 0;
+function bgUpdate(dt, T) {
+  const on = $('bg').checked;
+  U.uBg.value = ease(U.uBg.value, on ? +$('bgS').value : 0, 1.5, dt);
+  bgLines.visible = U.uBg.value > .002;
+  if (!bgLines.visible) return;
+  const want = +$('bgN').value * 1000; if (BG.n !== want) bgInit(want);
+  const P = BG.geo.attributes.position.array, W = BG.geo.attributes.wt.array, sp = +$('bgV').value / 100, sc = 1.3, tr = .035, nz = BG.noise;
+  bgFrame++;
+  for (let i = 0; i < BG.n; i++) {
+    const o = i * 3; BG.age[i] += dt;
+    let x = BG.pos[o], y = BG.pos[o + 1], z = BG.pos[o + 2];
+    if (BG.age[i] > BG.life[i] || Math.abs(x) > 2.1 || Math.abs(z) > 1.35 || y < 0 || y > VH + .05) { bgSpawn(i); W[i * 2] = W[i * 2 + 1] = 0; continue; }
+    const n = nz(x * sc + T * .015, y * sc * .6, z * sc - T * .011);          // a slow, mostly level current
+    let dx = n[0], dy = n[1] * .25, dz = n[2]; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    const v = sp * BG.spd[i] * dt;
+    x += dx * v; y += dy * v; z += dz * v; BG.pos[o] = x; BG.pos[o + 1] = y; BG.pos[o + 2] = z;
+    P[i * 6] = x - dx * tr; P[i * 6 + 1] = y - dy * tr; P[i * 6 + 2] = z - dz * tr; P[i * 6 + 3] = x; P[i * 6 + 4] = y; P[i * 6 + 5] = z;
+    const t = BG.age[i] / BG.life[i], f = Math.min(1, t * 4) * Math.min(1, (1 - t) * 4);
+    W[i * 2] = f * .1; W[i * 2 + 1] = f;
+  }
+  BG.geo.attributes.position.needsUpdate = true; BG.geo.attributes.wt.needsUpdate = true;
+}
 // light cores (optional, to see where the lights are)
 const cg = new THREE.BufferGeometry(), cp = new Float32Array(MAXL * 3), ci = new Float32Array(MAXL);
 cg.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cg.setAttribute('inten', new THREE.BufferAttribute(ci, 1));
@@ -731,7 +795,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
@@ -811,6 +875,8 @@ function tick(now, manual) {
   U.uTime.value = T; U.uR.value = +$('reach').value; U.uAmb.value = +$('amb').value; U.uExp.value = +$('exp').value; U.uFog.value = +$('fog').value;
   U.uColor.value = ease(U.uColor.value, $('colour').checked ? 1 : 0, 3, dt); U.uCReach.value = +$('creach').value;
   $('creachRow').style.display = $('colour').checked ? '' : 'none';
+  $('bgRows').style.display = $('bg').checked ? '' : 'none';
+  bgUpdate(dt, T);
   { const pu = pixelPass.uniforms, pr = renderer.getPixelRatio(); renderer.getDrawingBufferSize(pu.uRes.value);
     pu.uCell.value = +$('pcell').value * pr; pu.uThr.value = +$('pthr').value; pu.uGain.value = +$('pgain').value; pu.uDetail.value = +$('pdet').value; } U.uSway.value = +$('sway').value / 1000; U.uTW.value = +$('tw').value;
   U.uShow.value = $('cores').checked ? 1 : 0; dust.visible = $('dust').checked; bloom.strength = +$('bloom').value * (style === 'pixels' ? .35 : 1);   // blocks would bloom into glare
