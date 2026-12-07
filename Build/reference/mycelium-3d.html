@@ -86,6 +86,11 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
     <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
+    <label class="chk"><input id="grow" type="checkbox"> growth animation (as in TouchDesigner v9)</label>
+    <div id="growRows" style="display:none">
+      <div class="row">Growth cycle (s)<input id="gcyc" type="range" min="20" max="240" step="5" value="90"><span></span></div>
+      <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
+    </div>
     <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
     <div class="row">Stone glow<input id="sglow" type="range" min="0" max="0.6" step="0.01" value="0.18"><span></span></div>
     <label class="chk"><input id="deep" type="checkbox"> deep dark (only the lights reveal it, branches to the bottom)</label>
@@ -131,6 +136,7 @@ const KS_FLOOR = [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
 // 7 Dec: the keystones hang; their nodes sit at the top of the volume, right under the stones' bottoms
 const KS = KS_FLOOR.map(([x, y]) => [x - CW / 2, VH, y - CD / 2]);
 const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+const GR = {dmax: [3, 3, 3, 3], gt: [0, 0, 0, 0], ph: [0, .27, .55, .8]};   // growth option state (see growUpdate)
 const MAXL = 18;                       // lights in the shader: idle (<=10) + 4 stones + 4 visitors
 
 // ---------- small vector helpers (arrays) ----------
@@ -377,6 +383,13 @@ uniform vec4 uHold, uAge, uRip;  // per keystone: held amount, s since touch, ri
 uniform vec2 uPair[6];           // per pair: x = route grown 0..1, y = route strength
 uniform float uPD[6];            // per pair: network distance between the two stones
 uniform float uTW;               // touch weight
+uniform vec4 uGI, uDI, uGT;      // growth option: per stone idle front, idle die-back front, touch front (m along the network)
+uniform vec4 uTipI, uTipT;       // brightness of the growing tips (only while a front moves)
+uniform float uGrow;             // growth option amount (0 = everything fully grown)
+vec4 grownMask(vec4 d){          // a soft front: grown where d < front, died back where d < die-back front
+  vec4 idle = smoothstep(uGI, uGI - .04, d) * smoothstep(uDI, uDI + .06, d);
+  return max(idle, smoothstep(uGT, uGT - .04, d));
+}
 uniform vec3 uKCol[4];           // optional colour per keystone (7 Dec)
 uniform float uColor, uCReach;   // colour amount (0 = black and white), reach in m along the network
 varying vec3 vRGB;
@@ -413,6 +426,12 @@ void main(){
   vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
   // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
   vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55);   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
+  // growth option: the network grows out from the stones along its own paths and dies back from the roots
+  vec4 gm = grownMask(dist);
+  float grown = max(max(gm.x, gm.y), max(gm.z, gm.w));
+  vec4 tipD = (uGI - dist) / .05, tipT = (uGT - dist) / .05;
+  float tip = dot(exp(-tipD * tipD), uTipI) + dot(exp(-tipT * tipT), uTipT);   // a soft bright head on each growing tip
+  vRGB = mix(vRGB, vRGB * grown + uExp * vCol * min(tip, 1.5) * .35 * wt, uGrow);
   vRGB *= mix(1. - uFog, 1., smoothstep(0., uVH, p.y));   // depth: low threads (far from the projector) dimmer
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
@@ -473,7 +492,9 @@ const U = {
   uColor: {value: 0}, uCReach: {value: 1.2},
   uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
-  uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
+  uGI: {value: new THREE.Vector4()}, uDI: {value: new THREE.Vector4()}, uGT: {value: new THREE.Vector4()},
+  uTipI: {value: new THREE.Vector4()}, uTipT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
 const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
@@ -660,6 +681,9 @@ function build() {
   netInfo = generate(seed, +$('dens').value, +$('conn').value, +$('under').value);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
+  { const d = netInfo.geo.attributes.dist.array; GR.dmax = [0, 0, 0, 0];
+    for (let i = 0; i < d.length; i += 4) { const m = Math.min(d[i], d[i + 1], d[i + 2], d[i + 3]);
+      for (let k = 0; k < 4; k++) if (d[i + k] === m && m < 20) GR.dmax[k] = Math.max(GR.dmax[k], m); } }
   $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
@@ -819,6 +843,28 @@ function press(k) {
 function release(k) { S.held[k] = false; }
 const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
 
+// growth option (8 Dec, as v9 in TouchDesigner): per stone an idle cycle (grow out along the network, hold,
+// die back from the root, rest; stones out of phase) plus a touch front: held = grows to half of the
+// longest link to another stone (two stones held meet in the middle), release = shrinks back
+const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+function growUpdate(dt, T) {
+  U.uGrow.value = ease(U.uGrow.value, $('grow').checked ? 1 : 0, 2, dt);
+  const cyc = +$('gcyc').value, sp = +$('gspd').value;
+  for (let k = 0; k < 4; k++) {
+    const D = GR.dmax[k] + .1, t = ((T / cyc + GR.ph[k]) % 1 + 1) % 1;
+    // 0-.45 grow out, .45-.7 hold, .7-.92 die back from the root, .92-1 empty
+    const g = t < .45 ? D * smooth01(t / .45) : t < .92 ? D : 0;
+    const die = t < .7 ? 0 : t < .92 ? D * smooth01((t - .7) / .22) : D;
+    const gi = 'xyzw'[k];
+    U.uGI.value[gi] = g; U.uDI.value[gi] = die;
+    U.uTipI.value[gi] = t < .45 && t > .01 ? 1 : 0;
+    // touch front
+    let reach = 0; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) reach = Math.max(reach, netInfo.pairD[i] * .5 + .06); });
+    const tgt = S.held[k] ? reach : 0, old = GR.gt[k];
+    GR.gt[k] = tgt > old ? Math.min(tgt, old + sp * dt) : Math.max(tgt, old - sp * .6 * dt);   // grows, then shrinks back more slowly
+    U.uGT.value[gi] = GR.gt[k]; U.uTipT.value[gi] = Math.abs(GR.gt[k] - old) > 1e-5 ? 1.3 : 0;
+  }
+}
 // keystone colours (8 Dec, client: "not disco, but colour is good"): soft, muted hues; Colour strength
 // mixes each toward its own grey (0 = grey, 1 = this palette)
 const KBASE = [[.36, .56, 1], [1, .58, .36], [.42, .84, .55], [.7, .5, 1]].map(c => new THREE.Color(c[0], c[1], c[2]));
@@ -867,7 +913,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('under').addEventListener('change', build);
@@ -974,6 +1020,7 @@ function tick(now, manual) {
   U.uColor.value = ease(U.uColor.value, $('colour').checked ? 1 : 0, 3, dt); U.uCReach.value = +$('creach').value;
   $('creachRow').style.display = $('colour').checked ? '' : 'none';
   $('bgRows').style.display = $('bg').checked ? '' : 'none';
+  $('growRows').style.display = $('grow').checked ? '' : 'none'; growUpdate(dt, T);
   bgUpdate(dt, T);
   { const pu = pixelPass.uniforms, pr = renderer.getPixelRatio(); renderer.getDrawingBufferSize(pu.uRes.value);
     pu.uCell.value = +$('pcell').value * pr; pu.uThr.value = +$('pthr').value; pu.uGain.value = +$('pgain').value; pu.uDetail.value = +$('pdet').value; } U.uSway.value = +$('sway').value / 1000; U.uTW.value = +$('tw').value;
