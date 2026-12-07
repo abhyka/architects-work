@@ -86,12 +86,9 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
     <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
-    <label class="chk"><input id="grow" type="checkbox"> growth animation (as in TouchDesigner v9)</label>
+    <label class="chk"><input id="grow" type="checkbox"> growth (every branch grows and dies back from its root)</label>
     <div id="growRows" style="display:none">
-      <div class="row">Growth cycle (s)<input id="gcyc" type="range" min="20" max="240" step="5" value="60"><span></span></div>
-      <div class="row">Idle reach<input id="greach" type="range" min="0.2" max="3" step="0.05" value="0.85"><span></span></div>
-      <label class="chk"><input id="glight" type="checkbox"> as light (glows run along the dark branches)</label>
-      <div class="row">Glow trail (m)<input id="gtrail" type="range" min="0.05" max="1.5" step="0.05" value="0.35"><span></span></div>
+      <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="40"><span></span></div>
       <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
     </div>
     <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="0"><span></span></div>
@@ -386,15 +383,9 @@ uniform vec4 uHold, uAge, uRip;  // per keystone: held amount, s since touch, ri
 uniform vec2 uPair[6];           // per pair: x = route grown 0..1, y = route strength
 uniform float uPD[6];            // per pair: network distance between the two stones
 uniform float uTW;               // touch weight
-uniform vec4 uGI, uDI, uGT;      // growth option: per stone idle front, idle die-back front, touch front (m along the network)
-uniform vec4 uTipI, uTipT;       // brightness of the growing tips (only while a front moves)
-uniform float uGrow;             // growth option amount (0 = everything fully grown)
-uniform float uBandW[6];         // growth as light: which bands touch light may run along (per pair, eased)
-uniform float uGL, uTrail;       // growth as light: 1 = the network stays, glows run along it instead (trail length m)
-vec4 grownMask(vec4 dI, vec4 dT){   // soft fronts: grown where d < front, died back where d < die-back front
-  vec4 idle = smoothstep(uGI, uGI - .03, dI) * smoothstep(uDI, uDI + .05, dI);
-  return max(idle, smoothstep(uGT, uGT - .03, dT));
-}
+uniform vec4 uGT;                // growth option: touch front per stone (m along the network)
+uniform float uGrow, uGCyc, uLmax;   // growth option amount, life cycle s, longest root-to-tip distance m
+uniform float uBandW[6];         // which bands the touch front may grow along (per pair, eased)
 uniform vec3 uKCol[4];           // optional colour per keystone (7 Dec)
 uniform float uColor, uCReach;   // colour amount (0 = black and white), reach in m along the network
 varying vec3 vRGB;
@@ -431,27 +422,26 @@ void main(){
   vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
   // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
   vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55);   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
-  // growth option: the network grows out from the stones along its own paths and dies back from the roots
-  // every strand grows at its own pace (rnd is one value per strand): leading hyphae explore ahead, others follow
-  vec4 dI = dist * (.6 + .8 * rnd), dT = dist * (.88 + .24 * rnd);
-  vec4 gm = grownMask(dI, dT);
-  float grown = max(max(gm.x, gm.y), max(gm.z, gm.w));
-  vec4 tipD = (uGI - dI) / .035, tipT = (uGT - dT) / .035;
-  float tip = dot(exp(-tipD * tipD), uTipI) + dot(exp(-tipT * tipT), uTipT);   // a bright head on each growing tip
-  vec3 geoGrow = vRGB * grown + uExp * vCol * min(tip, 1.5) * .8 * max(wt, .3);
-  // growth as light: the branches stay dark; a glow runs out along them from each stone, bright at the head,
-  // fading behind it (a trail of light that grows); held stones keep their path softly lit behind the head
-  vec4 bI = max(uGI - dI, 0.), bT = max(uGT - dT, 0.);
-  vec4 gI = smoothstep(uGI, uGI - .03, dI) * exp(-bI / uTrail) * uTipI;
-  vec4 gT = smoothstep(uGT, uGT - .03, dT) * (.3 + .7 * exp(-bT / uTrail)) * uTipT;
-  // touch light only runs along the band of strands between stones (da + db = D on a band), not into fans or roots
+  // growth option (9 Dec, third take): every branch lives on its own clock (rnd = one value per strand):
+  // grows out from its root, holds, then lets go at the root and vanishes toward the tip, and starts again;
+  // with every branch out of phase the network is never full or empty, always something growing or fading
+  float dm = min(min(dist.x, dist.y), min(dist.z, dist.w));            // distance from its root (the nearest stone)
+  float ph = fract(uTime / (uGCyc * (.7 + .6 * fract(rnd * 7.13))) + rnd * 13.7);
+  float g = uLmax * clamp(ph / .45, 0., 1.);                              // 0-.45 grow root to tip at a steady pace
+  float die = uLmax * clamp((ph - .6) / .35, 0., 1.);                    // .6-.95 dies back from the root
+  float life = smoothstep(g, g - .03, dm) * smoothstep(die, die + .05, dm) * step(ph, .97);
+  float tipG = exp(-pow((g - dm) / .035, 2.)) * step(ph, .45);           // a bright head on a growing tip
+  float tipD = exp(-pow((dm - die) / .05, 2.)) * step(.6, ph) * .4;      // a faint glow where it lets go
+  // touch: held stones grow their bands toward the other stones and keep them (as long as held)
+  vec4 dT = dist * (.88 + .24 * rnd);
+  vec4 gT = smoothstep(uGT, uGT - .03, dT);
   float o0 = exp(-pow((dist.x + dist.y - uPD[0]) / .06, 2.)) * uBandW[0], o1 = exp(-pow((dist.x + dist.z - uPD[1]) / .06, 2.)) * uBandW[1],
         o2 = exp(-pow((dist.x + dist.w - uPD[2]) / .06, 2.)) * uBandW[2], o3 = exp(-pow((dist.y + dist.z - uPD[3]) / .06, 2.)) * uBandW[3],
         o4 = exp(-pow((dist.y + dist.w - uPD[4]) / .06, 2.)) * uBandW[4], o5 = exp(-pow((dist.z + dist.w - uPD[5]) / .06, 2.)) * uBandW[5];
   gT *= vec4(max(o0, max(o1, o2)), max(o0, max(o3, o4)), max(o1, max(o3, o5)), max(o2, max(o4, o5)));
-  float run = dot(gI, vec4(1.)) + dot(gT, vec4(1.));
-  vec3 lightGrow = vRGB * .3 + uExp * vCol * min(run, 2.) * .7 * (.4 + .6 * shade) * max(wt, .25);
-  vRGB = mix(vRGB, mix(geoGrow, lightGrow, uGL), uGrow);
+  float touchG = max(max(gT.x, gT.y), max(gT.z, gT.w));
+  float grown = max(life, touchG);
+  vRGB = mix(vRGB, vRGB * grown + uExp * vCol * (tipG + tipD) * (1. - touchG) * .8 * max(wt, .3), uGrow);
   vRGB *= mix(1. - uFog, 1., smoothstep(0., uVH, p.y));   // depth: low threads (far from the projector) dimmer
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
@@ -513,8 +503,7 @@ const U = {
   uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
-  uGI: {value: new THREE.Vector4()}, uDI: {value: new THREE.Vector4()}, uGT: {value: new THREE.Vector4()},
-  uTipI: {value: new THREE.Vector4()}, uTipT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGL: {value: 0}, uTrail: {value: .35}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uLmax: {value: 2}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
 const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
@@ -869,34 +858,17 @@ const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
 const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 function growUpdate(dt, T) {
   U.uGrow.value = ease(U.uGrow.value, $('grow').checked ? 1 : 0, 2, dt);
-  const cyc = +$('gcyc').value, sp = +$('gspd').value;
-  const gl = U.uGL.value = ease(U.uGL.value, $('glight').checked ? 1 : 0, 2, dt); U.uTrail.value = +$('gtrail').value;
-  const lightMode = $('glight').checked;
-  // bands touch light may use: with 2+ stones held only the bands between held stones; with one, all its bands
+  U.uGCyc.value = +$('gcyc').value; U.uLmax.value = Math.max(...GR.dmax) + .05;
+  const sp = +$('gspd').value;
+  // bands the touch front may use: with 2+ stones held only the bands between held stones; with one, all its bands
   const nHeld = S.held.filter(h => h).length;
   PAIRS.forEach(([a, b], i) => { const w = nHeld >= 2 ? (S.held[a] && S.held[b] ? 1 : 0) : (S.held[a] || S.held[b] ? 1 : 0);
-    if (nHeld) U.uBandW.value[i] = ease(U.uBandW.value[i], w, 3, dt); });   // nobody holding: keep the bands so the light runs back along them
+    if (nHeld) U.uBandW.value[i] = ease(U.uBandW.value[i], w, 3, dt); });   // nobody holding: keep the bands so they shrink back along them
   for (let k = 0; k < 4; k++) {
-    // idle: each stone grows its own territory (Idle reach x half its nearest link, so idle territories
-    // don't join; only touch connects stones), holds, dies back from the root, rests; 4 stones out of phase
-    let near = 9; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) near = Math.min(near, netInfo.pairD[i] * .5); });
-    const D = Math.min(GR.dmax[k] * 1.4 + .1, near * +$('greach').value), t = ((T / cyc + GR.ph[k]) % 1 + 1) % 1;
-    // 0-.4 grow out, .4-.65 hold, .65-.9 die back from the root, .9-1 empty
-    const g = t < .4 ? D * smooth01(t / .4) : t < .9 ? D : 0;
-    const die = t < .65 ? 0 : t < .9 ? D * smooth01((t - .65) / .25) : D;
-    const gi = 'xyzw'[k];
-    U.uGI.value[gi] = g; U.uDI.value[gi] = die;
-    U.uTipI.value[gi] = t < .4 && t > .005 ? 1 : 0;
-    if (lightMode) {        // light: a glow runs out over 60 % of the cycle, fading as it goes; three runs per cycle
-      const tl = (t * 3) % 1;
-      U.uGI.value[gi] = D * 1.25 * smooth01(tl / .7);
-      U.uTipI.value[gi] = smooth01(tl / .04) * (1 - smooth01((tl - .45) / .4));
-    }
-    // touch front
     let reach = 0; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) reach = Math.max(reach, netInfo.pairD[i] * .5 + .06); });
     const tgt = S.held[k] ? reach * 1.15 : 0, old = GR.gt[k];   // x1.15: the slowest strands reach the middle too
     GR.gt[k] = tgt > old ? Math.min(tgt, old + sp * dt) : Math.max(tgt, old - sp * .6 * dt);   // grows, then shrinks back more slowly
-    U.uGT.value[gi] = GR.gt[k]; U.uTipT.value[gi] = lightMode ? (GR.gt[k] > .01 ? 1.2 : 0) : Math.abs(GR.gt[k] - old) > 1e-5 ? 1.3 : 0;
+    U.uGT.value['xyzw'[k]] = GR.gt[k];
   }
 }
 // keystone colours (8 Dec, client: "not disco, but colour is good"): soft, muted hues; Colour strength
@@ -947,7 +919,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd', 'greach', 'gtrail'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('under').addEventListener('change', build);
@@ -1038,7 +1010,7 @@ function tick(now, manual) {
   S.vis.forEach((v, i) => L[14 + i].set(v.x, .18, Math.min(v.z, 1.3), .75 * Math.max(0, Math.min(1, (3.3 - v.z) / 1.4))));
   // gradient light (option): the point lights fade out, the gradient's blobs wander and breathe the same way
   const gr = U.uGr.value = ease(U.uGr.value, $('grad').checked ? 1 : 0, 3, dt);
-  for (let i = 0; i < 10; i++) L[i].w *= (1 - gr) * (1 - .8 * U.uGL.value * U.uGrow.value);   // growth as light replaces the breathing lights
+  for (let i = 0; i < 10; i++) L[i].w *= 1 - gr;
   U.uGG.value = +$('grg').value * dimIdle; U.uGB.value = +$('grb').value;
   for (let i = 0; i < 5; i++) { const Li = idle[i], p = wanderPos(Li, T * .7);
     const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
