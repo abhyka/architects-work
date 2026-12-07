@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mycelium 3D study (v10)</title>
+<style>
+/* v10 study (7 Dec 2026): a semi-realistic mycelium fully formed in 3D between the keystones,
+   kept dark; only light reveals it. Idle: a few point lights drift and breathe through the volume.
+   Touch: the stone becomes a light, light runs out through the network, idle lights gather to it.
+   Two stones held: the route between them lights up from both ends and pulses.
+   Black and white only. Built to port: one lighting function per vertex (a GLSL MAT in TD). */
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#e6e6e6;font:13px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden}
+canvas{display:block}
+.hud{position:fixed;left:14px;top:12px;pointer-events:none;text-shadow:0 0 4px #000}
+.hud b{font-weight:600;font-size:14px}
+.hud .st{margin-top:4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.hud .k{margin-top:4px;color:#888;font-size:12px}
+.panel{position:fixed;right:12px;top:12px;width:250px;background:rgba(10,10,10,.82);border:1px solid #222;border-radius:8px;padding:10px 12px}
+.panel.min .body{display:none}
+.panel h2{margin:0;font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;cursor:pointer;letter-spacing:.05em;text-transform:uppercase;color:#aaa}
+.row{display:grid;grid-template-columns:92px 1fr 34px;gap:6px;align-items:center;margin-top:7px;font-size:12px;color:#bbb}
+.row input{width:100%;accent-color:#ddd}
+.row span{text-align:right;color:#888;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+button{background:#151515;color:#ddd;border:1px solid #333;border-radius:5px;padding:5px 8px;font:inherit;font-size:12px;cursor:pointer}
+button.on{background:#e6e6e6;color:#000;border-color:#e6e6e6}
+label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#bbb}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="hud">
+  <b>Mycelium 3D · v10 study</b>
+  <div class="st" id="state">idle</div>
+  <div class="k">hold 1 2 3 4 = keystones K1–K4 (or click a stone) · q w e r = visitors · space = auto demo</div>
+</div>
+<div class="panel" id="panel">
+  <h2 id="ptitle">Controls <span>–</span></h2>
+  <div class="body">
+    <div class="btns">
+      <button id="vOrbit" class="on">Orbit view</button>
+      <button id="vTop">Projector (top)</button>
+      <button id="demo">Auto demo</button>
+      <button id="regen">New network</button>
+    </div>
+    <div class="row">Idle lights<input id="nL" type="range" min="2" max="10" step="1" value="6"><span></span></div>
+    <div class="row">Breath (s)<input id="breath" type="range" min="3" max="18" step="0.5" value="9"><span></span></div>
+    <div class="row">Light reach<input id="reach" type="range" min="0.15" max="1" step="0.01" value="0.36"><span></span></div>
+    <div class="row">Darkness<input id="amb" type="range" min="0" max="0.12" step="0.002" value="0.02"><span></span></div>
+    <div class="row">Touch weight<input id="tw" type="range" min="0.3" max="2.5" step="0.05" value="1.2"><span></span></div>
+    <div class="row">Exposure<input id="exp" type="range" min="0.2" max="4" step="0.05" value="1.4"><span></span></div>
+    <div class="row">Glow<input id="bloom" type="range" min="0" max="2" step="0.05" value="0.45"><span></span></div>
+    <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
+    <label class="chk"><input id="cores" type="checkbox"> show the light cores</label>
+    <label class="chk"><input id="dust" type="checkbox" checked> spores in the air</label>
+    <div class="k" id="info" style="margin-top:8px;color:#666;font-size:11px"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+
+// ---------- venue: PoC main canvas 4 x 2.5 m (config/venue_poc.json) ----------
+// world: x = floor x - 2, z = floor y - 1.25 (back wall at -1.25), y = height
+const CW = 4, CD = 2.5, VH = 0.95;
+const KS_FLOOR = [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
+const KS = KS_FLOOR.map(([x, y]) => [x - CW / 2, 0.03, y - CD / 2]);
+const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+const MAXL = 18;                       // lights in the shader: idle (<=10) + 4 stones + 4 visitors
+
+// ---------- small vector helpers (arrays) ----------
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeNoise(r) {                // smooth 3D vector field (sums of warped sines)
+  const f = []; for (let i = 0; i < 9; i++) f.push([r() * 2 + .6, r() * 2 + .6, r() * 2 + .6, r() * 6.283]);
+  return (x, y, z) => { const o = [0, 0, 0];
+    for (let c = 0; c < 3; c++) { let s = 0; for (let j = 0; j < 3; j++) { const q = f[c * 3 + j];
+      s += Math.sin(x * q[0] + y * q[1] * 1.3 + z * q[2] + q[3] + Math.sin(y * q[0] * .7 + z * q[1] - x * .5 + q[3]) * .9); }
+      o[c] = s / 3; }
+    return o; };
+}
+
+// ---------- network generation ----------
+function generate(seed, dens) {
+  const r = mulberry32(seed), noise = makeNoise(r);
+  const rv = () => { let v; do { v = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; } while (dot(v, v) > 1 || dot(v, v) < 1e-4); return norm(v); };
+  // 1. nodes: the 4 keystones (on the floor) + hubs spread through the volume (best candidate)
+  const nodes = KS.map(p => ({p, ks: true}));
+  const nHub = 16;
+  for (let h = 0; h < nHub; h++) {
+    let best = null, bd = -1;
+    for (let t = 0; t < 18; t++) {
+      const c = [(r() * 2 - 1) * 1.75, 0.12 + r() * 0.72, (r() * 2 - 1) * 1.05];
+      let md = 1e9; for (const n of nodes) md = Math.min(md, len(sub(c, n.p)));
+      if (md > bd) { bd = md; best = c; }
+    }
+    nodes.push({p: best, ks: false});
+  }
+  // 2. cords: spanning tree + each node to its 3 nearest (short ones), as a set of pairs
+  const N = nodes.length, E = new Map();
+  const key = (a, b) => a < b ? a + ',' + b : b + ',' + a;
+  const all = [];
+  for (let a = 0; a < N; a++) for (let b = a + 1; b < N; b++) all.push([len(sub(nodes[a].p, nodes[b].p)), a, b]);
+  all.sort((x, y) => x[0] - y[0]);
+  const par = [...Array(N).keys()], find = x => par[x] === x ? x : (par[x] = find(par[x]));
+  for (const [d, a, b] of all) { const fa = find(a), fb = find(b); if (fa !== fb) { par[fa] = fb; E.set(key(a, b), [a, b]); } }
+  for (let a = 0; a < N; a++) {
+    const near = all.filter(e => e[1] === a || e[2] === a).slice(0, 3);
+    for (const [d, x, y] of near) if (d < 1.5) E.set(key(x, y), [x, y]);
+  }
+  // 3. trace every cord: arch + bow + noise, so it reads as grown, not drawn
+  const cords = [];
+  for (const [a, b] of E.values()) {
+    const A = nodes[a].p, B = nodes[b].p, L0 = len(sub(B, A));
+    const n = Math.max(10, Math.ceil(L0 / 0.012));
+    const dir = norm(sub(B, A)); let side = cross(dir, [0, 1, 0]); side = len(side) < 1e-3 ? [1, 0, 0] : norm(side);
+    const bow = (r() - .5) * .45 * L0, arch = (.05 + r() * .28) * Math.min(1, L0), ofs = [r() * 40, r() * 40, r() * 40];
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const s = i / n, bb = 4 * s * (1 - s);
+      let p = add(add(lerp3(A, B, s), mul(side, bow * bb)), [0, arch * bb, 0]);
+      const big = noise(p[0] * 1.8 + ofs[0], p[1] * 1.8 + ofs[1], p[2] * 1.8 + ofs[2]);
+      const sm = noise(p[0] * 9 + ofs[1], p[1] * 9 + ofs[2], p[2] * 9 + ofs[0]);
+      const env = Math.sin(Math.PI * s);
+      p = add(p, mul(big, .09 * env * Math.min(1, L0)));
+      p = add(p, mul(sm, .012 * env));
+      p[1] = Math.max(p[1], .008);
+      pts.push(p);
+    }
+    const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+    cords.push({a, b, pts, arc, L: arc[arc.length - 1], ks: nodes[a].ks || nodes[b].ks});
+  }
+  // 4. network distance from every keystone to every node (Dijkstra over the cords)
+  const adj = Array.from({length: N}, () => []);
+  for (const c of cords) { adj[c.a].push([c.b, c.L]); adj[c.b].push([c.a, c.L]); }
+  const dK = KS.map((_, k) => {
+    const d = Array(N).fill(1e3), done = Array(N).fill(false); d[k] = 0;
+    for (let it = 0; it < N; it++) {
+      let u = -1; for (let i = 0; i < N; i++) if (!done[i] && (u < 0 || d[i] < d[u])) u = i;
+      done[u] = true; for (const [v, w] of adj[u]) if (d[u] + w < d[v]) d[v] = d[u] + w;
+    }
+    return d;
+  });
+  const pairD = PAIRS.map(([a, b]) => dK[a][b]);
+  // geometry buffers: position, dist to K1..K4 (network), weight, random
+  const P = [], D = [], Wt = [], R = [];
+  let segs = 0, rr = 0; const CAP = 520000;   // rr: one random value per strand / hypha (was per segment: dashes)
+  const seg = (p0, p1, d0, d1, w0, w1) => {
+    if (segs >= CAP) return; segs++;
+    P.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
+    D.push(d0[0], d0[1], d0[2], d0[3], d1[0], d1[1], d1[2], d1[3]);
+    Wt.push(w0, w1); R.push(rr, rr);
+  };
+  const cordD = (c, i) => KS.map((_, k) => Math.min(dK[k][c.a] + c.arc[i], dK[k][c.b] + c.L - c.arc[i]));
+  for (const c of cords) c.d = c.pts.map((_, i) => cordD(c, i));
+  // 5. cords as braided bundles of strands (rhizomorphs), splaying out where they meet a node
+  for (const c of cords) {
+    const m = c.ks ? 5 + Math.floor(r() * 4) : 2 + Math.floor(r() * 3), rb = c.ks ? .010 : .0055;
+    const n = c.pts.length;
+    const frames = c.pts.map((p, i) => {
+      const T = norm(sub(c.pts[Math.min(n - 1, i + 1)], c.pts[Math.max(0, i - 1)]));
+      let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn);
+      return [Nn, cross(T, Nn)];
+    });
+    for (let j = 0; j < m; j++) {
+      const ph = r() * 6.283, rad = rb * (.3 + .7 * r()), tw = (r() < .5 ? -1 : 1) * (3 + r() * 6) * 6.283;
+      const wj = (c.ks ? .85 : .7) * (.6 + .4 * r());
+      let prev = null, pd = null; rr = r();
+      for (let i = 0; i < n; i++) {
+        const a = c.arc[i], splay = 1 + 4 * (Math.exp(-a / .06) + Math.exp(-(c.L - a) / .06));
+        const ang = ph + tw * a, [Nn, Bn] = frames[i];
+        let p = add(c.pts[i], add(mul(Nn, Math.cos(ang) * rad * splay), mul(Bn, Math.sin(ang) * rad * splay)));
+        p[1] = Math.max(p[1], .004);
+        if (prev) seg(prev, p, pd, c.d[i], wj, wj);
+        prev = p; pd = c.d[i];
+      }
+    }
+  }
+  // 6. hyphae: random walks with persistence that branch (3 generations) from the cords,
+  //    creep along the floor when they reach it, fade toward their tips
+  const walk = (p0, dir0, L, d0, w0) => {
+    const stack = [[p0, dir0, L, 0, d0, w0]];
+    while (stack.length && segs < CAP) {
+      let [p, dir, Lb, gen, d, w] = stack.pop();
+      rr = r();
+      const step = gen === 0 ? .011 : .008;
+      let t = 0;
+      while (t < Lb) {
+        const nz = noise(p[0] * 6, p[1] * 6, p[2] * 6);
+        dir = norm(add(add(dir, mul(rv(), gen === 0 ? .11 : .15)), add(mul(nz, .14), [0, -.02, 0])));   // persistent: threads, not specks
+        let q = add(p, mul(dir, step));
+        if (q[1] < .004) { q[1] = .004; dir[1] = Math.abs(dir[1]) * .3; }
+        if (Math.abs(q[0]) > 2.05 || Math.abs(q[2]) > 1.32 || q[1] > 1.1) break;
+        t += step;
+        const dq = d.map(x => x + step);
+        const f0 = w * Math.pow(Math.max(0, 1 - (t - step) / Lb), .6), f1 = w * Math.pow(Math.max(0, 1 - t / Lb), .6);   // max: the tip went NaN (bright specks)
+        seg(p, q, d, dq, f0, f1);
+        // branch: fewer, longer side hyphae (many tiny twigs read as specks at 5 mm per pixel)
+        if (gen < 3 && Lb - t > .1 && r() < (gen === 0 ? .035 : .03)) {
+          const a = (30 + r() * 35) * Math.PI / 180, perp = norm(cross(dir, rv()));
+          const cd = norm(add(mul(dir, Math.cos(a)), mul(perp, Math.sin(a))));
+          stack.push([q, cd, (Lb - t) * (.55 + .4 * r()), gen + 1, dq, w * .85]);
+        }
+        p = q; d = dq;
+      }
+    }
+  };
+  for (const c of cords) {
+    const count = Math.round(c.L * 42 * dens);
+    for (let h = 0; h < count; h++) {
+      const i = Math.floor(r() * c.pts.length), n = c.pts.length;
+      const T = norm(sub(c.pts[Math.min(n - 1, i + 1)], c.pts[Math.max(0, i - 1)]));
+      let v = rv(); v = norm(sub(v, mul(T, dot(v, T) * .75)));
+      const L = .06 + Math.pow(r(), 1.6) * .7;
+      walk(c.pts[i], v, L, c.d[i], .28 + .2 * r());
+    }
+  }
+  // 7. a fuzzy knot at every hub, and a mat creeping over the floor around every keystone
+  for (let h = KS.length; h < N; h++) {
+    const d = KS.map((_, k) => dK[k][h]);
+    for (let i = 0; i < Math.round(30 * dens); i++) walk(nodes[h].p, rv(), .05 + r() * .2, d, .4);
+  }
+  KS.forEach((kp, k) => {
+    const d0 = KS.map((_, j) => dK[j][k]);
+    for (let i = 0; i < Math.round(260 * dens); i++) {
+      const a = r() * 6.283, start = [kp[0] + Math.cos(a) * .13, .004, kp[2] + Math.sin(a) * .13];
+      const dir = norm([Math.cos(a) + (r() - .5) * .6, .02, Math.sin(a) + (r() - .5) * .6]);
+      walk(start, dir, .08 + Math.pow(r(), 1.5) * .8, d0.map(x => x + .13), .3);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('dist', new THREE.Float32BufferAttribute(D, 4));
+  g.setAttribute('wt', new THREE.Float32BufferAttribute(Wt, 1));
+  g.setAttribute('rnd', new THREE.Float32BufferAttribute(R, 1));
+  return {geo: g, segs, pairD, nodes, cords: cords.length};
+}
+
+// ---------- shaders: one lighting function, shared by filaments and spores ----------
+const LIGHT = /* glsl */`
+uniform vec4 uL[${MAXL}];        // xyz = position, w = intensity
+uniform float uR, uAmb, uTime, uExp;
+float lightAt(vec3 p){
+  float s = 0.;
+  for (int i = 0; i < ${MAXL}; i++){
+    vec3 d = p - uL[i].xyz; float r2 = dot(d, d) / (uR * uR);
+    s += uL[i].w * (exp(-r2) + .012 / (1. + r2 * .5));   // soft core + faint tail
+  }
+  return s;
+}`;
+const lineVS = /* glsl */`
+attribute vec4 dist; attribute float wt; attribute float rnd;
+${LIGHT}
+uniform vec4 uHold, uAge, uRip;  // per keystone: held amount, s since touch, ripple amount
+uniform vec2 uPair[6];           // per pair: x = route grown 0..1, y = route strength
+uniform float uPD[6];            // per pair: network distance between the two stones
+uniform float uTW;               // touch weight
+varying float vB;
+float rip(float d, float age, float amp, float hold){
+  float front = age * .85;
+  float band = exp(-pow((d - front) / .07, 2.)) * exp(-age * .45) * amp * 2.2;
+  float flow = hold * exp(-d / .55) * (.55 + .45 * pow(.5 + .5 * sin(d * 11. - uTime * 3.2), 3.));
+  return band + flow * 1.3 + hold * .22 * exp(-d / 1.6);
+}
+float route(float da, float db, float D, vec2 g){
+  if (g.y < .001) return 0.;
+  float on = exp(-pow((da + db - D) / .045, 2.));
+  float reach = g.x * D * .5 + .05;                    // grows from both stones toward the middle
+  float grown = smoothstep(reach, reach - .08, min(da, db));
+  float pulse = pow(.5 + .5 * sin((da - uTime * .7) * 10.), 6.) + pow(.5 + .5 * sin((db - uTime * .7) * 10.), 6.);
+  return on * grown * g.y * (.9 + 1.4 * pulse);
+}
+void main(){
+  vec3 p = position;
+  float li = lightAt(p);
+  float shade = .55 + .9 * rnd;                        // some strands catch more light
+  float sig = rip(dist.x, uAge.x, uRip.x, uHold.x) + rip(dist.y, uAge.y, uRip.y, uHold.y)
+            + rip(dist.z, uAge.z, uRip.z, uHold.z) + rip(dist.w, uAge.w, uRip.w, uHold.w);
+  sig += route(dist.x, dist.y, uPD[0], uPair[0]) + route(dist.x, dist.z, uPD[1], uPair[1])
+       + route(dist.x, dist.w, uPD[2], uPair[2]) + route(dist.y, dist.z, uPD[3], uPair[3])
+       + route(dist.y, dist.w, uPD[4], uPair[4]) + route(dist.z, dist.w, uPD[5], uPair[5]);
+  vB = uExp * wt * (uAmb + li * shade * .55 + sig * uTW * .7);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+}`;
+const lineFS = /* glsl */`
+varying float vB;
+void main(){ gl_FragColor = vec4(vec3(min(vB, 3.)), 1.); }`;
+const dustVS = /* glsl */`
+attribute float rnd;
+${LIGHT}
+uniform float uPx;
+varying float vB;
+void main(){
+  vec3 p = position;
+  p += vec3(sin(uTime * .05 + rnd * 40.), sin(uTime * .037 + rnd * 23.) * .6, cos(uTime * .043 + rnd * 31.)) * .06;
+  float li = lightAt(p);
+  vB = uExp * li * (.15 + .85 * rnd * rnd) * .22;
+  vec4 mv = modelViewMatrix * vec4(p, 1.);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = uPx * (1. + rnd * 1.2);
+}`;
+const dustFS = /* glsl */`
+varying float vB;
+void main(){ vec2 c = gl_PointCoord - .5; float a = smoothstep(.5, .0, length(c)); gl_FragColor = vec4(vec3(min(vB, 2.) * a), 1.); }`;
+const coreVS = /* glsl */`
+attribute float inten; uniform float uPx, uShow; varying float vI;
+void main(){ vI = inten * uShow; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = uPx * (6. + 22. * min(inten, 2.)); }`;
+const coreFS = /* glsl */`
+varying float vI;
+void main(){ vec2 c = gl_PointCoord - .5; float a = exp(-dot(c, c) * 30.); gl_FragColor = vec4(vec3(a * vI * .35), 1.); }`;
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const persp = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .05, 50);
+persp.position.set(2.9, 2.4, 3.4);
+const ortho = new THREE.OrthographicCamera(-2, 2, 1.25, -1.25, .1, 20);
+ortho.position.set(0, 6, 0); ortho.up.set(0, 0, -1); ortho.lookAt(0, 0, 0);
+let cam = persp;
+const controls = new OrbitControls(persp, renderer.domElement);
+controls.target.set(0, .3, 0); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = .25;
+controls.minDistance = 1.2; controls.maxDistance = 9;
+
+const U = {
+  uL: {value: Array.from({length: MAXL}, () => new THREE.Vector4(0, -50, 0, 0))},
+  uR: {value: .36}, uAmb: {value: .02}, uTime: {value: 0}, uExp: {value: 1.4},
+  uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
+  uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
+};
+const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
+// filaments: MAX blending, so a pixel shows its brightest strand (additive summed hundreds of hyphae to white)
+const maxBlend = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending,
+  blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor};
+const lineMat = new THREE.ShaderMaterial({uniforms: U, vertexShader: lineVS, fragmentShader: lineFS, ...maxBlend});
+let lines = null, netInfo = null, seed = 7;
+function build() {
+  if (lines) { scene.remove(lines); lines.geometry.dispose(); }
+  const t0 = performance.now();
+  netInfo = generate(seed, +$('dens').value);
+  lines = new THREE.LineSegments(netInfo.geo, lineMat);
+  lines.frustumCulled = false;
+  scene.add(lines);
+  U.uPD.value = netInfo.pairD.slice();
+  $('info').textContent = `seed ${seed} · ${netInfo.nodes.length} nodes · ${netInfo.cords} cords · ${(netInfo.segs / 1000).toFixed(0)}k segments · built in ${(performance.now() - t0).toFixed(0)} ms`;
+}
+// spores
+const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN * 3), dr = new Float32Array(dustN);
+{ const r = mulberry32(99); for (let i = 0; i < dustN; i++) { dp[i * 3] = (r() * 2 - 1) * 2; dp[i * 3 + 1] = r() * 1.0; dp[i * 3 + 2] = (r() * 2 - 1) * 1.25; dr[i] = r(); } }
+dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('rnd', new THREE.BufferAttribute(dr, 1));
+const dust = new THREE.Points(dg, new THREE.ShaderMaterial({uniforms: U, vertexShader: dustVS, fragmentShader: dustFS, ...maxBlend}));
+dust.frustumCulled = false; scene.add(dust);
+// light cores (optional, to see where the lights are)
+const cg = new THREE.BufferGeometry(), cp = new Float32Array(MAXL * 3), ci = new Float32Array(MAXL);
+cg.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cg.setAttribute('inten', new THREE.BufferAttribute(ci, 1));
+const cores = new THREE.Points(cg, new THREE.ShaderMaterial({uniforms: U, vertexShader: coreVS, fragmentShader: coreFS, ...additive}));
+cores.frustumCulled = false; scene.add(cores);
+// keystone rings on the floor (where the physical stones stand)
+const rings = KS.map(p => {
+  const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283; pts.push(new THREE.Vector3(p[0] + Math.cos(a) * .125, .002, p[2] + Math.sin(a) * .125)); }
+  const m = new THREE.LineBasicMaterial({color: 0x333333, ...additive});
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m); scene.add(l); return l;
+});
+// canvas outline (orbit view only)
+const frame = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2, -1.25], [2, -1.25], [2, 1.25], [-2, 1.25]].map(([x, z]) => new THREE.Vector3(x, 0, z))),
+  new THREE.LineBasicMaterial({color: 0x161616, ...additive}));
+scene.add(frame);
+
+const composer = new EffectComposer(renderer);
+const rpass = new RenderPass(scene, cam); composer.addPass(rpass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .35, .35); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+function fitOrtho() {
+  const a = innerWidth / innerHeight; let hw = 2.04, hh = 1.28;
+  if (a > hw / hh) hw = hh * a; else hh = hw / a;
+  ortho.left = -hw; ortho.right = hw; ortho.top = hh; ortho.bottom = -hh; ortho.updateProjectionMatrix();
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  persp.aspect = innerWidth / innerHeight; persp.updateProjectionMatrix(); fitOrtho();
+  U.uPx.value = renderer.getPixelRatio() * Math.max(.7, innerHeight / 900);
+}
+addEventListener('resize', resize);
+
+// ---------- interaction state ----------
+const S = {
+  held: [false, false, false, false], hold: [0, 0, 0, 0], age: [99, 99, 99, 99], rip: [0, 0, 0, 0], flash: [0, 0, 0, 0],
+  pairG: [0, 0, 0, 0, 0, 0], pairS: [0, 0, 0, 0, 0, 0], pairF: [0, 0, 0, 0, 0, 0],
+  vis: [0, 1, 2, 3].map(i => ({on: false, z: 3.6, x: -1.5 + i})), attract: 0,
+};
+function press(k) {
+  if (S.held[k]) return;
+  const others = S.held.some(h => h);
+  S.held[k] = true; S.age[k] = 0; S.rip[k] = others ? .5 : 1; S.flash[k] = 1;
+}
+function release(k) { S.held[k] = false; }
+const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
+
+// idle lights: each drifts on its own slow path and breathes with its own phase
+const idle = Array.from({length: 10}, (_, i) => {
+  const r = mulberry32(500 + i);
+  return {f: [0, 1, 2, 3, 4, 5].map(() => .02 + r() * .05), ph: [0, 1, 2, 3, 4, 5].map(() => r() * 6.283),
+          bp: r() * 6.283, bk: .75 + r() * .5, base: .7 + r() * .5, pos: [0, .4, 0]};
+});
+function wanderPos(L, t) {
+  return [Math.sin(t * L.f[0] + L.ph[0]) * 1.5 + Math.sin(t * L.f[3] * 2.1 + L.ph[3]) * .35,
+          .42 + Math.sin(t * L.f[1] + L.ph[1]) * .3 + Math.sin(t * L.f[4] * 1.7 + L.ph[4]) * .08,
+          Math.sin(t * L.f[2] + L.ph[2]) * .9 + Math.sin(t * L.f[5] * 2.3 + L.ph[5]) * .2];
+}
+
+// ---------- auto demo: one visit, about a minute, loops ----------
+const DEMO = [[8, () => S.vis[0].on = true], [13, () => S.vis[2].on = true], [19, () => press(0)], [25, () => release(0)],
+  [28, () => press(0)], [30, () => press(2)], [40, () => { release(0); release(2); }], [44, () => press(1)], [47, () => press(3)],
+  [55, () => { release(1); release(3); }], [58, () => { S.vis[0].on = false; S.vis[2].on = false; }], [72, null]];
+let demoOn = false, demoT = 0, demoI = 0;
+function setDemo(on) {
+  demoOn = on; demoT = 0; demoI = 0; $('demo').classList.toggle('on', on);
+  if (!on) { [0, 1, 2, 3].forEach(release); S.vis.forEach(v => v.on = false); }
+}
+
+// ---------- input ----------
+function $(id) { return document.getElementById(id); }
+const KEYS = {'1': 0, '2': 1, '3': 2, '4': 3}, VKEYS = {q: 0, w: 1, e: 2, r: 3};
+addEventListener('keydown', e => {
+  if (e.repeat || e.target.tagName === 'INPUT') return;
+  if (e.key in KEYS) press(KEYS[e.key]);
+  else if (e.key.toLowerCase() in VKEYS) { const v = S.vis[VKEYS[e.key.toLowerCase()]]; v.on = !v.on; }
+  else if (e.key === ' ') { e.preventDefault(); setDemo(!demoOn); }
+});
+addEventListener('keyup', e => { if (e.key in KEYS) release(KEYS[e.key]); });
+const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+let mouseK = -1;
+renderer.domElement.addEventListener('pointerdown', e => {
+  const ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  ray.setFromCamera(ndc, cam); const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(floor, hit)) return;
+  let best = -1, bd = .3;
+  KS.forEach((p, k) => { const d = Math.hypot(hit.x - p[0], hit.z - p[2]); if (d < bd) { bd = d; best = k; } });
+  if (best >= 0) { mouseK = best; controls.enabled = false; press(best); }
+}, true);
+addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
+
+// panel
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'dens'];
+const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
+sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
+$('dens').addEventListener('change', build);
+$('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
+$('demo').onclick = () => setDemo(!demoOn);
+$('ptitle').onclick = () => $('panel').classList.toggle('min');
+const setView = top => {
+  cam = top ? ortho : persp; rpass.camera = cam; controls.enabled = !top; frame.visible = !top;
+  $('vTop').classList.toggle('on', top); $('vOrbit').classList.toggle('on', !top);
+};
+$('vTop').onclick = () => setView(true); $('vOrbit').onclick = () => setView(false);
+if (location.hash === '#top') setView(true);
+
+// ---------- frame ----------
+let last = performance.now(), T = 0, fpsN = 0, fpsT = 0, fps = 0;
+function tick(now, manual) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }
+  if (demoOn) { demoT += dt; while (demoI < DEMO.length && demoT >= DEMO[demoI][0]) { const a = DEMO[demoI][1]; if (a) a(); else { demoT = 0; demoI = -1; } demoI++; } }
+  // keystones: quick attack, slow release (the weight is in the release)
+  for (let k = 0; k < 4; k++) {
+    S.hold[k] = ease(S.hold[k], S.held[k] ? 1 : 0, S.held[k] ? 3 : .55, dt);
+    S.age[k] += dt; S.flash[k] *= Math.exp(-dt * 2.2);
+  }
+  PAIRS.forEach(([a, b], i) => {
+    const both = S.held[a] && S.held[b];
+    if (both) {
+      const was = S.pairG[i]; S.pairG[i] = Math.min(1, S.pairG[i] + dt / 2.4);
+      if (was < 1 && S.pairG[i] >= 1) S.pairF[i] = 1;            // the two fronts meet: flash
+      S.pairS[i] = ease(S.pairS[i], 1, 3, dt);
+    } else {
+      S.pairS[i] = ease(S.pairS[i], 0, .45, dt);
+      if (S.pairS[i] < .01) S.pairG[i] = 0;
+    }
+    S.pairF[i] *= Math.exp(-dt * 1.6);
+    U.uPair.value[i].set(S.pairG[i], S.pairS[i] * (1 + S.pairF[i] * 2.5));
+  });
+  U.uHold.value.set(...S.hold); U.uAge.value.set(...S.age); U.uRip.value.set(...S.rip);
+  // visitors walk in to just before the canvas edge, or back out
+  for (const v of S.vis) { const tz = v.on ? 1.75 : 3.6, sp = .9 * dt; v.z += Math.max(-sp, Math.min(sp, tz - v.z)); }
+  const visIn = S.vis.filter(v => v.z < 3.2);
+  const anyHeld = S.held.some(h => h);
+  S.attract = ease(S.attract, anyHeld ? .65 : visIn.length ? .15 : 0, anyHeld ? 1.2 : .35, dt);
+  // lights
+  const nL = +$('nL').value, P = +$('breath').value, L = U.uL.value;
+  const heldK = [0, 1, 2, 3].filter(k => S.held[k] || S.hold[k] > .3);
+  const dimIdle = 1 - .45 * Math.min(1, Math.max(...S.hold) + Math.max(...S.pairS));   // contrast while touching
+  idle.forEach((Li, i) => {
+    let p = wanderPos(Li, T);
+    let tgt = null;
+    if (heldK.length) {
+      const k = heldK.reduce((b, k) => Math.hypot(p[0] - KS[k][0], p[2] - KS[k][2]) < Math.hypot(p[0] - KS[b][0], p[2] - KS[b][2]) ? k : b, heldK[0]);
+      const a = T * .35 + i * 2.1;
+      tgt = [KS[k][0] + Math.cos(a) * .38, .22 + .12 * Math.sin(T * .5 + i), KS[k][2] + Math.sin(a) * .38];
+    } else if (visIn.length) {
+      const v = visIn[i % visIn.length]; tgt = [v.x, .3, 1.05];
+    }
+    if (tgt) p = lerp3(p, tgt, S.attract);
+    Li.pos = lerp3(Li.pos, p, 1 - Math.exp(-dt * 1.5));
+    const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
+    const I = i < nL ? Li.base * (.08 + .92 * br) * dimIdle : 0;
+    L[i].set(Li.pos[0], Li.pos[1], Li.pos[2], I);
+  });
+  for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], .2, KS[k][2], (S.hold[k] * .9 + S.flash[k] * 2.4) * U.uTW.value);
+  S.vis.forEach((v, i) => L[14 + i].set(v.x, .18, Math.min(v.z, 1.3), .75 * Math.max(0, Math.min(1, (3.3 - v.z) / 1.4))));
+  for (let i = 0; i < MAXL; i++) { cp[i * 3] = L[i].x; cp[i * 3 + 1] = L[i].y; cp[i * 3 + 2] = L[i].z; ci[i] = L[i].w; }
+  cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
+  rings.forEach((rg, k) => rg.material.color.setScalar(.12 + .9 * S.hold[k] + S.flash[k]));
+  // uniforms from the panel
+  U.uTime.value = T; U.uR.value = +$('reach').value; U.uAmb.value = +$('amb').value; U.uExp.value = +$('exp').value; U.uTW.value = +$('tw').value;
+  U.uShow.value = $('cores').checked ? 1 : 0; dust.visible = $('dust').checked; bloom.strength = +$('bloom').value;
+  // experience state (as StateExt)
+  const nH = S.held.filter(h => h).length, act = Math.max(...S.hold, ...S.pairS);
+  $('state').textContent = (nH >= 2 ? 'network' : nH === 1 ? 'interacting' : act > .05 ? 'leaving' : visIn.length ? 'approaching' : 'idle')
+    + (demoOn ? ' · auto demo' : '') + ` · ${fps.toFixed(0)} fps`;
+  if (cam === persp) controls.update();
+  if (manual) return;
+  composer.render(dt);
+  requestAnimationFrame(tick);
+}
+resize(); build(); requestAnimationFrame(tick);
+window.__v10 = {S, U, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
+  // debug: advance the simulation by n frames of dt without waiting for the browser, then measure
+  step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { last = performance.now() - dt * 1000; tick(performance.now(), true); } },
+  measure() { const gl = renderer.getContext(), t0 = performance.now(); for (let i = 0; i < 10; i++) composer.render(); gl.finish();
+    const ms = (performance.now() - t0) / 10, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+    composer.render(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let sum = 0, white = 0, dark = 0; for (let i = 0; i < px.length; i += 4) { sum += px[i]; if (px[i] > 245) white++; if (px[i] < 8) dark++; }
+    const N = w * h; return {ms: +ms.toFixed(2), mean: +(sum / N).toFixed(1), whitePct: +(100 * white / N).toFixed(1), darkPct: +(100 * dark / N).toFixed(1)}; }};
+</script>
+</body>
+</html>
