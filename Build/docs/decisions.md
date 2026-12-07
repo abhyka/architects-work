@@ -712,3 +712,16 @@
   - **Unchanged:** Glow (intensity .45) and pre-black level .35.
   - **Rejected:** lowering Bloom Fill, which removes the halo entirely below .65; threshold 0, which greys the whole picture.
 - **Fix: loose hypha pieces in TD's growth (8 Dec, Halim: "yes, fix them"):** early in the growth the TD version showed short bits of fine hyphae floating free, which the study doesn't have. Cause: a packing bug in `V10Ext`. The segment kind (main strand / hypha) and its random value shared one texture channel as `kind + 2 × rnd`, but the shader reads "hypha" as "≥ 2". So every hypha segment with rnd < .5 (73k of 149k) was treated as a main strand: it grew on its own clock instead of fading in behind its strand. Now packed as `2 × kind + rnd` (rnd < 1) in `V10Ext` and `mat_v10_lines.glsl`. Checked: the texture matches the file exactly, and all 149,170 hypha segments read as hyphae.
+- **Growing heads less detached: the study's bloom rebuilt in TD + study line width (8 Dec, Halim: "make the growing heads less detached, like the study"):**
+  - **How it was checked:** the study and TD rendered at the same clock (T = 40 s, a copy of the study with its clock pinned), deep dark off and even light, so only the growth shows. The growth state is identical: the same strands grown, the same heads in the same places.
+  - **Two differences in the drawing:**
+    1. TD's lines were 1 px at 1280 × 800, while the study's are 1 px at 1920 × 1200 (0.67 px at 1280). The head became a thick bright dash.
+    2. The study's bloom (three.js UnrealBloom) puts a small round glow at each head's tip. With bloom off in the study it disappears. TD's Bloom TOP barely reacts to small bright points, with or without the S-curve tweak from earlier today.
+  - **Fix:**
+    - **Line width .67** (the study's line at 1280; new default; Controls page follows).
+    - **The Bloom TOP is replaced by the study's UnrealBloom, built from TD nodes:**
+      1. Half resolution.
+      2. Keep pixels with luminance above .35 (Threshold TOP, Comparator "less" = threshold less than the pixel, × the image).
+      3. Five levels, each half the size of the one before (Level TOP at half resolution, smooth sampling) with a Gaussian Blur. Sizes 4 / 8 / 11 / 14 / 18 match the study's kernels 3–11 at its mip sizes, scaled from 1920 to 1280 (TD's Gaussian has a spread of 0.214 × size).
+      4. Weights .72 / .66 / .6 / .54 / .48 (the study's bloom factors with radius .35) × Glow (.45 = the study's strength), added onto the render.
+  - **Checked:** at T = 40 the heads have the same small round glow at the tip as the study's. Brightness levels match (99th percentile 88 vs study 86). The held-stone glow, untuned: K1 239, 200, 146, 86, 53, 36, 26, 20, 12, 7, 4 vs study 217, 200, 148, 98, 62, 42, 31, 24, 14, 10, 6. This supersedes the S-curve / threshold tweak (the old `bloom_glow` is removed).

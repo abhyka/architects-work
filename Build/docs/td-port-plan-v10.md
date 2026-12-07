@@ -44,7 +44,7 @@ Source: the browser study `reference/mycelium-3d.html` at commit dc4ef55 (growth
 | Drawing | `geo_lines`: one 1 × 1 Rectangle SOP instanced per segment; `mat_lines` GLSL MAT | GLSL is needed: a quad has to be stretched between the two ends that live in textures, with a fixed pixel width (same reason as v9). The study's line vertex shader is ported almost as is. |
 | Per-frame state (lights, touch, ripples, pairs, growth fronts) | `V10StateExt`, ticked by an Execute DAT; writes CHOPs | Small: 18 lights, 8 ripples, 4 stones, 6 pairs. Numbers only, no geometry. |
 | Uniform arrays | GLSL MAT **Arrays** page, fed from those CHOPs (one sample = one array element, channels r g b a) | Node-based, no Python per uniform. |
-| Bloom, output | Render TOP → Bloom TOP → `null_out_v10` | TD nodes. |
+| Bloom, output | Render TOP → the study's UnrealBloom from TD nodes (threshold, 5 half-size blur levels, weighted add) → sRGB lookup → `null_out_v10` | TD nodes. |
 
 ### Data textures (per segment, from the .npz)
 
@@ -119,7 +119,8 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Draw:** `geo_lines` (230,415 instanced quads) + `mat_lines` (the study's line shader), MAX blending, Render TOP 1280 × 800, 4× antialias, 16-bit float. `cam_top` is the study's projector view (perspective 30° vertical, height so the canvas fills the frame, View drift).
   - **State:** `V10Ext.Tick` (execute_tick) ports the study's tick: touch, ripples, routes, idle lights with deep dark, stone glow, visitor lights, colours, growth fronts. It writes 5 Script CHOPs → the MATs' Arrays page.
   - **Look:**
-    - Bloom TOP (Glow), pre-black level .35, S-curve .7, threshold .003 (matched to the study's UnrealBloom falloff, 8 Dec).
+    - Bloom = the study's UnrealBloom from TD nodes (8 Dec): half resolution, luminance > .35, 5 levels each half the size (Level TOP + Gaussian Blur sizes 4 / 8 / 11 / 14 / 18), weights .72 / .66 / .6 / .54 / .48 × Glow, added onto the render. Replaced a Bloom TOP, which gave no glow around small bright points (growing heads).
+    - Line width .67 px at 1280 = the study's 1 px at 1920.
     - The study's output step, linear → sRGB, as a lookup ramp (pattern + expression CHOP → Lookup TOP), within .0016 of the exact curve. A plain gamma 2.2 was tried first and lifted the darkest lines 2× too much.
     - Spores (`geo_spores`).
     - Keystone rings (`geo_rings`, Circle SOP instanced from the stones CHOP).
