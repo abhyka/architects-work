@@ -53,6 +53,13 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <button id="sDash">Dashes</button>
       <button id="sField">Field</button>
       <button id="sFlow">Flow</button>
+      <button id="sPix">Pixels</button>
+    </div>
+    <div id="pixRows" style="display:none">
+      <div class="row">Block (px)<input id="pcell" type="range" min="12" max="140" step="2" value="44"><span></span></div>
+      <div class="row">Threshold<input id="pthr" type="range" min="0.002" max="0.06" step="0.001" value="0.012"><span></span></div>
+      <div class="row">Fill<input id="pgain" type="range" min="0" max="30" step="0.5" value="9"><span></span></div>
+      <div class="row">Detail<input id="pdet" type="range" min="0" max="2" step="0.05" value="0.8"><span></span></div>
     </div>
     <div id="flowRows" style="display:none">
       <div class="row">Particles (k)<input id="pcount" type="range" min="2" max="40" step="1" value="14"><span></span></div>
@@ -88,6 +95,7 @@ import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
 import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 
 // ---------- venue: PoC main canvas 4 x 2.5 m (config/venue_poc.json) ----------
 // world: x = floor x - 2, z = floor y - 1.25 (back wall at -1.25), y = height
@@ -533,13 +541,14 @@ function updateParticles(dt) {
 function applyStyle() {
   if (lines) { scene.remove(lines); if (lines.geometry !== netInfo.geo) lines.geometry.dispose(); }
   if (style !== 'flow') PT.geo = null;
-  const geo = style === 'lines' ? netInfo.geo
+  const geo = style === 'lines' || style === 'pixels' ? netInfo.geo
     : style === 'flow' ? initParticles(makeField(netInfo.geo), +$('pcount').value * 1000)
     : makeDashes(netInfo.geo, style === 'field', +$('dsp').value / 1000, +$('dlen').value / 1000);
   lines = new THREE.LineSegments(geo, lineMat);
   lines.frustumCulled = false;
   scene.add(lines);
-  ['sLines', 'sDash', 'sField', 'sFlow'].forEach((id, i) => $(id).classList.toggle('on', ['lines', 'dashes', 'field', 'flow'][i] === style));
+  ['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).classList.toggle('on', ['lines', 'dashes', 'field', 'flow', 'pixels'][i] === style));
+  pixelPass.enabled = style === 'pixels'; $('pixRows').style.display = style === 'pixels' ? '' : 'none';
   $('dashRows').style.display = style === 'dashes' || style === 'field' ? '' : 'none';
   $('flowRows').style.display = style === 'flow' ? '' : 'none';
   return geo.attributes.position.count / 2;
@@ -551,7 +560,7 @@ function build() {
   netInfo = generate(seed, +$('dens').value, +$('conn').value);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
-  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
+  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
 const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN * 3), dr = new Float32Array(dustN);
@@ -577,6 +586,28 @@ scene.add(frame);
 
 const composer = new EffectComposer(renderer);
 const rpass = new RenderPass(scene, cam); composer.addPass(rpass);
+// Pixels style: big blocks. Each block lights only if enough of the network shines inside it (mean of
+// 4 x 4 samples), filled with a flat grey stepped to 4 levels plus the real thread detail on top;
+// bright blocks split into halves and quarters (finer pixels where the light is), a 1 px gap between.
+const pixelPass = new ShaderPass({
+  uniforms: {tDiffuse: {value: null}, uRes: {value: new THREE.Vector2(1, 1)}, uCell: {value: 44}, uThr: {value: .012}, uGain: {value: 9}, uDetail: {value: .8}},
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uCell, uThr, uGain, uDetail; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float cellMean(vec2 c0, float sz){ float s = 0.;
+      for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++){ vec3 t = texture2D(tDiffuse, (c0 + (vec2(i, j) + .5) / 4. * sz) / uRes).rgb; s += max(t.r, max(t.g, t.b)); }
+      return s / 16.; }
+    void main(){
+      vec2 px = vUv * uRes; float sz = uCell; vec2 c = floor(px / sz) * sz; float b = cellMean(c, sz);
+      for (int l = 0; l < 2; l++){ if (b > uThr * 2.5 && h(c + float(l) * 7.31) < .8){ sz *= .5; c = floor(px / sz) * sz; b = cellMean(c, sz); } }
+      float on = smoothstep(uThr, uThr * 2., b);
+      float lvl = (floor(min(1., b * uGain) * 4.) + 1.) / 5.;
+      vec2 f = px - c; float gap = step(1.5, f.x) * step(1.5, f.y);
+      vec3 det = texture2D(tDiffuse, vUv).rgb;
+      gl_FragColor = vec4(min(vec3(lvl) * .3 + det * uDetail, vec3(.9)) * on * gap, 1.);   // calm: never full white
+    }`,
+});
+pixelPass.enabled = false; composer.addPass(pixelPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .35, .35); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -657,13 +688,13 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
-['sLines', 'sDash', 'sField', 'sFlow'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow'][i]; build(); });
+['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow', 'pixels'][i]; build(); });
 ['dlen', 'dsp', 'pcount'].forEach(id => $(id).addEventListener('change', build));
-if (['#dashes', '#field', '#flow'].includes(location.hash)) style = location.hash.slice(1);
+if (['#dashes', '#field', '#flow', '#pixels'].includes(location.hash)) style = location.hash.slice(1);
 $('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
 $('demo').onclick = () => setDemo(!demoOn);
 $('ptitle').onclick = () => $('panel').classList.toggle('min');
@@ -730,8 +761,10 @@ function tick(now, manual) {
   cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
   rings.forEach((rg, k) => rg.material.color.setScalar(.12 + .9 * S.hold[k] + S.flash[k]));
   // uniforms from the panel
-  U.uTime.value = T; U.uR.value = +$('reach').value; U.uAmb.value = +$('amb').value; U.uExp.value = +$('exp').value; U.uFog.value = +$('fog').value; U.uSway.value = +$('sway').value / 1000; U.uTW.value = +$('tw').value;
-  U.uShow.value = $('cores').checked ? 1 : 0; dust.visible = $('dust').checked; bloom.strength = +$('bloom').value;
+  U.uTime.value = T; U.uR.value = +$('reach').value; U.uAmb.value = +$('amb').value; U.uExp.value = +$('exp').value; U.uFog.value = +$('fog').value;
+  { const pu = pixelPass.uniforms, pr = renderer.getPixelRatio(); renderer.getDrawingBufferSize(pu.uRes.value);
+    pu.uCell.value = +$('pcell').value * pr; pu.uThr.value = +$('pthr').value; pu.uGain.value = +$('pgain').value; pu.uDetail.value = +$('pdet').value; } U.uSway.value = +$('sway').value / 1000; U.uTW.value = +$('tw').value;
+  U.uShow.value = $('cores').checked ? 1 : 0; dust.visible = $('dust').checked; bloom.strength = +$('bloom').value * (style === 'pixels' ? .35 : 1);   // blocks would bloom into glare
   // experience state (as StateExt)
   const nH = S.held.filter(h => h).length, act = Math.max(...S.hold, ...S.pairS);
   $('state').textContent = (nH >= 2 ? 'network' : nH === 1 ? 'interacting' : act > .05 ? 'leaving' : visIn.length ? 'approaching' : 'idle')
