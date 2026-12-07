@@ -94,8 +94,12 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <div class="row">Flow speed (cm/s)<input id="bgV" type="range" min="0.5" max="15" step="0.5" value="3"><span></span></div>
       <div class="row">Flow particles (k)<input id="bgN" type="range" min="1" max="30" step="1" value="8"><span></span></div>
     </div>
-    <label class="chk"><input id="flowlight" type="checkbox"> coloured flow light (the flow carries the light)</label>
-    <div class="row" id="flRow" style="display:none">Flow light glow<input id="flg" type="range" min="0.2" max="3" step="0.05" value="1"><span></span></div>
+    <label class="chk"><input id="grad" type="checkbox"> gradient light (instead of the point lights)</label>
+    <div id="grRows" style="display:none">
+      <div class="row">Gradient glow<input id="grg" type="range" min="0.2" max="3" step="0.05" value="1"><span></span></div>
+      <div class="row">Gradient backdrop<input id="grb" type="range" min="0" max="0.6" step="0.01" value="0.07"><span></span></div>
+      <div class="row">Gradient size (m)<input id="grs" type="range" min="0.4" max="2.5" step="0.05" value="0.8"><span></span></div>
+    </div>
     <label class="chk"><input id="cores" type="checkbox"> show the light cores</label>
     <label class="chk"><input id="dust" type="checkbox" checked> spores in the air</label>
     <div class="k" id="info" style="margin-top:8px;color:#666;font-size:11px"></div>
@@ -317,6 +321,15 @@ float lightAt(vec3 p){
   }
   return s;
 }
+uniform vec4 uGP[5];             // gradient light: xy = blob position (x, z), z = size m, w = breath 0..1
+uniform vec3 uGC[5];             // blob colours
+uniform float uGr, uGG;          // gradient amount (0 = off), glow
+vec3 gradAt(vec3 p){             // a solid, soft gradient: colours blend everywhere, each blob breathes
+  vec2 q = p.xz + .22 * vec2(sin(p.z * 1.7 + uTime * .05), sin(p.x * 1.3 - uTime * .04));   // soft organic warp
+  vec3 c = vec3(0.); float ws = 0., b = 0.;
+  for (int i = 0; i < 5; i++){ vec2 d = q - uGP[i].xy; float w = exp(-dot(d, d) / (uGP[i].z * uGP[i].z)) + 1e-5; c += uGC[i] * w; b += uGP[i].w * w; ws += w; }
+  return c / ws * (b / ws);
+}
 vec3 lightColAt(vec3 p){         // the same falloff, each light in its own colour
   vec3 s = vec3(0.);
   for (int i = 0; i < ${MAXL}; i++){
@@ -353,7 +366,7 @@ void main(){
   vec3 p = sway(position);
   float wave = rippleAt(p);
   p += ripplePush(p);
-  vec3 lc = lightColAt(p);
+  vec3 lc = lightColAt(p) + gradAt(p) * uGr * uGG * .8;   // gradient light: the whole network sits in the colour field
   float shade = .55 + .9 * rnd;                        // some strands catch more light
   float sig = rip(dist.x, uAge.x, uRip.x, uHold.x) + rip(dist.y, uAge.y, uRip.y, uHold.y)
             + rip(dist.z, uAge.z, uRip.z, uHold.z) + rip(dist.w, uAge.w, uRip.w, uHold.w);
@@ -365,6 +378,7 @@ void main(){
   vec3 tint = uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w;
   float ksum = kw.x + kw.y + kw.z + kw.w;
   vec3 vCol = mix(vec3(1.), tint / max(ksum, 1e-4), clamp(ksum, 0., 1.) * uColor);
+  vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
   // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
   vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * shade * .55);   // the ripple front: a thin bright ring travelling through the threads
   vRGB *= mix(1. - uFog, 1., smoothstep(0., uVH, p.y));   // depth: low threads (far from the projector) dimmer
@@ -384,7 +398,7 @@ varying vec3 vRGB;
 void main(){
   vec3 p = position;
   p += vec3(sin(uTime * .05 + rnd * 40.), sin(uTime * .037 + rnd * 23.) * .6, cos(uTime * .043 + rnd * 31.)) * .06;
-  vec3 li = lightColAt(p) + rippleAt(p) * 2.5;          // the ripple shows in the air too
+  vec3 li = lightColAt(p) + gradAt(p) * uGr * uGG * .6 + rippleAt(p) * 2.5;          // the ripple shows in the air too
   vRGB = uExp * li * (.15 + .85 * rnd * rnd) * .22;
   vec4 mv = modelViewMatrix * vec4(p, 1.);
   gl_Position = projectionMatrix * mv;
@@ -628,13 +642,13 @@ dust.frustumCulled = false; scene.add(dust);
 const bgVS = /* glsl */`
 attribute float wt;
 ${LIGHT}
-uniform float uBg, uColor, uCReach, uFL;
+uniform float uBg, uColor, uCReach;
 uniform vec3 uKCol[4], uKPos[4];
 varying float vB; varying vec3 vCol, vLC;
 void main(){
   vec3 p = position;
   vB = uBg * wt * (.05 + rippleAt(p) * 1.2);
-  vLC = uBg * wt * lightColAt(p) * mix(.35, 1.6, uFL);   // flow light: the drifting particles glow in the light's colour
+  vLC = uBg * wt * (lightColAt(p) + gradAt(p) * uGr * uGG * .6) * .35;
   vec4 kd = vec4(length(p - uKPos[0]), length(p - uKPos[1]), length(p - uKPos[2]), length(p - uKPos[3]));
   vec4 kw = exp(-kd / uCReach);
   float ks = kw.x + kw.y + kw.z + kw.w;
@@ -642,10 +656,21 @@ void main(){
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
 }`;
 const bgFS = /* glsl */`varying float vB; varying vec3 vCol, vLC; void main(){ gl_FragColor = vec4(min(vCol * vB + vLC, vec3(1.5)), 1.); }`;
-U.uBg = {value: 0}; U.uFL = {value: 0}; U.uKPos = {value: KS.map(k => new THREE.Vector3(k[0], k[1], k[2]))};
+U.uBg = {value: 0}; U.uKPos = {value: KS.map(k => new THREE.Vector3(k[0], k[1], k[2]))};
 const BG = {n: 0, pos: null, age: null, life: null, spd: null, geo: null, noise: makeNoise(mulberry32(4242))};
 const bgLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({uniforms: U, vertexShader: bgVS, fragmentShader: bgFS, ...maxBlend}));
 bgLines.frustumCulled = false; bgLines.renderOrder = -1; scene.add(bgLines);
+// gradient light (7 Dec, option, replaces the coloured flow light): a solid soft gradient (pink, coral, violet, yellow)
+// that lights the network in its colours, each colour blob breathing like the idle lights; a dim backdrop on the floor
+U.uGP = {value: Array.from({length: 5}, () => new THREE.Vector4(0, 0, .8, 0))};
+U.uGC = {value: [[1, .27, .5], [.6, .42, .98], [.98, .82, .42], [.98, .5, .48], [.85, .35, .75]].map(c => new THREE.Color(c[0], c[1], c[2]))};
+U.uGr = {value: 0}; U.uGG = {value: 1}; U.uGB = {value: .07};
+const gradBack = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({uniforms: U, depthWrite: false, depthTest: false,
+  vertexShader: `varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
+  fragmentShader: `${LIGHT}
+uniform float uGB; varying vec3 vW;
+void main(){ float e = smoothstep(2.3, 1.7, abs(vW.x)) * smoothstep(1.55, 1.0, abs(vW.z)); gl_FragColor = vec4(gradAt(vW) * uGr * uGB * e, 1.); }`}));
+gradBack.renderOrder = -2; gradBack.frustumCulled = false; scene.add(gradBack);
 function bgSpawn(i) {
   BG.pos[i * 3] = (Math.random() * 2 - 1) * 2.05; BG.pos[i * 3 + 1] = Math.random() * VH; BG.pos[i * 3 + 2] = (Math.random() * 2 - 1) * 1.3;
   BG.age[i] = 0; BG.life[i] = 6 + Math.random() * 8; BG.spd[i] = .6 + Math.random() * .8;
@@ -660,7 +685,7 @@ function bgInit(n) {
 }
 let bgFrame = 0;
 function bgUpdate(dt, T) {
-  const on = $('bg').checked || $('flowlight').checked;
+  const on = $('bg').checked;
   U.uBg.value = ease(U.uBg.value, on ? +$('bgS').value : 0, 1.5, dt);
   bgLines.visible = U.uBg.value > .002;
   if (!bgLines.visible) return;
@@ -768,8 +793,6 @@ const idle = Array.from({length: 10}, (_, i) => {
   return {f: [0, 1, 2, 3, 4, 5].map(() => .02 + r() * .05), ph: [0, 1, 2, 3, 4, 5].map(() => r() * 6.283),
           bp: r() * 6.283, bk: .75 + r() * .5, base: .7 + r() * .5, pos: [0, .4, 0]};
 });
-const FLPAL = [[.22, .45, 1], [1, .45, .15], [.3, .85, .7], [.75, .38, 1], [1, .72, .25], [.25, .7, 1], [1, .35, .55], [.45, .9, .35], [.4, .4, 1], [1, .55, .35]]
-  .map(c => new THREE.Color(c[0], c[1], c[2]));   // calm, saturated light colours for the flow light
 function wanderPos(L, t) {
   return [Math.sin(t * L.f[0] + L.ph[0]) * 1.5 + Math.sin(t * L.f[3] * 2.1 + L.ph[3]) * .35,
           .42 + Math.sin(t * L.f[1] + L.ph[1]) * .3 + Math.sin(t * L.f[4] * 1.7 + L.ph[4]) * .08,
@@ -809,7 +832,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'flg'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
@@ -882,11 +905,14 @@ function tick(now, manual) {
   });
   for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2], (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
   S.vis.forEach((v, i) => L[14 + i].set(v.x, .18, Math.min(v.z, 1.3), .75 * Math.max(0, Math.min(1, (3.3 - v.z) / 1.4))));
-  // coloured flow light (7 Dec, option): each idle light gets a colour, carried by the background flow; stones light in their colour
-  const fl = U.uFL.value = ease(U.uFL.value, $('flowlight').checked ? 1 : 0, 3, dt), LC = U.uLC.value, flg = 1 + (+$('flg').value - 1) * fl;
-  for (let i = 0; i < 10; i++) { LC[i].setRGB(1, 1, 1).lerp(FLPAL[i], fl); L[i].w *= flg; }
-  for (let k = 0; k < 4; k++) LC[10 + k].setRGB(1, 1, 1).lerp(U.uKCol.value[k], fl);
-  $('flRow').style.display = $('flowlight').checked ? '' : 'none';
+  // gradient light (option): the point lights fade out, the gradient's blobs wander and breathe the same way
+  const gr = U.uGr.value = ease(U.uGr.value, $('grad').checked ? 1 : 0, 3, dt);
+  for (let i = 0; i < 10; i++) L[i].w *= 1 - gr;
+  U.uGG.value = +$('grg').value * dimIdle; U.uGB.value = +$('grb').value;
+  for (let i = 0; i < 5; i++) { const Li = idle[i], p = wanderPos(Li, T * .7);
+    const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
+    U.uGP.value[i].set(p[0], p[2], +$('grs').value, .08 + .92 * br); }
+  $('grRows').style.display = $('grad').checked ? '' : 'none';
   for (let i = 0; i < MAXL; i++) { cp[i * 3] = L[i].x; cp[i * 3 + 1] = L[i].y; cp[i * 3 + 2] = L[i].z; ci[i] = L[i].w; }
   cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
   rings.forEach((rg, k) => { const v = .12 + .9 * S.hold[k] + S.flash[k]; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
