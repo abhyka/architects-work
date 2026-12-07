@@ -48,6 +48,15 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <button id="demo">Auto demo</button>
       <button id="regen">New network</button>
     </div>
+    <div class="btns">
+      <button id="sLines" class="on">Lines</button>
+      <button id="sDash">Dashes</button>
+      <button id="sField">Field</button>
+    </div>
+    <div id="dashRows" style="display:none">
+      <div class="row">Dash (mm)<input id="dlen" type="range" min="3" max="40" step="1" value="12"><span></span></div>
+      <div class="row">Spacing (mm)<input id="dsp" type="range" min="6" max="60" step="1" value="22"><span></span></div>
+    </div>
     <div class="row">Idle lights<input id="nL" type="range" min="2" max="10" step="1" value="6"><span></span></div>
     <div class="row">Breath (s)<input id="breath" type="range" min="3" max="20" step="0.5" value="11"><span></span></div>
     <div class="row">Light reach<input id="reach" type="range" min="0.15" max="1" step="0.01" value="0.36"><span></span></div>
@@ -354,15 +363,68 @@ const maxBlend = {transparent: true, depthWrite: false, depthTest: false, blendi
   blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor};
 const lineMat = new THREE.ShaderMaterial({uniforms: U, vertexShader: lineVS, fragmentShader: lineFS, ...maxBlend});
 let lines = null, netInfo = null, seed = 7;
-function build() {
-  if (lines) { scene.remove(lines); lines.geometry.dispose(); }
-  const t0 = performance.now();
-  netInfo = generate(seed, +$('dens').value, +$('conn').value);
-  lines = new THREE.LineSegments(netInfo.geo, lineMat);
+// ---------- style: lines, dashes along the strands, or dashes on a grid (vector field) ----------
+// Dashes: walk every polyline of the line geometry, every Spacing drop one short dash centred on the
+// strand, pointing along its direction there. Field: the dash centres snap to a grid (x, z, and 15 cm
+// height layers) and each cell keeps one dash, so it reads as a vector-field plot tracing the network.
+let style = 'lines';
+function makeDashes(geo, field, spacing, dlen) {
+  const P = geo.attributes.position.array, Dd = geo.attributes.dist.array, W = geo.attributes.wt.array, Rn = geo.attributes.rnd.array;
+  const oP = [], oD = [], oW = [], oR = [], seen = new Map(), n = P.length / 6;
+  const fsp = spacing, step = field ? spacing * .4 : spacing, h = dlen * .5;   // field: sample finer, then keep one per cell
+  const emit = (c, u, dd, w, r) => {
+    oP.push(c[0] - u[0] * h, c[1] - u[1] * h, c[2] - u[2] * h, c[0] + u[0] * h, c[1] + u[1] * h, c[2] + u[2] * h);
+    oD.push(...dd, ...dd); oW.push(w, w); oR.push(r, r);
+  };
+  let carry = 0, px = NaN, py = NaN, pz = NaN;
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, ax = P[o], ay = P[o + 1], az = P[o + 2], bx = P[o + 3], by = P[o + 4], bz = P[o + 5];
+    if (Math.abs(ax - px) + Math.abs(ay - py) + Math.abs(az - pz) > 1e-6) carry = (field ? spacing * .4 : spacing) * .5 * Rn[i * 2] + .001;   // new strand
+    px = bx; py = by; pz = bz;
+    const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz);
+    if (L < 1e-6) continue;
+    const ux = dx / L, uy = dy / L, uz = dz / L;
+    let t = carry;
+    while (t <= L) {
+      const f = t / L;
+      let cx = ax + dx * f, cy = ay + dy * f, cz = az + dz * f;
+      const w = (W[i * 2] + (W[i * 2 + 1] - W[i * 2]) * f) * (field ? 1.6 : 1.25);   // dashes cover less: brighter
+      const dd = [0, 1, 2, 3].map(c => Dd[i * 8 + c] + (Dd[i * 8 + 4 + c] - Dd[i * 8 + c]) * f);
+      if (field) {                       // one dash per cell: the strongest strand through it wins
+        const ix = Math.round(cx / fsp), iz = Math.round(cz / fsp), iy = Math.round(cy / .15), k = ix + ',' + iz + ',' + iy;
+        const cur = seen.get(k);
+        if (w > .12 && (!cur || w > cur.w)) seen.set(k, {w, c: [ix * fsp, cy, iz * fsp], u: [ux, uy, uz], d: dd, r: Rn[i * 2]});
+      } else emit([cx, cy, cz], [ux, uy, uz], dd, w, Rn[i * 2]);
+      t += step;
+    }
+    carry = t - L;
+  }
+  for (const v of seen.values()) emit(v.c, v.u, v.d, v.w, v.r);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(oP, 3));
+  g.setAttribute('dist', new THREE.Float32BufferAttribute(oD, 4));
+  g.setAttribute('wt', new THREE.Float32BufferAttribute(oW, 1));
+  g.setAttribute('rnd', new THREE.Float32BufferAttribute(oR, 1));
+  return g;
+}
+function applyStyle() {
+  if (lines) { scene.remove(lines); if (lines.geometry !== netInfo.geo) lines.geometry.dispose(); }
+  const geo = style === 'lines' ? netInfo.geo : makeDashes(netInfo.geo, style === 'field', +$('dsp').value / 1000, +$('dlen').value / 1000);
+  lines = new THREE.LineSegments(geo, lineMat);
   lines.frustumCulled = false;
   scene.add(lines);
+  ['sLines', 'sDash', 'sField'].forEach((id, i) => $(id).classList.toggle('on', ['lines', 'dashes', 'field'][i] === style));
+  $('dashRows').style.display = style === 'lines' ? 'none' : '';
+  return geo.attributes.position.count / 2;
+}
+function build() {
+  if (lines) { scene.remove(lines); lines.geometry.dispose(); lines = null; }
+  const t0 = performance.now();
+  if (netInfo) netInfo.geo.dispose();
+  netInfo = generate(seed, +$('dens').value, +$('conn').value);
+  const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
-  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(netInfo.segs / 1000).toFixed(0)}k segments · built in ${(performance.now() - t0).toFixed(0)} ms`;
+  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' ? 'segments' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
 const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN * 3), dr = new Float32Array(dustN);
@@ -468,10 +530,13 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
+['sLines', 'sDash', 'sField'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field'][i]; build(); });
+['dlen', 'dsp'].forEach(id => $(id).addEventListener('change', build));
+if (location.hash === '#dashes' || location.hash === '#field') style = location.hash.slice(1);
 $('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
 $('demo').onclick = () => setDemo(!demoOn);
 $('ptitle').onclick = () => $('panel').classList.toggle('min');
@@ -550,7 +615,7 @@ function tick(now, manual) {
   requestAnimationFrame(tick);
 }
 resize(); build(); requestAnimationFrame(tick);
-window.__v10 = {S, U, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
+window.__v10 = {S, U, setStyle(st) { style = st; build(); }, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
   // debug: advance the simulation by n frames of dt without waiting for the browser, then measure
   step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { last = performance.now() - dt * 1000; tick(performance.now(), true); } },
   measure() { const gl = renderer.getContext(), t0 = performance.now(); for (let i = 0; i < 10; i++) composer.render(); gl.finish();
