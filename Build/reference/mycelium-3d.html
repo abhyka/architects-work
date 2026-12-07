@@ -86,6 +86,11 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
     <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
     <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
+    <label class="chk"><input id="deep" type="checkbox"> deep dark (only the lights reveal it, branches to the bottom)</label>
+    <div id="deepRows" style="display:none">
+      <div class="row">Depth cue<input id="deepR" type="range" min="0" max="2" step="0.05" value="0.6"><span></span></div>
+      <div class="row">Low lights<input id="deepLow" type="range" min="0" max="1" step="0.05" value="0.5"><span></span></div>
+    </div>
     <label class="chk"><input id="colour" type="checkbox"> colour per keystone (fades with distance)</label>
     <div class="row" id="creachRow" style="display:none">Colour reach (m)<input id="creach" type="range" min="0.2" max="3" step="0.05" value="1.2"><span></span></div>
     <label class="chk"><input id="bg" type="checkbox"> background flow field</label>
@@ -144,7 +149,7 @@ function makeNoise(r) {                // smooth 3D vector field (sums of warped
 }
 
 // ---------- network generation ----------
-function generate(seed, dens, nPer) {
+function generate(seed, dens, nPer, deep) {
   // v10 pass 3 (7 Dec, Halim: "kind of creepy for our audience; increase the connections but remove the
   // spider-like webbing"): no junction mesh, no sagging cords, no bridges, no tufts. Every PAIR of stones
   // is joined by a braided band of strands that leave from under the stones, sink to their own height,
@@ -281,6 +286,28 @@ function generate(seed, dens, nPer) {
         {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15});
     }
   });
+  // 6. deep dark option (7 Dec): undergrowth - fine branches hanging from the bands down into the lower
+  // volume, so the bottom fills up; dim, only seen where a light passes low
+  if (deep) {
+    const UNDER = {jit: .035, flow: .1, grav: 0, fork: .05, maxGen: 3, step: .012, lvlK: .25};
+    for (const s of strands) {
+      const n = s.pts.length;
+      for (let h = 0, cnt = Math.round(s.L * 9 * dens); h < cnt; h++) {
+        const i = Math.floor(.08 * n + r() * .84 * n), a = r() * 6.283;
+        const dir = norm([Math.cos(a) * .6, -.8 - r() * .4, Math.sin(a) * .6]);
+        walk(s.pts[i], dir, norm(cross(dir, [0, 1, 0])), .25 + Math.pow(r(), 1.2) * .7, s.d[i], .28 + .1 * r(),
+          {...UNDER, lvl: .04 + Math.pow(r(), 1.5) * .3});
+      }
+    }
+    KS.forEach((kp, k) => {                                               // more low roots from each stone
+      const d0 = KS.map((_, j) => DK[j][k]);
+      for (let i = 0, cnt = Math.round(10 * dens); i < cnt; i++) {
+        const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
+        walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, d0, .4,
+          {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12});
+      }
+    });
+  }
   const cords = strands;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -294,7 +321,7 @@ function generate(seed, dens, nPer) {
 const LIGHT = /* glsl */`
 uniform vec4 uL[${MAXL}];        // xyz = position, w = intensity
 uniform vec3 uLC[${MAXL}];       // light colour (white unless the coloured flow light option is on)
-uniform float uR, uAmb, uTime, uExp, uVH, uFog, uSway;
+uniform float uR, uAmb, uTime, uExp, uVH, uFog, uSway, uTail, uDepthR;
 uniform vec4 uRip0[8];           // ripples: xyz = origin (a stone), w = age in s
 uniform float uRipA[8];          // ripple strength (0 = unused)
 uniform float uRipV, uRipW, uRipPush;   // speed m/s, band width m, push m
@@ -316,8 +343,8 @@ vec3 sway(vec3 p){                  // a slight draft: the hanging ends move mos
 float lightAt(vec3 p){
   float s = 0.;
   for (int i = 0; i < ${MAXL}; i++){
-    vec3 d = p - uL[i].xyz; float r2 = dot(d, d) / (uR * uR);
-    s += uL[i].w * (exp(-r2) + .012 / (1. + r2 * .5));   // soft core + faint tail
+    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k; float r2 = dot(d, d) / (rl * rl);
+    s += uL[i].w / k * (exp(-r2) + uTail / (1. + r2 * .5));   // soft core + faint tail (deep dark: lower lights reach wider and softer)
   }
   return s;
 }
@@ -333,8 +360,8 @@ vec3 gradAt(vec3 p){             // a solid, soft gradient: colours blend everyw
 vec3 lightColAt(vec3 p){         // the same falloff, each light in its own colour
   vec3 s = vec3(0.);
   for (int i = 0; i < ${MAXL}; i++){
-    vec3 d = p - uL[i].xyz; float r2 = dot(d, d) / (uR * uR);
-    s += uLC[i] * uL[i].w * (exp(-r2) + .012 / (1. + r2 * .5));
+    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k; float r2 = dot(d, d) / (rl * rl);
+    s += uLC[i] * uL[i].w / k * (exp(-r2) + uTail / (1. + r2 * .5));
   }
   return s;
 }`;
@@ -435,7 +462,7 @@ controls.minDistance = 1.2; controls.maxDistance = 9;
 const U = {
   uL: {value: Array.from({length: MAXL}, () => new THREE.Vector4(0, -50, 0, 0))},
   uLC: {value: Array.from({length: MAXL}, () => new THREE.Color(1, 1, 1))},
-  uR: {value: .36}, uAmb: {value: .02}, uTime: {value: 0}, uExp: {value: 1.4}, uVH: {value: VH}, uFog: {value: .55}, uSway: {value: .008},
+  uR: {value: .36}, uAmb: {value: .02}, uTail: {value: .012}, uDepthR: {value: 0}, uDeep: {value: 0}, uTime: {value: 0}, uExp: {value: 1.4}, uVH: {value: VH}, uFog: {value: .55}, uSway: {value: .008},
   uRip0: {value: Array.from({length: 8}, () => new THREE.Vector4(0, 0, 0, 99))}, uRipA: {value: new Array(8).fill(0)},
   uKCol: {value: [new THREE.Color(.22, .45, 1), new THREE.Color(1, .38, .1), new THREE.Color(.35, .82, .42), new THREE.Color(.72, .36, 1)]},
   uColor: {value: 0}, uCReach: {value: 1.2},
@@ -625,7 +652,7 @@ function build() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); lines = null; }
   const t0 = performance.now();
   if (netInfo) netInfo.geo.dispose();
-  netInfo = generate(seed, +$('dens').value, +$('conn').value);
+  netInfo = generate(seed, +$('dens').value, +$('conn').value, $('deep').checked);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
   $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
@@ -832,10 +859,10 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
-$('dens').addEventListener('change', build); $('conn').addEventListener('change', build);
+$('dens').addEventListener('change', build); $('deep').addEventListener('change', build); $('conn').addEventListener('change', build);
 ['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow', 'pixels'][i]; build(); });
 ['dlen', 'dsp', 'pcount'].forEach(id => $(id).addEventListener('change', build));
 if (['#dashes', '#field', '#flow', '#pixels'].includes(location.hash)) style = location.hash.slice(1);
@@ -884,7 +911,7 @@ function tick(now, manual) {
   const anyHeld = S.held.some(h => h);
   S.attract = ease(S.attract, anyHeld ? .6 : visIn.length ? .15 : 0, anyHeld ? .5 : .25, dt);
   // lights
-  const nL = +$('nL').value, P = +$('breath').value, L = U.uL.value;
+  const nL = +$('nL').value, P = +$('breath').value, L = U.uL.value, deepOn = $('deep').checked;
   const heldK = [0, 1, 2, 3].filter(k => S.held[k] || S.hold[k] > .3);
   const dimIdle = 1 - .3 * Math.min(1, Math.max(...S.hold) + Math.max(...S.pairS));   // contrast while touching
   idle.forEach((Li, i) => {
@@ -897,10 +924,20 @@ function tick(now, manual) {
     } else if (visIn.length) {
       const v = visIn[i % visIn.length]; tgt = [v.x, .3, 1.05];
     }
+    const brNow = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
+    if (deepOn) {                                                  // deep dark: a random place in the volume per breath
+      if (!Li.rp || (brNow < .015 && !Li.moved)) {
+        const lowB = +$('deepLow').value, y = Math.random() < lowB ? .05 + Math.random() * .35 : .35 + Math.random() * .55;
+        Li.rp = [(Math.random() * 2 - 1) * 1.9, y, (Math.random() * 2 - 1) * 1.15]; Li.moved = true;
+        if (brNow < .015) Li.pos = Li.rp.slice();                  // jumps while it is dark (unseen)
+      }
+      if (brNow > .1) Li.moved = false;
+      p = [Li.rp[0] + Math.sin(T * Li.f[0] * 2 + Li.ph[0]) * .08, Li.rp[1] + Math.sin(T * Li.f[1] * 2 + Li.ph[1]) * .03, Li.rp[2] + Math.sin(T * Li.f[2] * 2 + Li.ph[2]) * .08];
+    }
     if (tgt) p = lerp3(p, tgt, S.attract);
     Li.pos = lerp3(Li.pos, p, 1 - Math.exp(-dt * 1.5));
     const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
-    const I = i < nL ? Li.base * (.08 + .92 * br) * dimIdle : 0;
+    const I = i < nL ? Li.base * ((deepOn ? 0 : .08) + (deepOn ? .8 : .92) * br) * dimIdle : 0;   // deep dark: fully out between breaths
     L[i].set(Li.pos[0], Li.pos[1], Li.pos[2], I);
   });
   for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2], (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
@@ -915,9 +952,11 @@ function tick(now, manual) {
   $('grRows').style.display = $('grad').checked ? '' : 'none';
   for (let i = 0; i < MAXL; i++) { cp[i * 3] = L[i].x; cp[i * 3 + 1] = L[i].y; cp[i * 3 + 2] = L[i].z; ci[i] = L[i].w; }
   cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
-  rings.forEach((rg, k) => { const v = .12 + .9 * S.hold[k] + S.flash[k]; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
+  rings.forEach((rg, k) => { const v = .12 * (1 - .85 * U.uDeep.value) + .9 * S.hold[k] + S.flash[k]; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
   // uniforms from the panel
-  U.uTime.value = T; U.uR.value = +$('reach').value; U.uAmb.value = +$('amb').value; U.uExp.value = +$('exp').value; U.uFog.value = +$('fog').value;
+  U.uTime.value = T; U.uR.value = +$('reach').value * (1 - .3 * U.uDeep.value); U.uDeep.value = ease(U.uDeep.value, $('deep').checked ? 1 : 0, 2, dt); const dk = U.uDeep.value;
+  U.uAmb.value = +$('amb').value * (1 - dk * .97); U.uTail.value = .012 * (1 - dk * .85); U.uDepthR.value = dk * +$('deepR').value;
+  $('deepRows').style.display = $('deep').checked ? '' : 'none'; U.uExp.value = +$('exp').value; U.uFog.value = +$('fog').value;
   U.uColor.value = ease(U.uColor.value, $('colour').checked ? 1 : 0, 3, dt); U.uCReach.value = +$('creach').value;
   $('creachRow').style.display = $('colour').checked ? '' : 'none';
   $('bgRows').style.display = $('bg').checked ? '' : 'none';
