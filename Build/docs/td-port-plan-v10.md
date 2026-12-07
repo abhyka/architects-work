@@ -119,7 +119,7 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Draw:** `geo_lines` (230,415 instanced quads) + `mat_lines` (the study's line shader), MAX blending, Render TOP 1280 × 800, 4× antialias, 16-bit float. `cam_top` is the study's projector view (perspective 30° vertical, height so the canvas fills the frame, View drift).
   - **State:** `V10Ext.Tick` (execute_tick) ports the study's tick: touch, ripples, routes, idle lights with deep dark, stone glow, visitor lights, colours, growth fronts. It writes 5 Script CHOPs → the MATs' Arrays page.
   - **Look:**
-    - Bloom TOP (Glow), threshold .35.
+    - Bloom TOP (Glow), pre-black level .35, S-curve .7, threshold .003 (matched to the study's UnrealBloom falloff, 8 Dec).
     - The study's output step, linear → sRGB, as a lookup ramp (pattern + expression CHOP → Lookup TOP), within .0016 of the exact curve. A plain gamma 2.2 was tried first and lifted the darkest lines 2× too much.
     - Spores (`geo_spores`).
     - Keystone rings (`geo_rings`, Circle SOP instanced from the stones CHOP).

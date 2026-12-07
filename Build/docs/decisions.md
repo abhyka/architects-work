@@ -705,3 +705,9 @@
   - **Pulses:** forwarded through `table_pulses`.
   - **Rename:** the v9 page is now "Main canvas v9".
   - **Checked:** panel → render_v10 and back; a test touch from the panel reaches render_v10.
+- **Tighter glow around held stones (8 Dec, Halim: "yes, tighten it"):** in the side-by-side clip, TD's Bloom TOP put a brighter haze around held stones (about 1.4× the study at 45–100 px) that then cut to black by 160 px, where the study's UnrealBloom keeps a faint tail and a dim haze over the whole picture.
+  - **How it was measured:** the 20th-percentile brightness in rings around K1 and K4, taken from the recorded frames (11.5–15.5 s, both clips) and live on a frozen TD frame.
+  - **Fix:** `bloom_glow` Bloom S-curve 0 → .7 (pulls the mid-halo in) and Bloom Threshold .01 → .003 (keeps the faint tail).
+  - **Result:** around K1, TD now gives 226, 192, 136, 87, 62, 45, 32, 24, 17, 12, 8 (0–200 px); the study gives 217, 200, 148, 98, 62, 42, 31, 24, 14, 10, 6. The background median is 14 (study 13).
+  - **Unchanged:** Glow (intensity .45) and pre-black level .35.
+  - **Rejected:** lowering Bloom Fill, which removes the halo entirely below .65; threshold 0, which greys the whole picture.
