@@ -767,3 +767,16 @@
   - **Built to port:** each growth is baked once relative to foot and dock (s along foot → dock, f / l metres, height), so the shader places it from two points. In TD, that means instancing per visitor from a small baked bank plus two positions per visitor; no live generation.
   - **Tuned in this pass:** wider, meandering bands (bow like the stone bands), curly root patches, soft glow at the feet, no flash when a growth starts or a pulse leaves.
   - **Open:** Halim picks the walking option. Then port to TD (`render_feet`, Mac B), plus OSC to Mac A for the dock light.
+- **Interaction zone, second approach: its own network, revealed by the visitors' breathing lights (8 Dec, Halim: "create another network from the start (corridor side) towards the main canvas. Visitors do not create branching but they light up the area, similar to our breathing lights"):**
+  - **Replaces** the grow-from-the-feet visitor bands (trail / regrow / anchor) from earlier the same day; they are in git, commit 7e8f81f.
+  - **Network (study `generate()`, step 8):** the tracked area (4 × 3 m in front of the canvas) gets its own network on the floor.
+    - Per dock (the edge reaches' ends on the canvas's front border), 3–6 strands come in from all along the corridor edge (starting just outside the view). They wander and part, then gather at the dock, rising at the end to its height, so the zone carries the canvas network on.
+    - Same bundles, coat and vein fans as the canvas. The strands grow from the corridor toward the canvas on their own clocks.
+    - Network distances continue from the docks, so a touch's ripple runs on into the zone.
+    - Separate geometry for the second projector; own random streams, so the canvas network is unchanged (checked bit for bit against `network_v10.py`). About 103k segments.
+    - Slider **Zone network** (strand count, 0 = off).
+  - **Visitors:** each carries a light at their feet that breathes like the idle lights (own period and phase). It reaches wider and never goes fully out while they are in the zone. It eases in as they enter and out as they leave, and follows the feet a little behind.
+    - Sliders: **Visitor light** (.9), **Visitor reach** (× Light reach, 1.7), **Visitor breath** (9 s).
+    - Needs a per-light reach in the lighting function (`uLK[]`); TD's MAT will need the same.
+  - **Kept from the first approach:** the "Canvas + zone" view, three simulated visitors (staggered walks), click to walk your own, people / zone markers.
+  - **Open:** port to TD: the zone geometry in `network_v10.py` and `render_feet` with the v10 MAT on Mac B. That machine needs the canvas's docks: same seed and generator, so it can bake them itself.
