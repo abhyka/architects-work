@@ -743,3 +743,14 @@
   - **Old network untouched:** the step has its own random stream, so Edge reach 0 gives exactly the old network; with 1 the first 230k segments are unchanged.
   - **Control:** V10 page **Edge reach** (0–2, default 1, applied on the next Bake), on the controls panel after Bottom branches. Study slider "Edge reach".
   - **Checked:** study and Python bit for bit equal at 0 and 1. Outer 50 cm band empty (10 cm cells, seed 7, bottom branches .5): 75 % → 12 %, inner 9 % → 2 %. TD bake 253,031 segments (was 158,463), no errors. Top view before / after: `media/stills/v10/edge_reach_top_before_after.jpg`.
+- **Edge reach, second pass: no loose tufts or sparks (8 Dec, after a 60 s TD render; Halim: "yes, fix it"):**
+  - **Seen:** in the dark idle look, edge branches showed as loose tufts near the bottom edge and as bright detached streaks near the top edge.
+  - **Why:**
+    - Each reach was 2–4 strands × 3–6 threads leaving one point, a clump denser than the band it leaves, so it lit up while its band stayed dark.
+    - It also flared open where it left the band, like a band does at a stone.
+    - It squeezed its band's remaining growth clock into its own length, so a reach leaving near a band's end grew up to ~10× faster than the band: a flying spark.
+  - **Fix (study + `network_v10.py`, still bit for bit equal; Edge reach 0 still = the old network):**
+    - 1–2 strands per reach, weight × .7, no flare where it leaves the band.
+    - It grows at its band's pace (u = u0 + arc / band length). It leaves the nearest band point that still has enough growth ahead for that (the nearest at all if none).
+  - **Result:** outer 50 cm band 26 % empty (75 % without reach, 12 % with the first, denser pass), 206,412 segments (was 253,031). The 60 s TD take (`media/renders/v10_edge_60s/td_v10_edge_60s_b.mp4`) shows no loose tufts. The bright bits left are growing tips at the stones, as in the study.
+  - **Note:** right after a Bake, the image is nearly black for about a minute; record after that.

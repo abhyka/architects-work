@@ -205,7 +205,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         return t * t * (3 - 2 * t)
 
     def fd(s, i):                         # edge reaches (step 7) fade out toward the canvas border
-        return 1 - sstep(.72, 1, s['arc'][i] / s['L']) if s.get('fade') else 1
+        return s['fade'] * (1 - sstep(.72, 1, s['arc'][i] / s['L'])) if s.get('fade') else 1   # lighter than a band
 
     # 3. each strand: a slim braided bundle
     def bundles(lst):
@@ -225,7 +225,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             for i in range(n):
                 a = s['arc'][i]
                 part = .6 + .8 * (.5 + .5 * math.sin(a * kp + pp))
-                opn = 1 + 1.5 * (math.exp(-a / .05) + math.exp(-(s['L'] - a) / .05))
+                opn = 1 + 1.5 * ((0 if s.get('fade') else math.exp(-a / .05)) + math.exp(-(s['L'] - a) / .05))   # reaches don't flare at their band
                 ang = ph + tw * a
                 Nn, Bn = s['F'][i]
                 rq = rad * part * opn
@@ -363,22 +363,28 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                         u -= CW
                         bx, bz = -hx, CD / 2 - u
             bx, bz = min(hx, max(-hx, bx)), min(hz, max(-hz, bz))
-            ps, ia, L0 = strands[0], 0, 1e9            # the nearest band point (seen from the top)
+            # the nearest band point (seen from the top) with enough of its band's growth still ahead to grow
+            # the reach at the band's own pace (else its front shoots out like a spark); the nearest if none
+            ps, ia, L0, ps2, ia2, L2 = strands[0], 0, 1e9, strands[0], 0, 1e9
             for s0 in strands:
                 for i in range(0, len(s0['pts']), 4):
                     f = s0['arc'][i] / s0['L']
                     if f < .06 or f > .94:
                         continue
                     dd = math.hypot(s0['pts'][i][0] - bx, s0['pts'][i][2] - bz)
-                    if dd < L0:
+                    if dd < L2:
+                        L2, ps2, ia2 = dd, s0, i
+                    if dd < L0 and (1 - s0['u'][i]) * s0['L'] >= 1.3 * dd:
                         L0, ps, ia = dd, s0, i
+            if L0 > 1e8:
+                L0, ps, ia = L2, ps2, ia2
             A = ps['pts'][ia]
             dr = norm([bx - A[0], 0, bz - A[2]])
             side = [-dr[2], 0, dr[0]]
             bow = (r() - .5) * .3 * L0
             ofs = r() * 50
             hEnd = .06 + math.pow(r(), 1.2) * .75
-            m = 2 + math.floor(r() * 3)
+            m = 1 + math.floor(r() * 2)
             for j in range(m):
                 lane = ((j + .5) / m - .5) * 2 * (.08 + .08 * r()) * L0
                 h = min(.9, max(.06, hEnd + (r() - .5) * .2))
@@ -402,7 +408,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 arc = [0.0]
                 for i in range(1, len(pts)):
                     arc.append(arc[i - 1] + vlen(sub(pts[i], pts[i - 1])))
-                s = dict(pts=pts, arc=arc, L=arc[-1], fade=1)
+                s = dict(pts=pts, arc=arc, L=arc[-1], fade=.7)
                 s['d'] = [[v + x for v in ps['d'][ia]] for x in arc]
                 s['T'] = [norm(sub(pts[min(n, i + 1)], pts[max(0, i - 1)])) for i in range(len(pts))]
                 F = []
@@ -413,7 +419,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 s['F'] = F
                 u0 = ps['u'][ia]
                 s['gc'] = ps['gc']                     # grows on as its band's front passes
-                s['u'] = [u0 + (1 - u0) * x / s['L'] for x in arc]
+                s['u'] = [min(1, u0 + x / ps['L']) for x in arc]   # at its band's pace
                 reach.append(s)
         bundles(reach)
         dress(reach)
