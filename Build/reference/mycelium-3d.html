@@ -95,6 +95,7 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
     </div>
     <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="1"><span></span></div>
+    <div class="row">Edge reach<input id="edge" type="range" min="0" max="2" step="0.1" value="1"><span></span></div>
     <div class="row">Stone glow<input id="sglow" type="range" min="0" max="0.6" step="0.01" value="0.18"><span></span></div>
     <label class="chk"><input id="deep" type="checkbox" checked> deep dark (only the lights reveal it, branches to the bottom)</label>
     <div id="deepRows" style="display:none">
@@ -163,13 +164,13 @@ function makeNoise(r) {                // smooth 3D vector field (sums of warped
 }
 
 // ---------- network generation ----------
-function generate(seed, dens, nPer, under) {
+function generate(seed, dens, nPer, under, edge = 1) {
   // v10 pass 3 (7 Dec, Halim: "kind of creepy for our audience; increase the connections but remove the
   // spider-like webbing"): no junction mesh, no sagging cords, no bridges, no tufts. Every PAIR of stones
   // is joined by a braided band of strands that leave from under the stones, sink to their own height,
   // flow across and part / merge like a river delta. Root-like explorers reach from each stone toward
   // the edges and fade (they fill the space without closing cells). Fine vein fans along the strands.
-  const r = mulberry32(seed), noise = makeNoise(r), flow = makeNoise(r);
+  let r = mulberry32(seed); const noise = makeNoise(r), flow = makeNoise(r);   // r: let, step 7 swaps in its own stream
   const rv = () => { let v; do { v = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; } while (dot(v, v) > 1 || dot(v, v) < 1e-4); return norm(v); };
   const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   // 1. strands per pair: a shared bowed base curve, each strand with its own height and lateral lane
@@ -239,8 +240,10 @@ function generate(seed, dens, nPer, under) {
     s.gc = rg(); const fromA = rg() < .5;
     s.u = s.arc.map(x => fromA ? x / s.L : 1 - x / s.L);
   }
+  // edge reaches (step 7) fade out toward the canvas border; everything else keeps its weight (x 1)
+  const fd = (s, i) => s.fade ? 1 - sstep(.72, 1, s.arc[i] / s.L) : 1;
   // 3. each strand: a slim braided bundle (3-6 fibres), gathered tight, opening a little now and then
-  for (const s of strands) {
+  const bundles = list => { for (const s of list) {
     const m = 3 + Math.floor(r() * 4), rb = .006, n = s.pts.length;
     for (let j = 0; j < m; j++) {
       const ph = r() * 6.283, rad = rb * (.3 + .7 * r()), tw = (r() < .5 ? -1 : 1) * (2 + r() * 3) * 6.283;
@@ -252,11 +255,12 @@ function generate(seed, dens, nPer, under) {
         const ang = ph + tw * a, [Nn, Bn] = s.F[i], rq = rad * part * open;
         const p = add(s.pts[i], add(mul(Nn, Math.cos(ang) * rq), mul(Bn, Math.sin(ang) * rq)));
         gC = s.gc; gK = 0;
-        if (prev) seg(prev, p, pd, s.d[i], wj, wj, s.u[i - 1], s.u[i]);
+        if (prev) seg(prev, p, pd, s.d[i], wj * fd(s, i - 1), wj * fd(s, i), s.u[i - 1], s.u[i]);
         prev = p; pd = s.d[i];
       }
     }
-  }
+  } };
+  bundles(strands);
   // 4. walker for fans and explorers: forks in one plane, smooth flow, optional target height
   const walk = (p0, dir0, fn0, L, d0, w0, o) => {
     const stack = [[p0, dir0, fn0, L, 0, d0, w0, 0]];
@@ -287,22 +291,23 @@ function generate(seed, dens, nPer, under) {
   };
   const FAN = {jit: .04, flow: .07, grav: .01, fork: .045, maxGen: 3, step: .01};
   const SHEATH = {jit: .02, flow: .01, grav: 0, fork: 0, maxGen: 0, step: .01};
-  for (const s of strands) {
+  const dress = list => { for (const s of list) {
     const n = s.pts.length;
     for (let h = 0, cnt = Math.round(s.L * 12 * dens); h < cnt; h++) {      // a light coat, lying along
       const i = Math.floor(r() * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
       const rad = add(mul(Nn, Math.cos(a)), mul(Bn, Math.sin(a)));
       gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
-      walk(add(s.pts[i], mul(rad, .008 * r())), norm(add(mul(s.T[i], r() < .5 ? -1 : 1), mul(rad, .15))), rad, .03 + r() * .06, s.d[i], .2, SHEATH);
+      walk(add(s.pts[i], mul(rad, .008 * r())), norm(add(mul(s.T[i], r() < .5 ? -1 : 1), mul(rad, .15))), rad, .03 + r() * .06, s.d[i], .2 * fd(s, i), SHEATH);
     }
     for (let h = 0, cnt = Math.round(s.L * 6 * dens); h < cnt; h++) {       // vein fans off the strand
       const i = Math.floor(.1 * n + r() * .8 * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
       const rad = add(mul(Nn, Math.cos(a) * 1.4), mul(Bn, Math.sin(a) * .4));   // mostly sideways, not down
       const dir = norm(add(rad, mul(s.T[i], (r() - .5) * 1.2)));
       gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
-      walk(s.pts[i], dir, norm(cross(dir, s.T[i])), .1 + Math.pow(r(), 1.4) * .35, s.d[i], .32 + .12 * r(), {...FAN, lvl: s.pts[i][1], lvlK: .4});
+      walk(s.pts[i], dir, norm(cross(dir, s.T[i])), .1 + Math.pow(r(), 1.4) * .35, s.d[i], (.32 + .12 * r()) * fd(s, i), {...FAN, lvl: s.pts[i][1], lvlK: .4});
     }
-  }
+  } };
+  dress(strands);
   // 5. explorers: root-like branches from under each stone toward open space and the edges
   KS.forEach((kp, k) => {
     const d0 = KS.map((_, j) => DK[j][k]);
@@ -319,18 +324,19 @@ function generate(seed, dens, nPer, under) {
   });
   // 6. deep dark option (7 Dec): undergrowth - fine branches hanging from the bands down into the lower
   // volume, so the bottom fills up; dim, only seen where a light passes low
-  if (under > 0) {
-    const UNDER = {jit: .035, flow: .1, grav: 0, fork: .05, maxGen: 3, step: .012, lvlK: .25};
-    for (const s of strands) {
+  const UNDER = {jit: .035, flow: .1, grav: 0, fork: .05, maxGen: 3, step: .012, lvlK: .25};
+  const hang = list => { for (const s of list) {
       const n = s.pts.length;
       for (let h = 0, cnt = Math.round(s.L * 9 * dens * under); h < cnt; h++) {
         const i = Math.floor(.08 * n + r() * .84 * n), a = r() * 6.283;
         const dir = norm([Math.cos(a) * .6, -.8 - r() * .4, Math.sin(a) * .6]);
         gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
-        walk(s.pts[i], dir, norm(cross(dir, [0, 1, 0])), .25 + Math.pow(r(), 1.2) * .7, s.d[i], .28 + .1 * r(),
+        walk(s.pts[i], dir, norm(cross(dir, [0, 1, 0])), .25 + Math.pow(r(), 1.2) * .7, s.d[i], (.28 + .1 * r()) * fd(s, i),
           {...UNDER, lvl: .04 + Math.pow(r(), 1.5) * .3});
       }
-    }
+  } };
+  if (under > 0) {
+    hang(strands);
     KS.forEach((kp, k) => {                                               // more low roots from each stone
       const d0 = KS.map((_, j) => DK[j][k]);
       for (let i = 0, cnt = Math.round(10 * dens * under); i < cnt; i++) {
@@ -341,6 +347,57 @@ function generate(seed, dens, nPer, under) {
       }
     });
   }
+  // 7. edge reach (10 Dec, Halim: "branches mostly toward the centre; they should cover the whole volume,
+  // the canvas edges are empty from the top"): side branches off the bands out to points evenly around the
+  // canvas border. Each leaves its band at the band point nearest to its border point (not from the stones,
+  // which made star bursts), spreads like a delta, drifts to its own height anywhere in the depth and fades
+  // out at the edge, with its own coat, vein fans and bottom branches. It lives on its band's clock and
+  // grows out as the band's front passes. Own random stream: everything above stays as it was.
+  const reach = [];
+  if (edge > 0) {
+    r = mulberry32(seed ^ 0x27d4eb2f);
+    const hx = CW / 2 - .04, hz = CD / 2 - .04, per = 2 * (CW + CD), nT = Math.round(per / .45 * edge), off = r();
+    for (let t = 0; t < nT; t++) {
+      let u = (t + off) / nT * per, bx, bz;                                 // a point on the border, clockwise
+      if (u < CW) { bx = u - CW / 2; bz = -hz; }
+      else if ((u -= CW) < CD) { bx = hx; bz = u - CD / 2; }
+      else if ((u -= CD) < CW) { bx = CW / 2 - u; bz = hz; }
+      else { u -= CW; bx = -hx; bz = CD / 2 - u; }
+      bx = Math.min(hx, Math.max(-hx, bx)); bz = Math.min(hz, Math.max(-hz, bz));
+      let ps = strands[0], ia = 0, L0 = 1e9;                              // the nearest band point (seen from the top)
+      for (const s0 of strands) for (let i = 0; i < s0.pts.length; i += 4) {
+        const f = s0.arc[i] / s0.L; if (f < .06 || f > .94) continue;
+        const dd = Math.hypot(s0.pts[i][0] - bx, s0.pts[i][2] - bz); if (dd < L0) { L0 = dd; ps = s0; ia = i; }
+      }
+      const A = ps.pts[ia], dir = norm([bx - A[0], 0, bz - A[2]]), side = [-dir[2], 0, dir[0]];
+      const bow = (r() - .5) * .3 * L0, ofs = r() * 50, hEnd = .06 + Math.pow(r(), 1.2) * .75;
+      const m = 2 + Math.floor(r() * 3);
+      for (let j = 0; j < m; j++) {
+        const lane = ((j + .5) / m - .5) * 2 * (.08 + .08 * r()) * L0;     // the delta: lanes spread toward the edge
+        const h = Math.min(.9, Math.max(.06, hEnd + (r() - .5) * .2)), q = 1 + r() * .6, o2 = r() * 50;
+        const und = (.04 + r() * .1) * Math.min(1, L0), ku = 1 + r(), pu = r() * 6.283;
+        const n = Math.ceil(L0 * 1.3 / .012), pts = [];
+        for (let i = 0; i <= n; i++) {
+          const s = i / n, env = Math.pow(Math.sin(Math.PI * s * .5), .8);
+          const lat = bow * 4 * s * (1 - s) + lane * s;
+          const y = A[1] + (h - A[1]) * Math.pow(Math.sin(Math.PI * s * .5), q) + und * Math.sin(2 * Math.PI * s * ku + pu) * env;
+          let p = [A[0] + (bx - A[0]) * s + side[0] * lat, y, A[2] + (bz - A[2]) * s + side[2] * lat];
+          const nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs);
+          p = add(p, mul(nz, .07 * env));
+          p = [Math.min(CW / 2, Math.max(-CW / 2, p[0])), Math.min(VH, Math.max(.06, p[1])), Math.min(CD / 2, Math.max(-CD / 2, p[2]))];
+          pts.push(p);
+        }
+        const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+        const s = {pts, arc, L: arc[arc.length - 1], fade: 1};
+        s.d = arc.map(x => ps.d[ia].map(v => v + x));
+        s.T = pts.map((p, i) => norm(sub(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)])));
+        s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
+        const u0 = ps.u[ia]; s.gc = ps.gc; s.u = arc.map(x => u0 + (1 - u0) * x / s.L);   // grows on as its band's front passes
+        reach.push(s);
+      }
+    }
+    bundles(reach); dress(reach); if (under > 0) hang(reach);
+  }
   const cords = strands;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
@@ -349,7 +406,7 @@ function generate(seed, dens, nPer, under) {
   g.setAttribute('rnd', new THREE.Float32BufferAttribute(R, 1));
   g.setAttribute('gro', new THREE.Float32BufferAttribute(G, 3));
   g.setAttribute('dat', new THREE.Float32BufferAttribute(DA, 4));
-  return {geo: g, segs, pairD, cords: cords.length};
+  return {geo: g, segs, pairD, cords: cords.length, reach: reach.length};
 }
 
 // ---------- shaders: one lighting function, shared by filaments and spores ----------
@@ -724,7 +781,7 @@ function build() {
   if (lines) { scene.remove(lines); lines.geometry.dispose(); lines = null; }
   const t0 = performance.now();
   if (netInfo) netInfo.geo.dispose();
-  netInfo = generate(seed, +$('dens').value, +$('conn').value, +$('under').value);
+  netInfo = generate(seed, +$('dens').value, +$('conn').value, +$('under').value, +$('edge').value);
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
   $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
@@ -953,10 +1010,10 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
-$('dens').addEventListener('change', build); $('under').addEventListener('change', build);
+$('dens').addEventListener('change', build); $('under').addEventListener('change', build); $('edge').addEventListener('change', build);
 $('deep').addEventListener('change', () => { if ($('deep').checked && +$('under').value === 0) { $('under').value = 1; showVal('under'); build(); } });   // deep dark brings the bottom branches (1) unless set
 $('conn').addEventListener('change', build);
 ['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow', 'pixels'][i]; build(); });

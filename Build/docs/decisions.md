@@ -734,3 +734,12 @@
     - The Render TOP's camera follows View.
   - **Left out:** dragging to orbit with the mouse (the output is a projector image).
   - **Checked:** at the same clock and the same orbit position, TD and the study show the same picture: angle, size, outline, strands hanging under the stones. View switches from the panel. No errors.
+- **Edge reach: the network covers the whole canvas (8 Dec, Halim: "branches mostly towards the center now but they should cover whole volume; the canvas edges are quite empty when you look from the top"):**
+  - **What:** a new step 7 in the generator (study `reference/mycelium-3d.html` and `network_v10.py`, identical) adds side branches out to points evenly spaced around the canvas border (one per ~45 cm, × Edge reach).
+    - Each leaves its band at the band point nearest to its border point, spreads into 2–4 strands like a delta, drifts to its own height anywhere in the depth (6–90 cm) and fades out at the edge.
+    - Each gets its own coat, vein fans and bottom branches.
+    - It lives on its band's growth clock, so it grows out as the band's front passes.
+  - **Rejected:** first try, reaches straight from the stones to the border: filled the edges but made a star burst of spokes around every stone (too spider-like).
+  - **Old network untouched:** the step has its own random stream, so Edge reach 0 gives exactly the old network; with 1 the first 230k segments are unchanged.
+  - **Control:** V10 page **Edge reach** (0–2, default 1, applied on the next Bake), on the controls panel after Bottom branches. Study slider "Edge reach".
+  - **Checked:** study and Python bit for bit equal at 0 and 1. Outer 50 cm band empty (10 cm cells, seed 7, bottom branches .5): 75 % → 12 %, inner 9 % → 2 %. TD bake 253,031 segments (was 158,463), no errors. Top view before / after: `media/stills/v10/edge_reach_top_before_after.jpg`.

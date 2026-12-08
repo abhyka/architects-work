@@ -40,8 +40,9 @@ def _gen():
     p = os.path.join(project.folder, 'code', 'python', 'growth')
     if p not in sys.path:
         sys.path.insert(0, p)
+    import importlib
     import network_v10
-    return network_v10
+    return importlib.reload(network_v10)      # Bake always uses the generator as it is on disk
 
 
 def ease(v, t, rate, dt):
@@ -113,9 +114,9 @@ class V10Ext:
         g = _gen()
         p = self.ownerComp.par
         cw, cd, vh, ks = g.venue(p.Venue.eval())
-        net = g.generate(int(p.Seed), float(p.Hyphae), int(p.Connections), float(p.Bottombranches), KS=ks, VH=vh, CW=cw, CD=cd)
+        net = g.generate(int(p.Seed), float(p.Hyphae), int(p.Connections), float(p.Bottombranches), KS=ks, VH=vh, CW=cw, CD=cd, edge=float(p.Edgereach))
         out = os.path.join(project.folder, 'code', 'data', 'networks', 'v10', '%s_seed%d.npz' % (p.Venue.eval(), int(p.Seed)))
-        g.save_npz(net, out, dict(venue=p.Venue.eval(), seed=int(p.Seed), dens=float(p.Hyphae), conn=int(p.Connections), under=float(p.Bottombranches)))
+        g.save_npz(net, out, dict(venue=p.Venue.eval(), seed=int(p.Seed), dens=float(p.Hyphae), conn=int(p.Connections), under=float(p.Bottombranches), edge=float(p.Edgereach)))
         p.Network = os.path.relpath(out, project.folder)
         if load:
             self.Load(out)

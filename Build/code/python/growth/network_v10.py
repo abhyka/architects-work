@@ -90,11 +90,14 @@ def venue(name='poc'):
 
 # ------------------------------------------------------------ generate (the study's generate())
 
-def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.5):
+def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.5, edge=1.0):
     if KS is None:
         KS = [[x - CW / 2, VH, y - CD / 2] for x, y in [(0.85, 0.55), (3.1, 0.7), (1.15, 1.9), (3.05, 2.0)]]
     XB, ZB = CW / 2 + .05, CD / 2 + .05            # the study: |x| > 2.05, |z| > 1.3 ends a walk
-    r = mulberry32(seed)
+    rs = [mulberry32(seed)]                        # the study's r; step 7 swaps in its own stream
+
+    def r():
+        return rs[0]()
     noise = make_noise(r)
     flow = make_noise(r)
 
@@ -197,8 +200,16 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         fromA = rg() < .5
         s['u'] = [x / s['L'] if fromA else 1 - x / s['L'] for x in s['arc']]
 
+    def sstep(a, b, x):
+        t = min(1, max(0, (x - a) / (b - a)))
+        return t * t * (3 - 2 * t)
+
+    def fd(s, i):                         # edge reaches (step 7) fade out toward the canvas border
+        return 1 - sstep(.72, 1, s['arc'][i] / s['L']) if s.get('fade') else 1
+
     # 3. each strand: a slim braided bundle
-    for s in strands:
+    def bundles(lst):
+      for s in lst:
         m = 3 + math.floor(r() * 4)
         rb = .006
         n = len(s['pts'])
@@ -222,9 +233,10 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 st['gC'] = s['gc']
                 st['gK'] = 0
                 if prev is not None:
-                    seg(prev, p, pd, s['d'][i], wj, wj, s['u'][i - 1], s['u'][i])
+                    seg(prev, p, pd, s['d'][i], wj * fd(s, i - 1), wj * fd(s, i), s['u'][i - 1], s['u'][i])
                 prev = p
                 pd = s['d'][i]
+    bundles(strands)
 
     # 4. walker for fans and explorers
     def walk(p0, dir0, fn0, L, d0, w0, o):
@@ -264,7 +276,8 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
 
     FAN = dict(jit=.04, flow=.07, grav=.01, fork=.045, maxGen=3, step=.01)
     SHEATH = dict(jit=.02, flow=.01, grav=0, fork=0, maxGen=0, step=.01)
-    for s in strands:
+    def dress(lst):
+      for s in lst:
         n = len(s['pts'])
         for h in range(jround(s['L'] * 12 * dens)):          # a light coat, lying along
             i = math.floor(r() * n)
@@ -272,7 +285,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             a = r() * 6.283
             rad = add(mul(Nn, math.cos(a)), mul(Bn, math.sin(a)))
             st.update(gC=s['gc'], gK=1, gU=s['u'][i], gDA=s['d'][i])
-            walk(add(s['pts'][i], mul(rad, .008 * r())), norm(add(mul(s['T'][i], -1 if r() < .5 else 1), mul(rad, .15))), rad, .03 + r() * .06, s['d'][i], .2, SHEATH)
+            walk(add(s['pts'][i], mul(rad, .008 * r())), norm(add(mul(s['T'][i], -1 if r() < .5 else 1), mul(rad, .15))), rad, .03 + r() * .06, s['d'][i], .2 * fd(s, i), SHEATH)
         for h in range(jround(s['L'] * 6 * dens)):           # vein fans off the strand
             i = math.floor(.1 * n + r() * .8 * n)
             Nn, Bn = s['F'][i]
@@ -280,7 +293,8 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             rad = add(mul(Nn, math.cos(a) * 1.4), mul(Bn, math.sin(a) * .4))
             dr = norm(add(rad, mul(s['T'][i], (r() - .5) * 1.2)))
             st.update(gC=s['gc'], gK=1, gU=s['u'][i], gDA=s['d'][i])
-            walk(s['pts'][i], dr, norm(cross(dr, s['T'][i])), .1 + math.pow(r(), 1.4) * .35, s['d'][i], .32 + .12 * r(), dict(FAN, lvl=s['pts'][i][1], lvlK=.4))
+            walk(s['pts'][i], dr, norm(cross(dr, s['T'][i])), .1 + math.pow(r(), 1.4) * .35, s['d'][i], (.32 + .12 * r()) * fd(s, i), dict(FAN, lvl=s['pts'][i][1], lvlK=.4))
+    dress(strands)
 
     # 5. explorers: root-like branches from under each stone
     for k, kp in enumerate(KS):
@@ -300,17 +314,20 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                  dict(jit=.025, flow=.09, grav=0, fork=.03, maxGen=3, step=.012, lvl=.08 + r() * .8, lvlK=.15, trunk=1))
 
     # 6. undergrowth (bottom branches)
-    if under > 0:
-        UNDER = dict(jit=.035, flow=.1, grav=0, fork=.05, maxGen=3, step=.012, lvlK=.25)
-        for s in strands:
+    UNDER = dict(jit=.035, flow=.1, grav=0, fork=.05, maxGen=3, step=.012, lvlK=.25)
+
+    def hang(lst):
+        for s in lst:
             n = len(s['pts'])
             for h in range(jround(s['L'] * 9 * dens * under)):
                 i = math.floor(.08 * n + r() * .84 * n)
                 a = r() * 6.283
                 dr = norm([math.cos(a) * .6, -.8 - r() * .4, math.sin(a) * .6])
                 st.update(gC=s['gc'], gK=1, gU=s['u'][i], gDA=s['d'][i])
-                walk(s['pts'][i], dr, norm(cross(dr, [0, 1, 0])), .25 + math.pow(r(), 1.2) * .7, s['d'][i], .28 + .1 * r(),
+                walk(s['pts'][i], dr, norm(cross(dr, [0, 1, 0])), .25 + math.pow(r(), 1.2) * .7, s['d'][i], (.28 + .1 * r()) * fd(s, i),
                      dict(UNDER, lvl=.04 + math.pow(r(), 1.5) * .3))
+    if under > 0:
+        hang(strands)
         for k, kp in enumerate(KS):
             d0 = [DK[j][k] for j in range(4)]
             for i in range(jround(10 * dens * under)):
@@ -321,7 +338,89 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dr, norm(cross(dr, [0, 1, 0])), .9 + r() * 1.1, d0, .4,
                      dict(UNDER, fork=.035, lvl=.05 + r() * .2, lvlK=.12, trunk=1))
 
-    return dict(P=P, D=D, W=Wt, R=R, G=G, DA=DA, segs=st['segs'], pairD=pairD, KS=KS, strands=len(strands), VH=VH, CW=CW, CD=CD)
+    # 7. edge reach: side branches off the bands (at the band point nearest to each border point) out to
+    # points evenly around the canvas border, spreading like a delta, drifting to their own height and
+    # fading out at the edge; on their band's clock
+    reach = []
+    if edge > 0:
+        rs[0] = mulberry32((seed ^ 0x27d4eb2f) & M32)
+        hx, hz, per = CW / 2 - .04, CD / 2 - .04, 2 * (CW + CD)
+        nT = jround(per / .45 * edge)
+        off = r()
+        for t in range(nT):
+            u = (t + off) / nT * per
+            if u < CW:
+                bx, bz = u - CW / 2, -hz
+            else:
+                u -= CW
+                if u < CD:
+                    bx, bz = hx, u - CD / 2
+                else:
+                    u -= CD
+                    if u < CW:
+                        bx, bz = CW / 2 - u, hz
+                    else:
+                        u -= CW
+                        bx, bz = -hx, CD / 2 - u
+            bx, bz = min(hx, max(-hx, bx)), min(hz, max(-hz, bz))
+            ps, ia, L0 = strands[0], 0, 1e9            # the nearest band point (seen from the top)
+            for s0 in strands:
+                for i in range(0, len(s0['pts']), 4):
+                    f = s0['arc'][i] / s0['L']
+                    if f < .06 or f > .94:
+                        continue
+                    dd = math.hypot(s0['pts'][i][0] - bx, s0['pts'][i][2] - bz)
+                    if dd < L0:
+                        L0, ps, ia = dd, s0, i
+            A = ps['pts'][ia]
+            dr = norm([bx - A[0], 0, bz - A[2]])
+            side = [-dr[2], 0, dr[0]]
+            bow = (r() - .5) * .3 * L0
+            ofs = r() * 50
+            hEnd = .06 + math.pow(r(), 1.2) * .75
+            m = 2 + math.floor(r() * 3)
+            for j in range(m):
+                lane = ((j + .5) / m - .5) * 2 * (.08 + .08 * r()) * L0
+                h = min(.9, max(.06, hEnd + (r() - .5) * .2))
+                q = 1 + r() * .6
+                o2 = r() * 50
+                und = (.04 + r() * .1) * min(1, L0)
+                ku = 1 + r()
+                pu = r() * 6.283
+                n = math.ceil(L0 * 1.3 / .012)
+                pts = []
+                for i in range(n + 1):
+                    sv = i / n
+                    env = math.pow(math.sin(math.pi * sv * .5), .8)
+                    lat = bow * 4 * sv * (1 - sv) + lane * sv
+                    y = A[1] + (h - A[1]) * math.pow(math.sin(math.pi * sv * .5), q) + und * math.sin(2 * math.pi * sv * ku + pu) * env
+                    p = [A[0] + (bx - A[0]) * sv + side[0] * lat, y, A[2] + (bz - A[2]) * sv + side[2] * lat]
+                    nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs)
+                    p = add(p, mul(nz, .07 * env))
+                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(CD / 2, max(-CD / 2, p[2]))]
+                    pts.append(p)
+                arc = [0.0]
+                for i in range(1, len(pts)):
+                    arc.append(arc[i - 1] + vlen(sub(pts[i], pts[i - 1])))
+                s = dict(pts=pts, arc=arc, L=arc[-1], fade=1)
+                s['d'] = [[v + x for v in ps['d'][ia]] for x in arc]
+                s['T'] = [norm(sub(pts[min(n, i + 1)], pts[max(0, i - 1)])) for i in range(len(pts))]
+                F = []
+                for T in s['T']:
+                    Nn = cross(T, [0, 1, 0])
+                    Nn = [1, 0, 0] if vlen(Nn) < 1e-3 else norm(Nn)
+                    F.append((Nn, cross(T, Nn)))
+                s['F'] = F
+                u0 = ps['u'][ia]
+                s['gc'] = ps['gc']                     # grows on as its band's front passes
+                s['u'] = [u0 + (1 - u0) * x / s['L'] for x in arc]
+                reach.append(s)
+        bundles(reach)
+        dress(reach)
+        if under > 0:
+            hang(reach)
+
+    return dict(P=P, D=D, W=Wt, R=R, G=G, DA=DA, segs=st['segs'], pairD=pairD, KS=KS, strands=len(strands), reach=len(reach), VH=VH, CW=CW, CD=CD)
 
 
 def save_npz(net, path, meta=None):
@@ -343,14 +442,15 @@ def main(argv=None):
     ap.add_argument('--dens', type=float, default=1.0, help='Hyphae (study slider, 1)')
     ap.add_argument('--conn', type=int, default=7, help='Connections: strands per stone pair (study slider, 7)')
     ap.add_argument('--under', type=float, default=1.0, help='Bottom branches (study default since 9 Dec: 1)')
+    ap.add_argument('--edge', type=float, default=1.0, help='Edge reach: bands from the stones to the canvas border (study slider, 1; 0 = none)')
     ap.add_argument('--out', default=None)
     a = ap.parse_args(argv)
     cw, cd, vh, ks = venue(a.venue)
     t0 = time.time()
-    net = generate(a.seed, a.dens, a.conn, a.under, KS=ks, VH=vh, CW=cw, CD=cd)
+    net = generate(a.seed, a.dens, a.conn, a.under, KS=ks, VH=vh, CW=cw, CD=cd, edge=a.edge)
     out = a.out or os.path.join(ROOT, 'code', 'data', 'networks', 'v10', '%s_seed%d.npz' % (a.venue, a.seed))
-    save_npz(net, out, dict(venue=a.venue, seed=a.seed, dens=a.dens, conn=a.conn, under=a.under, VH=vh, CW=cw, CD=cd))
-    print('%s: %d strands, %dk segments, %.1f s' % (os.path.relpath(out, ROOT), net['strands'], net['segs'] // 1000, time.time() - t0))
+    save_npz(net, out, dict(venue=a.venue, seed=a.seed, dens=a.dens, conn=a.conn, under=a.under, edge=a.edge, VH=vh, CW=cw, CD=cd))
+    print('%s: %d strands + %d edge reaches, %dk segments, %.1f s' % (os.path.relpath(out, ROOT), net['strands'], net['reach'], net['segs'] // 1000, time.time() - t0))
 
 
 if __name__ == '__main__':
