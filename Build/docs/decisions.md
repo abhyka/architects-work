@@ -788,3 +788,14 @@
     - The zone network is always grown: u < 0, so no growth front and no glowing tips, with no shader change. Only the visitors' lights reveal it; their breathing is its life.
     - The strands arrive spread ±.22 m around each dock and only loosely gathered. The edge reach fades out there anyway, so it still reads as one network.
   - **Result:** about 181k zone segments; the canvas network is still bit for bit `network_v10.py`.
+- **Interaction zone: a keystone at the corridor side (8 Dec, Halim: "put a 'keystone' at the start of the interaction zone so it branches out from there; right now it does not look similar to our main canvas"):**
+  - **Replaces** the tuned corridor strands (commit a89dcaf): strands entering from all along the corridor edge read as parallel stripes, not mycelium.
+  - **Network (study `generate()`, step 8):**
+    - A zone stone (ZK) hangs at the canvas stones' height, centred, .45 m in from the corridor edge.
+    - 2–3 knots in the middle of the zone (no stone; the bands just meet there, loosely). Each dock hangs off the nearest knot, so the zone reads as a tree out of one stone, not a fan. A first try with bands straight from ZK to every dock looked like a broom.
+    - Bands as on the canvas: 4–6 strands ZK → knot, 1–2 knot → dock; they sink to their own height, part and merge, and arrive loosely around the dock.
+    - Same bundles, coat, vein fans and bottom branches as the canvas, plus 22 root-like explorers around the stone (away from the bands).
+    - Growth from the stone again (the canvas's clocks), so the zone grows out of ZK.
+    - About 93k segments; the canvas network is still bit for bit `network_v10.py`.
+  - **Stone glow + ring:** the zone stone breathes like the canvas stones (same Stone glow slider) and has a floor ring. Light slot 18, `MAXL` 18 → 19; TD's MAT arrays will need one more light when ported.
+  - **Visitors unchanged:** their breathing lights reveal the zone.
