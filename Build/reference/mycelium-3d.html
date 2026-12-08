@@ -75,6 +75,7 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     </div>
     <div class="k" style="margin-top:10px;color:#aaa">Interaction zone: visitors light up its network</div>
     <div class="row">Zone network<input id="zden" type="range" min="0" max="2" step="0.1" value="1"><span></span></div>
+    <div class="row">Zone colour<input id="zcol" type="range" min="0" max="1" step="0.05" value="0.8"><span></span></div>
     <div class="row">Visitor light<input id="vli" type="range" min="0" max="2" step="0.05" value="0.9"><span></span></div>
     <div class="row">Visitor reach<input id="vrc" type="range" min="0.5" max="3" step="0.05" value="1.7"><span></span></div>
     <div class="row">Visitor breath (s)<input id="vbr" type="range" min="3" max="20" step="0.5" value="9"><span></span></div>
@@ -150,7 +151,7 @@ const KS_FLOOR = [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
 const KS = KS_FLOOR.map(([x, y]) => [x - CW / 2, VH, y - CD / 2]);
 const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
 const GR = {gt: [0, 0, 0, 0], ph: [0, .27, .55, .8]};   // growth option state (see growUpdate)
-const MAXL = 19;                       // lights in the shader: idle (<=10) + 4 stones + 4 visitors + the zone's stone (18)
+const MAXL = 21;                       // lights in the shader: idle (<=10) + 4 stones + 4 visitors + 3 zone stones (18-20)
 
 // ---------- small vector helpers (arrays) ----------
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
@@ -437,16 +438,19 @@ function generate(seed, dens, nPer, under, edge = 1, zone = 1) {
   // Network distances carry on from the docks, so a touch's ripple runs out into the zone.
   // Its own geometry (another projector), its own random streams: the canvas network stays exactly as it was.
   let zoneGeo = null, zoneSegs = 0;
-  const ZK = [0, VH, CD / 2 + 3 - .45];
+  // zone stones (8 Dec, Halim: "add some other keystones outside of the canvas, coming in towards the main canvas"):
+  // three hanging stones spread over the zone (left, corridor centre, right), every one branching toward the canvas
+  const Z1z = CD / 2 + 3, ZS = [[-1.3, VH, Z1z - .8], [.1, VH, Z1z - .4], [1.35, VH, Z1z - 1]], ZK = ZS[1];
   if (zone > 0 && docks.length) {
     P = []; D = []; Wt = []; R = []; G = []; DA = []; segs = 0;
     r = mulberry32(seed ^ 0x51ed27);
-    const rz = mulberry32(seed ^ 0x3c6ef372), Z1 = CD / 2 + 3, zs = [];
+    const rz = mulberry32(seed ^ 0x3c6ef372), Z1 = Z1z, zs = [];
+    for (const st of ZS) { st[0] += (r() - .5) * .2; st[2] += (r() - .5) * .2; }
     ZLO = CD / 2 - .1; ZHI = Z1;
     // a band of m strands from A to B (the canvas's pair bands): leaves A gathered, sinks to its own height, parts
     // and merges, arrives gathered at a knot or loosely around a dock (looseB). dOf(x) = network distances at arc x;
     // u0 / uL = growth position at the start and per metre (grows out from the zone's stone).
-    const band = (A, B, m, looseA, looseB, dOf, u0, uL) => {
+    const band = (A, B, m, looseA, looseB, dOf, uOf) => {
       const L0 = Math.hypot(B[0] - A[0], B[2] - A[2]), bow = (r() - .5) * .45 * L0, ofs = r() * 50;
       for (let j = 0; j < m; j++) {
         const Bj = looseB === 2 ? [B[0] + (r() - .5) * .4, B[1], B[2]] : looseB ? [B[0] + (r() - .5) * .3, B[1] + (r() - .5) * .2, B[2] + (r() - .5) * .3] : B;
@@ -471,51 +475,66 @@ function generate(seed, dens, nPer, under, edge = 1, zone = 1) {
         }
         const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
         const s = {pts, arc, L: arc[arc.length - 1]};
-        s.d = arc.map(x => dOf(s.L - x));
+        s.d = arc.map(x => dOf(s.L - x, s.L));
         s.T = pts.map((p, i) => norm(sub(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)])));
         s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
-        s.gc = rz(); s.u = arc.map(x => Math.min(1, u0 + x * uL));
+        s.gc = rz(); s.u = arc.map(x => Math.min(1, uOf(x, s.L)));
         zs.push(s);
       }
     };
-    // knots: 2-3 forks in the middle of the zone (no stone, the bands just meet there); each dock hangs off the
-    // nearest knot, so it reads as a tree out of one stone rather than a fan
-    const nk = Math.max(1, Math.min(docks.length, Math.round((2 + r() * 1.4) * Math.min(1, zone)) || 1));
-    const knots = Array.from({length: nk}, (_, i) => [((i + .5) / nk - .5) * CW * .62 + (r() - .5) * .3, .45 + r() * .35, CD / 2 + 1.1 + r() * .6]);
-    const kd = knots.map(() => []); docks.forEach(dk => kd[knots.reduce((bi, kn, i) => Math.abs(kn[0] - dk.p[0]) < Math.abs(knots[bi][0] - dk.p[0]) ? i : bi, 0)].push(dk));
-    knots.forEach((kn, i) => {
-      if (!kd[i].length) return;
-      const L1 = Math.hypot(kn[0] - ZK[0], kn[2] - ZK[2]);
-      let dKn = [1e3, 1e3, 1e3, 1e3];
-      for (const dk of kd[i]) { const L2 = Math.hypot(dk.p[0] - kn[0], dk.p[2] - kn[2]); dKn = dKn.map((v, k) => Math.min(v, dk.d[k] + L2 * 1.1));
-        band(kn, dk.p, Math.max(1, Math.round((1 + r() * 2) * zone)), true, 2, x => dk.d.map(v => v + x), L1 / (L1 + L2), 1 / (L1 + L2)); }
-      const LM = L1 + kd[i].reduce((mx, dk) => Math.max(mx, Math.hypot(dk.p[0] - kn[0], dk.p[2] - kn[2])), 0);
-      band(ZK, kn, Math.max(1, Math.round((4 + r() * 3) * zone)), false, true, x => dKn.map(v => v + x), 0, 1 / LM);
+    // each dock hangs off the nearest stone (by x); a stone reaches its docks through 1-2 knots (forks in the
+    // volume, no stone, the bands just meet there loosely), so each reads as a tree rather than a fan
+    const sd = ZS.map(() => []); docks.forEach(dk => sd[ZS.reduce((bi, st, i) => Math.abs(st[0] - dk.p[0]) < Math.abs(ZS[bi][0] - dk.p[0]) ? i : bi, 0)].push(dk));
+    const dS = ZS.map(() => [1e3, 1e3, 1e3, 1e3]), aways = ZS.map(() => []);
+    ZS.forEach((st, si) => {
+      const my = sd[si].sort((p, q) => p.p[0] - q.p[0]); if (!my.length) return;
+      const nk = my.length >= 3 ? 2 : 1;
+      for (let ki = 0; ki < nk; ki++) {
+        const grp = my.slice(Math.floor(ki * my.length / nk), Math.floor((ki + 1) * my.length / nk));
+        const cx = grp.reduce((a, dk) => a + dk.p[0], 0) / grp.length, f = .4 + r() * .2;
+        const kn = [st[0] + (cx - st[0]) * f + (r() - .5) * .3, .45 + r() * .35, st[2] + (CD / 2 - st[2]) * f + (r() - .5) * .25];
+        const L1 = Math.hypot(kn[0] - st[0], kn[2] - st[2]);
+        let dKn = [1e3, 1e3, 1e3, 1e3], LM = 0;
+        for (const dk of grp) { const L2 = Math.hypot(dk.p[0] - kn[0], dk.p[2] - kn[2]); LM = Math.max(LM, L2); dKn = dKn.map((v, k) => Math.min(v, dk.d[k] + L2 * 1.1)); }
+        for (const dk of grp) band(kn, dk.p, Math.max(1, Math.round((1 + r() * 2) * zone)), true, 2, rem => dk.d.map(v => v + rem), (x, L) => (L1 + x) / (L1 + LM));
+        band(st, kn, Math.max(1, Math.round((4 + r() * 3) * zone)), false, true, rem => dKn.map(v => v + rem), (x, L) => x / (L1 + LM));
+        dS[si] = dS[si].map((v, k) => Math.min(v, dKn[k] + L1 * 1.1));
+        aways[si].push(Math.atan2(kn[2] - st[2], kn[0] - st[0]));
+      }
     });
-    bundles(zs); dress(zs);
-    // explorers: root-like branches from under ZK toward the open floor (sides and corridor), away from the bands
-    const dZK = zs.reduce((b, s) => s.d[0].map((v, k) => Math.min(v, b[k])), [1e3, 1e3, 1e3, 1e3]);
-    const away = knots.map(kn => Math.atan2(kn[2] - ZK[2], kn[0] - ZK[0]));
-    for (let i = 0, cnt = Math.round(22 * dens); i < cnt; i++) {
-      let ang, tries = 0;
-      do { ang = r() * 6.283; tries++; } while (tries < 20 && away.some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .25));
-      const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85]);
-      gC = rz(); gK = 0;
-      walk([ZK[0] + out[0] * .04, VH - .01, ZK[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .6 + r() * 1.2, dZK, .55,
-        {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15, trunk: 1});
+    // bands between the zone stones (like the canvas's stone pairs), growing from both stones; they cover the zone
+    const pr = []; for (let i = 0; i < ZS.length; i++) for (let j = i + 1; j < ZS.length; j++) pr.push([i, j, Math.hypot(ZS[i][0] - ZS[j][0], ZS[i][2] - ZS[j][2]) * 1.1]);
+    for (let it = 0; it < 3; it++) for (const [i, j, L] of pr) { dS[i] = dS[i].map((v, k) => Math.min(v, dS[j][k] + L)); dS[j] = dS[j].map((v, k) => Math.min(v, dS[i][k] + L)); }
+    for (const [i, j] of pr) {
+      band(ZS[i], ZS[j], Math.max(1, Math.round((2 + r() * 3) * zone)), false, false, (rem, L) => dS[i].map((v, k) => Math.min(v + L - rem, dS[j][k] + rem)), (x, L) => Math.min(x, L - x) / (L / 2));
+      aways[i].push(Math.atan2(ZS[j][2] - ZS[i][2], ZS[j][0] - ZS[i][0])); aways[j].push(Math.atan2(ZS[i][2] - ZS[j][2], ZS[i][0] - ZS[j][0]));
     }
+    bundles(zs); dress(zs);
+    // explorers: root-like branches from under every stone toward the open floor, away from its bands
+    ZS.forEach((st, si) => {
+      for (let i = 0, cnt = Math.round(12 * dens); i < cnt; i++) {
+        let ang, tries = 0;
+        do { ang = r() * 6.283; tries++; } while (tries < 20 && aways[si].some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .25));
+        const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85]);
+        gC = rz(); gK = 0;
+        walk([st[0] + out[0] * .04, VH - .01, st[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .6 + r() * 1.2, dS[si], .55,
+          {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15, trunk: 1});
+      }
+    });
     if (under > 0) {
       hang(zs);
-      for (let i = 0, cnt = Math.round(10 * dens * under); i < cnt; i++) {   // low roots from the stone
-        const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
-        gC = rz(); gK = 0;
-        walk([ZK[0] + out[0] * .04, VH - .01, ZK[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, dZK, .4,
-          {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12, trunk: 1});
-      }
+      ZS.forEach((st, si) => {
+        for (let i = 0, cnt = Math.round(5 * dens * under); i < cnt; i++) {   // low roots from the stones
+          const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
+          gC = rz(); gK = 0;
+          walk([st[0] + out[0] * .04, VH - .01, st[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, dS[si], .4,
+            {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12, trunk: 1});
+        }
+      });
     }
     zoneGeo = mk(); zoneSegs = segs;
   }
-  return {geo: geoC, zoneGeo, ZK, segs: canvasSegs, zoneSegs, pairD, cords: cords.length, reach: reach.length, docks};
+  return {geo: geoC, zoneGeo, ZK, ZS, segs: canvasSegs, zoneSegs, pairD, cords: cords.length, reach: reach.length, docks};
 }
 
 // ---------- shaders: one lighting function, shared by filaments and spores ----------
@@ -582,6 +601,7 @@ uniform float uGAmt, uGSpd, uGGlow;   // growth: share of strands that grow, fro
 uniform float uBandW[6];         // which bands the touch front may grow along (per pair, eased)
 uniform vec3 uKCol[4];           // optional colour per keystone (7 Dec)
 uniform float uColor, uCReach;   // colour amount (0 = black and white), reach in m along the network
+uniform vec3 uZS[3], uZC[3]; uniform float uZR, uZT;   // zone stones: position, colour; tint reach (m), amount
 varying vec3 vRGB;
 float rip(float d, float age, float amp, float hold){
   float front = age * .75;                                   // a wide swell through the network (faster, 7 Dec)
@@ -613,6 +633,14 @@ void main(){
   vec3 tint = uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w;
   float ksum = kw.x + kw.y + kw.z + kw.w;
   vec3 vCol = mix(vec3(1.), tint / max(ksum, 1e-4), clamp(ksum, 0., 1.) * uColor);
+#ifdef ZONE
+  // zone colour (8 Dec): each zone stone tints the threads around it, gently, fading out toward the canvas
+  vec2 q0 = p.xz - uZS[0].xz, q1 = p.xz - uZS[1].xz, q2 = p.xz - uZS[2].xz;
+  vec3 zw = exp(-vec3(dot(q0, q0), dot(q1, q1), dot(q2, q2)) / (uZR * uZR));
+  float zsum = zw.x + zw.y + zw.z;
+  vec3 zt = (uZC[0] * zw.x + uZC[1] * zw.y + uZC[2] * zw.z) / max(zsum, 1e-4);
+  vCol = mix(vCol, zt, clamp(zsum, 0., 1.) * uZT * uColor * smoothstep(${(CD / 2 + .2).toFixed(2)}, ${(CD / 2 + 1.2).toFixed(2)}, p.z));
+#endif
   vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
   // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
   vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55);   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
@@ -704,6 +732,7 @@ const U = {
   uRip0: {value: Array.from({length: 8}, () => new THREE.Vector4(0, 0, 0, 99))}, uRipA: {value: new Array(8).fill(0)},
   uKCol: {value: [0, 1, 2, 3].map(() => new THREE.Color())},
   uColor: {value: 0}, uCReach: {value: 1.2},
+  uZS: {value: [0, 1, 2].map(() => new THREE.Vector3(0, -50, 0))}, uZC: {value: [0, 1, 2].map(() => new THREE.Color())}, uZR: {value: 1.3}, uZT: {value: .8},
   uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
   uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
@@ -716,7 +745,8 @@ const maxBlend = {transparent: true, depthWrite: false, depthTest: false, blendi
   blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor};
 const lineMat = new THREE.ShaderMaterial({uniforms: U, vertexShader: lineVS, fragmentShader: lineFS, ...maxBlend});
 let lines = null, netInfo = null, seed = 7;
-const zoneNet = new THREE.LineSegments(new THREE.BufferGeometry(), lineMat);   // the interaction zone's network (step 8)
+const zoneMat = new THREE.ShaderMaterial({uniforms: U, defines: {ZONE: 1}, vertexShader: lineVS, fragmentShader: lineFS, ...maxBlend});   // same look + the zone tint
+const zoneNet = new THREE.LineSegments(new THREE.BufferGeometry(), zoneMat);   // the interaction zone's network (step 8)
 zoneNet.frustumCulled = false; scene.add(zoneNet);
 // ---------- style: lines, dashes along the strands, or dashes on a grid (vector field) ----------
 // Dashes: walk every polyline of the line geometry, every Spacing drop one short dash centred on the
@@ -987,11 +1017,12 @@ const rings = KS.map(p => {
   const m = new THREE.LineBasicMaterial({color: 0x333333, ...additive});
   const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m); scene.add(l); return l;
 });
-// the zone's stone (step 8): a ring like the others, placed at netInfo.ZK every frame
-const zRing = (() => {
+// the zone stones (step 8): rings like the others, placed at netInfo.ZS every frame
+const ZBASE = [[.38, .85, .8], [1, .8, .45], [1, .55, .7]].map(c => new THREE.Color(c[0], c[1], c[2]));   // teal, gold, rose
+const zRings = [0, 1, 2].map(() => {
   const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283; pts.push(new THREE.Vector3(Math.cos(a) * .125, VH + .002, Math.sin(a) * .125)); }
   const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x333333, ...additive})); scene.add(l); return l;
-})();
+});
 // canvas outline (orbit view only)
 const frame = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2, -1.25], [2, -1.25], [2, 1.25], [-2, 1.25]].map(([x, z]) => new THREE.Vector3(x, 0, z))),
   new THREE.LineBasicMaterial({color: 0x161616, ...additive}));
@@ -1178,7 +1209,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow', 'zden', 'vli', 'vrc', 'vbr'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow', 'zden', 'zcol', 'vli', 'vrc', 'vbr'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('zden').addEventListener('change', build); $('under').addEventListener('change', build); $('edge').addEventListener('change', build);
@@ -1270,8 +1301,10 @@ function tick(now, manual) {
   for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2],
     sg * (.7 + .3 * Math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * S.hold[k]) + (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
   { const cs = +$('csat').value; KBASE.forEach((c, k) => { const g = .3 * c.r + .59 * c.g + .11 * c.b; U.uKCol.value[k].setRGB(g, g, g).lerp(c, cs); }); }
-  if (netInfo && netInfo.ZK && zoneNet.visible) L[18].set(netInfo.ZK[0], VH - .15, netInfo.ZK[2], sg * (.7 + .3 * Math.sin(6.283 * T / 7 + 4 * 1.7)));   // the zone's stone breathes like the others
-  else L[18].w = 0;
+  for (let k = 0; k < 3; k++) { const st = netInfo && netInfo.ZS && zoneNet.visible ? netInfo.ZS[k] : null;   // the zone stones breathe like the others
+    if (st) L[18 + k].set(st[0], VH - .15, st[2], sg * (.7 + .3 * Math.sin(6.283 * T / 7 + (4 + k) * 1.7))); else L[18 + k].w = 0; }
+  { const cs = +$('csat').value; ZBASE.forEach((c, k) => { const g = .3 * c.r + .59 * c.g + .11 * c.b; U.uZC.value[k].setRGB(g, g, g).lerp(c, cs);
+    if (netInfo && netInfo.ZS) U.uZS.value[k].set(...netInfo.ZS[k]); }); U.uZT.value = +$('zcol').value; }
   Z.W.forEach((w, i) => { L[14 + i].set(w.pos[0], w.pos[1], w.pos[2], w.I); U.uLK.value[14 + i] = +$('vrc').value; });   // visitors: a breathing light at their feet
   // gradient light (option): the point lights fade out, the gradient's blobs wander and breathe the same way
   const gr = U.uGr.value = ease(U.uGr.value, $('grad').checked ? 1 : 0, 3, dt);
@@ -1283,8 +1316,8 @@ function tick(now, manual) {
   $('grRows').style.display = $('grad').checked ? '' : 'none';
   for (let i = 0; i < MAXL; i++) { cp[i * 3] = L[i].x; cp[i * 3 + 1] = L[i].y; cp[i * 3 + 2] = L[i].z; ci[i] = L[i].w; }
   cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
-  zRing.position.set(netInfo && netInfo.ZK ? netInfo.ZK[0] : 0, 0, netInfo && netInfo.ZK ? netInfo.ZK[2] : 0); zRing.visible = zoneNet.visible;
-  zRing.material.color.setScalar(.12 * (1 - .85 * U.uDeep.value));
+  zRings.forEach((zr, k) => { const st = netInfo && netInfo.ZS ? netInfo.ZS[k] : [0, 0, 0]; zr.position.set(st[0], 0, st[2]); zr.visible = zoneNet.visible;
+    zr.material.color.setRGB(1, 1, 1).lerp(U.uZC.value[k], U.uColor.value * U.uZT.value).multiplyScalar(.12 * (1 - .85 * U.uDeep.value)); });
   rings.forEach((rg, k) => { const v = .12 * (1 - .85 * U.uDeep.value) + .9 * S.hold[k] + S.flash[k]; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
   // uniforms from the panel
   U.uTime.value = T; U.uR.value = +$('reach').value * (1 - .3 * U.uDeep.value); U.uDeep.value = ease(U.uDeep.value, $('deep').checked ? 1 : 0, 2, dt); const dk = U.uDeep.value;

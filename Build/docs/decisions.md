@@ -799,3 +799,9 @@
     - About 93k segments; the canvas network is still bit for bit `network_v10.py`.
   - **Stone glow + ring:** the zone stone breathes like the canvas stones (same Stone glow slider) and has a floor ring. Light slot 18, `MAXL` 18 → 19; TD's MAT arrays will need one more light when ported.
   - **Visitors unchanged:** their breathing lights reveal the zone.
+- **Interaction zone: three zone stones, subtle colour, full coverage (8 Dec, Halim: "add a subtle color to the interaction zone and increase the coverage of that zone; maybe add some other keystones outside of the canvas coming in towards the main canvas"):**
+  - **Stones:** three hanging zone stones instead of one: left (−1.3, .8 m from the corridor edge), corridor centre (.1, .4 m in) and right (1.35, 1 m in), each moved ±.1 m per seed. Each dock hangs off the nearest stone (by x) and is reached through 1–2 knots (2 when a stone has 3+ docks).
+  - **Coverage:** bands between every pair of zone stones (2–4 strands, growing from both stones, like the canvas's stone pairs), plus 12 explorers and 5 low roots per stone. About 188k zone segments (93k with one stone). The whole 4 × 3 m zone is now covered.
+  - **Colour:** each zone stone tints the threads around it (teal, gold, rose; the same Colour strength slider as the canvas stones). The tint is spatial (Gaussian over floor distance, reach 1.3 m) and fades out over the first metre in front of the canvas, so the canvas keeps its own stone colours. The zone draws with its own material (the same shaders, `#define ZONE`). New slider **Zone colour** (.8).
+  - **Lights / rings:** the three stones breathe like the canvas stones; light slots 18–20, `MAXL` 21. **TD port:** 21 lights in the MAT, plus `uZS[3]`, `uZC[3]`, `uZR`, `uZT` in the zone's material.
+  - The canvas network is still bit for bit `network_v10.py`.
