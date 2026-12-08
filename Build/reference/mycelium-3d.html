@@ -37,7 +37,8 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
 <div class="hud">
   <b>Mycelium 3D · v10 study</b>
   <div class="st" id="state">idle</div>
-  <div class="k">hold 1 2 3 4 = keystones K1–K4 (or click a stone) · q w e r = visitors · space = auto demo</div>
+  <div class="k">hold 1 2 3 4 = keystones K1–K4 (or click a stone) · q w e = simulated visitors · click in the zone (top views) = walk there, r = leave · space = auto demo</div>
+  <div class="k" id="zoneHud"></div>
 </div>
 <div class="panel" id="panel">
   <h2 id="ptitle">Controls <span>–</span></h2>
@@ -45,6 +46,7 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="btns">
       <button id="vOrbit" class="on">Orbit view</button>
       <button id="vTop">Projector (top)</button>
+      <button id="vZone">Canvas + zone</button>
       <button id="demo">Auto demo</button>
       <button id="regen">New network</button>
     </div>
@@ -71,6 +73,17 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
       <div class="row">Dash (mm)<input id="dlen" type="range" min="3" max="40" step="1" value="12"><span></span></div>
       <div class="row">Spacing (mm)<input id="dsp" type="range" min="6" max="60" step="1" value="22"><span></span></div>
     </div>
+    <div class="k" style="margin-top:10px;color:#aaa">Interaction zone: visitors grow toward the canvas</div>
+    <div class="btns">
+      <button id="wCmp" class="on">Compare</button>
+      <button id="wTrail">Trail</button>
+      <button id="wRegrow">Regrow</button>
+      <button id="wAnchor">Anchor</button>
+    </div>
+    <div class="row">Visitor growth (m/s)<input id="vgs" type="range" min="0.05" max="1" step="0.01" value="0.25"><span></span></div>
+    <div class="row">Visitor glow<input id="vgl" type="range" min="0" max="2" step="0.05" value="1"><span></span></div>
+    <label class="chk"><input id="walkers" type="checkbox" checked> simulated visitors (walk, stop, leave)</label>
+    <label class="chk"><input id="markers" type="checkbox" checked> show the people and the zone</label>
     <div class="row">Idle lights<input id="nL" type="range" min="2" max="10" step="1" value="10"><span></span></div>
     <div class="row">Breath (s)<input id="breath" type="range" min="3" max="20" step="0.5" value="7"><span></span></div>
     <div class="row">Light reach<input id="reach" type="range" min="0.15" max="1" step="0.01" value="0.36"><span></span></div>
@@ -354,7 +367,7 @@ function generate(seed, dens, nPer, under, edge = 1) {
   // drifts to its own height anywhere in the depth and fades out at the edge, with its own coat, vein fans
   // and bottom branches. It lives on its band's clock and grows on at the band's pace as the band's front
   // passes. Own random stream: everything above stays as it was.
-  const reach = [];
+  const reach = [], docks = [];
   if (edge > 0) {
     r = mulberry32(seed ^ 0x27d4eb2f);
     const hx = CW / 2 - .04, hz = CD / 2 - .04, per = 2 * (CW + CD), nT = Math.round(per / .45 * edge), off = r();
@@ -401,6 +414,12 @@ function generate(seed, dens, nPer, under, edge = 1) {
         const u0 = ps.u[ia]; s.gc = ps.gc; s.u = arc.map(x => Math.min(1, u0 + x / ps.L));   // grows on at its band's pace as the front passes
         reach.push(s);
       }
+      if (bz > hz - 1e-6) {              // front border: a dock for the interaction zone's visitor bands (no random draws)
+        const s0 = reach[reach.length - m], e = s0.pts[s0.pts.length - 1], dE = s0.d[s0.d.length - 1];
+        const k = dE.indexOf(Math.min(...dE)), toA = ps.d[0][k] <= ps.d[ps.d.length - 1][k];
+        const band = toA ? ps.pts.slice(0, ia + 1).reverse() : ps.pts.slice(ia);   // along its band to the nearer end (a stone)
+        docks.push({p: e, k, path: s0.pts.slice().reverse().concat(band)});
+      }
     }
     bundles(reach); dress(reach); if (under > 0) hang(reach);
   }
@@ -412,7 +431,7 @@ function generate(seed, dens, nPer, under, edge = 1) {
   g.setAttribute('rnd', new THREE.Float32BufferAttribute(R, 1));
   g.setAttribute('gro', new THREE.Float32BufferAttribute(G, 3));
   g.setAttribute('dat', new THREE.Float32BufferAttribute(DA, 4));
-  return {geo: g, segs, pairD, cords: cords.length, reach: reach.length};
+  return {geo: g, segs, pairD, cords: cords.length, reach: reach.length, docks};
 }
 
 // ---------- shaders: one lighting function, shared by filaments and spores ----------
@@ -884,6 +903,226 @@ const frame = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2, 
   new THREE.LineBasicMaterial({color: 0x161616, ...additive}));
 scene.add(frame);
 
+// ---------- interaction zone (8 Dec, Halim: "visitors are like keystones: branches grow from their feet
+// toward the main canvas") ----------
+// The tracked area: 4 x 3 m of floor in front of the canvas (world z 1.25 .. 4.25, y = 0). Each visitor
+// grows a root patch under their feet and a band of strands over the floor toward the canvas, in the v10
+// look (braided fibres, a light coat, vein fans). The band docks into the nearest edge reach on the canvas's
+// front border (generate() returns those docks); once docked, a soft pulse runs from the feet along the
+// band, and a light carries on from the dock through the network to the nearest stone, which swells a little.
+// Walking - three ways (Compare shows them side by side, one lane each, the same walk):
+//   trail  - while you walk, small root patches stay behind and fade slowly; standing still grows a band
+//   regrow - the band fades as you walk off and grows again where you stop
+//   anchor - the band stays docked at the canvas and its root follows your feet (it stretches like a leash)
+// Built to port: the band is baked once per growth in a frame relative to foot and dock (s along foot -> dock,
+// f / l metres forward / sideways, h height), so the shader places it from two points (anchor = moving foot).
+const ZONE = {z0: CD / 2, z1: CD / 2 + 3, hx: CW / 2};
+const visVS = /* glsl */`
+attribute vec4 a0;               // s (0 foot .. 1 dock), f, l (m, forward / sideways), h (m)
+attribute vec4 a1;               // rise to the dock's height 0..1, u (m from the feet along the growth), kind (0 grows, 1 fine hypha), weight
+attribute float rnd;
+uniform vec3 uFoot, uDock;       // floor positions (uDock.y = the dock's height)
+uniform float uL0, uF, uA, uGrowing, uPul, uPulA, uGlow, uExp, uTime;
+varying vec3 vRGB;
+void main(){
+  vec2 D = uDock.xz - uFoot.xz; float Lc = max(length(D), 1e-3); vec2 dir = D / Lc, side = vec2(-dir.y, dir.x);
+  vec2 xz = uFoot.xz + D * a0.x + dir * a0.y + side * a0.z;
+  vec3 p = vec3(xz.x, mix(a0.w, uDock.y, a1.x), xz.y);
+  float u = a1.y + a0.x * (Lc - uL0);                // stretched with the band (anchor)
+  float uu = u * (.96 + .08 * rnd);
+  float life = a1.z < .5 ? smoothstep(uF, uF - .03, uu) : smoothstep(u + .03, u + .14, uF);
+  float tip = (1. - a1.z) * exp(-pow((uF - uu) / .035, 2.)) * uGrowing * smoothstep(.05, .35, uF);   // no flash while the patch starts
+  float base = .07 + .2 * exp(-u / .5);              // a little brighter under the feet, a faint band beyond
+  float pulse = uPulA * exp(-pow((u - uPul) / .16, 2.)) * smoothstep(.15, .5, u);   // sets off from the patch's edge
+  vRGB = uExp * uGlow * uA * a1.w * (vec3(base * life) + vec3(.92, .96, 1.) * (pulse * life * .6 + tip * .7));
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+}`;
+// one growth: root patch (+ band toward the dock), baked relative to foot and dock
+function makeVisitorBand(seed, L0, band) {
+  const r = mulberry32(seed), nz = makeNoise(r), A0 = [], A1 = [], RN = [];
+  let rr = 0;
+  const seg = (p, q, w0, w1, kind) => {            // p / q: [s, f, l, h, rise, u]
+    A0.push(p[0], p[1], p[2], p[3], q[0], q[1], q[2], q[3]);
+    A1.push(p[4], p[5], kind, w0, q[4], q[5], kind, w1); RN.push(rr, rr);
+  };
+  // a forking walker over the floor in the (f, l) plane, anchored at s0 (0 = at the feet)
+  const walk2 = (s0, f0, l0, h0, ang, Lr, w, kind, u0, fork, maxGen, curl = .25) => {
+    const st = [[f0, l0, ang, Lr, 0, w, 0]];
+    while (st.length) {
+      let [f, l, a, Lb, gen, ww, t0] = st.pop(); rr = r();
+      const h = h0 * (.6 + .8 * r()), step = .012; let t = 0;
+      while (t < Lb) {
+        const n = nz(f * 3 + s0 * 7, l * 3, (t0 + t) * 2);
+        a += n[0] * (.22 + curl) + (r() - .5) * curl;
+        const f2 = f + Math.cos(a) * step, l2 = l + Math.sin(a) * step;
+        const w0 = ww * Math.pow(1 - t / Lb, .5), w1 = ww * Math.pow(Math.max(0, 1 - (t + step) / Lb), .5);
+        seg([s0, f, l, h, 0, kind ? u0 : u0 + t0 + t], [s0, f2, l2, h, 0, kind ? u0 : u0 + t0 + t + step], w0, w1, kind);
+        t += step; f = f2; l = l2;
+        if (gen < maxGen && Lb - t > .06 && r() < fork) {
+          const b = (r() < .5 ? -1 : 1) * (.35 + r() * .4);
+          st.push([f, l, a + b, (Lb - t) * (.6 + .3 * r()), gen + 1, ww * .8, t0 + t]); a -= b * .4;
+        }
+      }
+    }
+  };
+  // 1. root patch: roots fan out over the floor from under the feet (a few more toward the canvas), forking
+  // (curly and wandering, so it reads as a mat of mycelium, not a star)
+  for (let i = 0, n = 11; i < n; i++) {
+    const a = (i + r() * .8) / n * 6.283, d0 = .02 + r() * .06;
+    walk2(0, Math.cos(a) * d0, Math.sin(a) * d0, .012, a + (r() - .5) * 1.4, .1 + Math.pow(r(), 1.3) * .22, .42, 0, d0, .09, 2, .75);
+  }
+  for (let i = 0; i < 46; i++) {                   // a fine coat around the feet, fading in as the roots pass
+    const a = r() * 6.283, d = .03 + Math.pow(r(), .8) * .26;
+    walk2(0, Math.cos(a) * d, Math.sin(a) * d, .008, r() * 6.283, .03 + r() * .05, .2, 1, d, 0, 0, .9);
+  }
+  // 2. the band: 3-5 strands from the feet to the dock, parting and merging, each a braid of 3-5 fibres,
+  // close to the floor, rising to the dock's height over the last quarter
+  const strands = [];
+  if (band) {
+    const m = 5 + Math.floor(r() * 3), sc = Math.min(1, L0), bow = (r() - .5) * .25 * L0, bo = r() * 50;
+    for (let j = 0; j < m; j++) {
+      const lane = ((j + .5) / m - .5) * 2 * (.07 + .07 * r()) * sc, kq = 2 + r() * 3, pq = r() * 6.283, ofs = r() * 50, hs = .012 + r() * .04;
+      const n = Math.max(8, Math.ceil(L0 * 1.15 / .012)), pts = [];
+      for (let i = 0; i <= n; i++) {
+        const s = i / n, env = Math.pow(Math.sin(Math.PI * s), .8), merge = .5 + .5 * Math.sin(s * kq * Math.PI + pq);
+        const lat = bow * 4 * s * (1 - s) + nz(s * L0 * .9 + bo, bo, 0)[0] * .12 * env * sc   // the band meanders as one
+                  + lane * env * (.35 + .65 * merge) + nz(s * L0 * 1.6 + ofs, ofs, 0)[1] * .05 * env;
+        const ry = Math.pow(Math.min(1, Math.max(0, (s - .72) / .28)), 1.4);
+        pts.push([s, lat, hs + .015 * Math.sin(s * 9 + pq) * env, ry]);
+      }
+      strands.push(pts);
+      for (let k = 0, nf = 3 + Math.floor(r() * 3); k < nf; k++) {
+        const ph = r() * 6.283, rad = .006 * (.3 + .7 * r()), tw = (r() < .5 ? -1 : 1) * (2 + r() * 3) * 6.283, kp = 2 + r() * 4, pp = r() * 6.283, wj = .85 * (.7 + .3 * r());
+        rr = r(); let prev = null;
+        for (const [s, lat, h, ry] of pts) {
+          const a = s * L0, part = .6 + .8 * (.5 + .5 * Math.sin(a * kp + pp)), ang = ph + tw * a, rq = rad * part;
+          const cur = [s, 0, lat + Math.cos(ang) * rq, Math.max(.004, h + Math.sin(ang) * rq * .6), ry, a];
+          if (prev) seg(prev, cur, wj, wj, 0);
+          prev = cur;
+        }
+      }
+    }
+    const at = () => { const pts = strands[Math.floor(r() * strands.length)]; return pts[Math.floor(.05 * pts.length + r() * .9 * pts.length)]; };
+    for (let h = 0, cnt = Math.round(L0 * 22); h < cnt; h++) {   // a light coat along the band
+      const [s, lat, hh] = at(); walk2(s, 0, lat, hh, (r() < .5 ? -1 : 1) * (1.57 + (r() - .5) * 1.4), .03 + r() * .06, .2, 1, s * L0, 0, 0);
+    }
+    for (let h = 0, cnt = Math.round(L0 * 10); h < cnt; h++) {   // vein fans off the band, sideways over the floor
+      const [s, lat, hh] = at(); walk2(s, 0, lat, hh, (r() < .5 ? -1 : 1) * (1.57 + (r() - .5) * 1.2), .1 + Math.pow(r(), 1.4) * .3, .32, 1, s * L0, .05, 3);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(RN.length * 3), 3));   // placed in the shader
+  g.setAttribute('a0', new THREE.Float32BufferAttribute(A0, 4));
+  g.setAttribute('a1', new THREE.Float32BufferAttribute(A1, 4));
+  g.setAttribute('rnd', new THREE.Float32BufferAttribute(RN, 1));
+  return g;
+}
+// walkers: three simulated (the same walk in three lanes) + one you place with the mouse
+const LANES = [-CW / 3, 0, CW / 3], MODES = ['trail', 'regrow', 'anchor'];
+const WALK = [[.15, 3.3, 3], [-.2, 2.3, 9], [.25, 2.05, 7], [0, 2.75, 5], [-.1, 1.75, 10], [.1, 4.8, 5]];   // dx from the lane, z, stop (s); the last leaves
+const Z = {mode: 'compare', seed: 1, pulseV: .45,
+  W: [0, 1, 2, 3].map(i => ({i, on: false, x: i < 3 ? LANES[i] : 0, z: 4.8, tx: i < 3 ? LANES[i] : 0, tz: 4.8, v: 0, still: 0, wi: 0, wt: 0, cur: null, patchAt: null, li: 0, lightP: [0, -50, 0]})),
+  G: [], kGlow: [0, 0, 0, 0]};
+const walkerMode = w => Z.mode !== 'compare' ? Z.mode : MODES[w.i < 3 ? w.i : w.x < -CW / 6 ? 0 : w.x < CW / 6 ? 1 : 2];
+const inZone = w => w.on && w.z < ZONE.z1 && w.z > ZONE.z0 - .05;
+function pickDock(w) {
+  const docks = netInfo.docks;
+  if (!docks || !docks.length) {                    // no edge reach: straight to the edge, then to the nearest stone
+    const e = [w.x, .5, ZONE.z0 - .04], k = KS.reduce((b, q, j) => Math.hypot(q[0] - w.x, q[2] - e[2]) < Math.hypot(KS[b][0] - w.x, KS[b][2] - e[2]) ? j : b, 0);
+    return {p: e, k, path: [e, KS[k]]};
+  }
+  return docks.reduce((b, d) => Math.abs(d.p[0] - w.x) < Math.abs(b.p[0] - w.x) ? d : b, docks[0]);
+}
+function spawnGrowth(w, band, follow) {
+  const dock = band ? pickDock(w) : null, foot = new THREE.Vector3(w.x, 0, w.z);
+  const dp = dock ? new THREE.Vector3(dock.p[0], dock.p[1], dock.p[2]) : new THREE.Vector3(w.x, 0, w.z - 1);
+  const L0 = Math.max(.05, Math.hypot(dp.x - foot.x, dp.z - foot.z));
+  const mat = new THREE.ShaderMaterial({uniforms: {uFoot: {value: foot}, uDock: {value: dp}, uL0: {value: L0}, uF: {value: 0}, uA: {value: 1},
+    uGrowing: {value: 1}, uPul: {value: -9}, uPulA: {value: 0}, uGlow: {value: 1}, uExp: U.uExp, uTime: U.uTime}, vertexShader: visVS, fragmentShader: lineFS, ...maxBlend});
+  const obj = new THREE.LineSegments(makeVisitorBand(Z.seed++ * 7919, L0, band), mat);
+  obj.frustumCulled = false; scene.add(obj);
+  const g = {w, obj, mat, dock, band, follow, L0, F: 0, Ft: band ? 99 : .3, A: 1, fade: 0, hold: band ? 0 : 2.5, t: 0, docked: false, gone: false};
+  Z.G.push(g); return g;
+}
+function letGo(g, fade) { if (g) { if (g.band) g.Ft = Math.min(g.Ft, .42); g.fade = fade; g.follow = false; } }   // the band draws back to its root patch, which fades
+// zone helpers: outline, lane dividers, the people
+const zoneLines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints([
+  [-2, ZONE.z0, 2, ZONE.z0], [2, ZONE.z0, 2, ZONE.z1], [2, ZONE.z1, -2, ZONE.z1], [-2, ZONE.z1, -2, ZONE.z0],
+  [-CW / 6, ZONE.z0, -CW / 6, ZONE.z1], [CW / 6, ZONE.z0, CW / 6, ZONE.z1]].flatMap(([a, b, c, d]) => [new THREE.Vector3(a, 0, b), new THREE.Vector3(c, 0, d)])),
+  new THREE.LineBasicMaterial({color: 0x141414, ...additive}));
+scene.add(zoneLines);
+const people = Z.W.map(() => { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283; pts.push(new THREE.Vector3(Math.cos(a) * .16, .001, Math.sin(a) * .16)); }
+  const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x2a2a2a, ...additive})); scene.add(l); return l; });
+function pathAt(d, s) {                            // a point on a dock's path s metres from the dock
+  if (!d.arc) { d.arc = [0]; for (let i = 1; i < d.path.length; i++) d.arc.push(d.arc[i - 1] + len(sub(d.path[i], d.path[i - 1]))); }
+  const a = d.arc, n = a.length; if (s <= 0) return d.path[0]; if (s >= a[n - 1]) return d.path[n - 1];
+  let i = 1; while (a[i] < s) i++;
+  return lerp3(d.path[i - 1], d.path[i], (s - a[i - 1]) / Math.max(1e-6, a[i] - a[i - 1]));
+}
+function zoneUpdate(dt) {
+  const vgs = +$('vgs').value, glow = +$('vgl').value, auto = $('walkers').checked, show = $('markers').checked;
+  // walkers
+  Z.W.forEach((w, i) => {
+    if (i < 3 && w.on) {                            // simulated: follow the walk, stopping at each point
+      const lane = LANES[i], st = WALK[w.wi % WALK.length];
+      w.tx = lane + st[0]; w.tz = st[1];
+      if (Math.hypot(w.tx - w.x, w.tz - w.z) < .02) { w.wt += dt; if (w.wt > st[2]) { w.wi++; w.wt = 0; } }
+    }
+    if (!w.on) { w.tz = 4.8; }
+    const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz), sp = Math.min(d, .7 * dt);
+    if (d > 1e-4) { w.x += dx / d * sp; w.z += dz / d * sp; }
+    w.v = ease(w.v, sp / dt, 6, dt); w.still = w.v < .06 ? w.still + dt : 0;
+    if (!w.on && i < 3 && w.z > 4.7) { w.wi = 0; w.wt = 0; w.x = LANES[i]; }
+    const here = inZone(w), mode = walkerMode(w);
+    if (!here) { if (w.cur) { letGo(w.cur, .35); w.cur = null; } w.patchAt = null; }
+    else if (mode === 'trail') {
+      if (w.still < .5) {
+        if (w.cur) { letGo(w.cur, .08); w.cur = null; }
+        if (!w.patchAt || Math.hypot(w.x - w.patchAt[0], w.z - w.patchAt[1]) > .38) { spawnGrowth(w, false, false); w.patchAt = [w.x, w.z]; }
+      } else if (!w.cur) { w.cur = spawnGrowth(w, true, false); w.patchAt = [w.x, w.z]; }
+    } else if (mode === 'regrow') {
+      if (w.cur && Math.hypot(w.x - w.cur.mat.uniforms.uFoot.value.x, w.z - w.cur.mat.uniforms.uFoot.value.z) > .2) { w.cur.Ft = w.cur.F; w.cur.fade = .7; w.cur = null; }
+      if (!w.cur && w.still >= .5) w.cur = spawnGrowth(w, true, false);
+    } else if (!w.cur) w.cur = spawnGrowth(w, true, true);   // anchor: grows from the moment you are in
+    people[i].visible = show && w.z < ZONE.z1 + .3; people[i].position.set(w.x, 0, w.z);
+  });
+  zoneLines.visible = show && cam === persp || show && VIEW === 'zone';
+  // growths
+  for (const g of Z.G) {
+    const u = g.mat.uniforms;
+    if (g.follow) u.uFoot.value.set(g.w.x, 0, g.w.z);
+    const Lc = Math.hypot(u.uDock.value.x - u.uFoot.value.x, u.uDock.value.z - u.uFoot.value.z);
+    const tgt = g.band ? Math.min(g.Ft, Lc + .1) : g.Ft;
+    g.F = g.F < tgt ? Math.min(tgt, g.F + vgs * dt * Math.min(1, .35 + g.F * 2)) : Math.max(tgt, g.F - .45 * dt);   // eases in, draws back a little faster
+    if (g.hold > 0) g.hold -= dt; else if (g.fade > 0 && g.F <= g.Ft + .02) g.A -= g.fade * dt * (g.band ? 1 : .5);   // a band draws back first, then its patch fades
+    if (!g.band && g.hold <= 0 && !g.fade) g.fade = .12;          // trail patches fade slowly
+    g.docked = g.band && g.F >= Lc - .02 && g.Ft > 1;
+    if (g.docked) g.t += dt; else g.t = 0;
+    let P = 3; if (g.dock) { pathAt(g.dock, 0); P = g.dock.arc[g.dock.arc.length - 1]; }
+    const cyc = (Lc + P) / Z.pulseV + 3;                            // feet -> dock -> stone, then a breath
+    const tp = g.t % Math.max(1, cyc), along = tp * Z.pulseV;
+    u.uPul.value = along; u.uPulA.value = g.docked ? Math.min(1, g.t * 2) * (along < Lc + .2 ? 1 : 0) : 0;
+    g.light = g.docked && along > Lc ? along - Lc : -1;           // the pulse carries on into the canvas
+    u.uF.value = g.F; u.uA.value = Math.max(0, g.A); u.uGlow.value = glow;
+    u.uGrowing.value = ease(u.uGrowing.value, g.F < tgt - .01 ? 1 : 0, 2, dt);
+    if (g.A <= 0 || (g.fade && g.F <= .001)) g.gone = true;
+  }
+  Z.G = Z.G.filter(g => { if (g.gone) { scene.remove(g.obj); g.obj.geometry.dispose(); g.mat.dispose(); } return !g.gone; });
+  // the canvas side: per visitor a light running from the dock through the network to the nearest stone
+  Z.W.forEach((w, i) => {
+    const g = w.cur && w.cur.docked ? w.cur : null;
+    let on = 0;
+    if (g && g.light >= 0) {
+      pathAt(g.dock, 0); const P = g.dock.arc[g.dock.arc.length - 1];
+      if (g.light <= P) { w.lightP = pathAt(g.dock, g.light); on = Math.min(1, g.light / .3) * Math.min(1, (P - g.light) / .4 + .3); w.arrived = false; }
+      else if (!w.arrived) { w.arrived = true; Z.kGlow[g.dock.k] = 1; }   // it reached the stone: a small swell there
+    }
+    w.li = ease(w.li, on, on > w.li ? 6 : 2.5, dt);
+  });
+  Z.kGlow = Z.kGlow.map(v => v * Math.exp(-dt * .8));
+  $('zoneHud').textContent = Z.mode === 'compare' ? 'zone · compare: left = trail · middle = regrow · right = anchor' : 'zone · ' + Z.mode;
+}
+
 const composer = new EffectComposer(renderer);
 const rpass = new RenderPass(scene, cam); composer.addPass(rpass);
 // Pixels style: big blocks. Each block lights only if enough of the network shines inside it (mean of
@@ -913,16 +1152,17 @@ pixelPass.enabled = false; composer.addPass(pixelPass);
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .35, .35); composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
-let topH = 5;
+let topH = 5, zoneH = 8;
 function fitOrtho() {
   const a = innerWidth / innerHeight, hh = Math.max(1.3, 2.06 / a);
   ortho.aspect = a; ortho.updateProjectionMatrix();
   topH = hh / Math.tan(ortho.fov * Math.PI / 360);          // height where the floor canvas fills the view
+  zoneH = Math.max(2.85, 2.1 / a) / Math.tan(ortho.fov * Math.PI / 360);   // canvas + zone (5.5 m deep)
 }
 function placeTop(T) {
-  const dr = +$('drift').value;
-  ortho.position.set(Math.sin(T * .045) * dr, topH, Math.sin(T * .031 + 1) * dr * .7);
-  ortho.lookAt(ortho.position.x * .2, 0, ortho.position.z * .2);
+  const dr = +$('drift').value, zc = VIEW === 'zone' ? (ZONE.z1 - CD / 2) / 2 : 0;
+  ortho.position.set(Math.sin(T * .045) * dr, VIEW === 'zone' ? zoneH : topH, zc + Math.sin(T * .031 + 1) * dr * .7);
+  ortho.lookAt(ortho.position.x * .2, 0, zc + (ortho.position.z - zc) * .2);
 }
 function resize() {
   renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
@@ -935,7 +1175,7 @@ addEventListener('resize', resize);
 const S = {
   held: [false, false, false, false], hold: [0, 0, 0, 0], age: [99, 99, 99, 99], rip: [0, 0, 0, 0], flash: [0, 0, 0, 0],
   pairG: [0, 0, 0, 0, 0, 0], pairS: [0, 0, 0, 0, 0, 0], pairF: [0, 0, 0, 0, 0, 0],
-  vis: [0, 1, 2, 3].map(i => ({on: false, z: 3.6, x: -1.5 + i})), attract: 0, lastRip: [0, 0, 0, 0], rips: [],
+  vis: Z.W, attract: 0, lastRip: [0, 0, 0, 0], rips: [],
 };
 function ripple(k, amp) {          // a spherical wave from stone k through the volume
   S.rips.push({k, age: 0, amp: amp * +$('ripA').value}); if (S.rips.length > 8) S.rips.shift();
@@ -990,20 +1230,21 @@ const DEMO = [[8, () => S.vis[0].on = true], [13, () => S.vis[2].on = true], [19
 let demoOn = false, demoT = 0, demoI = 0;
 function setDemo(on) {
   demoOn = on; demoT = 0; demoI = 0; $('demo').classList.toggle('on', on);
-  if (!on) { [0, 1, 2, 3].forEach(release); S.vis.forEach(v => v.on = false); }
+  if (!on) { [0, 1, 2, 3].forEach(release); Z.W.forEach((w, i) => w.on = i < 3 && $('walkers').checked); }
 }
 
 // ---------- input ----------
 function $(id) { return document.getElementById(id); }
-const KEYS = {'1': 0, '2': 1, '3': 2, '4': 3}, VKEYS = {q: 0, w: 1, e: 2, r: 3};
+const KEYS = {'1': 0, '2': 1, '3': 2, '4': 3}, VKEYS = {q: 0, w: 1, e: 2};
 addEventListener('keydown', e => {
   if (e.repeat || e.target.tagName === 'INPUT') return;
   if (e.key in KEYS) press(KEYS[e.key]);
-  else if (e.key.toLowerCase() in VKEYS) { const v = S.vis[VKEYS[e.key.toLowerCase()]]; v.on = !v.on; }
+  else if (e.key.toLowerCase() in VKEYS) { const v = Z.W[VKEYS[e.key.toLowerCase()]]; v.on = !v.on; }
+  else if (e.key.toLowerCase() === 'r') Z.W[3].on = false;          // your visitor walks out
   else if (e.key === ' ') { e.preventDefault(); setDemo(!demoOn); }
 });
 addEventListener('keyup', e => { if (e.key in KEYS) release(KEYS[e.key]); });
-const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -VH);   // the stones' bottoms
+const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -VH), floor0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);   // the stones' bottoms / the floor
 let mouseK = -1;
 renderer.domElement.addEventListener('pointerdown', e => {
   const ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
@@ -1011,12 +1252,17 @@ renderer.domElement.addEventListener('pointerdown', e => {
   if (!ray.ray.intersectPlane(floor, hit)) return;
   let best = -1, bd = .3;
   KS.forEach((p, k) => { const d = Math.hypot(hit.x - p[0], hit.z - p[2]); if (d < bd) { bd = d; best = k; } });
-  if (best >= 0) { mouseK = best; controls.enabled = false; press(best); }
+  if (best >= 0) { mouseK = best; controls.enabled = false; press(best); return; }
+  if (cam === persp) return;
+  const fh = new THREE.Vector3();                                    // the zone: your visitor walks to the click
+  if (ray.ray.intersectPlane(floor0, fh) && fh.z > ZONE.z0 && fh.z < ZONE.z1 && Math.abs(fh.x) < ZONE.hx) {
+    const w = Z.W[3]; if (!w.on) { w.x = fh.x; w.z = 4.8; } w.on = true; w.tx = fh.x; w.tz = fh.z;
+  }
 }, true);
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow', 'vgs', 'vgl'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('under').addEventListener('change', build); $('edge').addEventListener('change', build);
@@ -1028,12 +1274,19 @@ if (['#dashes', '#field', '#flow', '#pixels'].includes(location.hash)) style = l
 $('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
 $('demo').onclick = () => setDemo(!demoOn);
 $('ptitle').onclick = () => $('panel').classList.toggle('min');
-const setView = top => {
-  cam = top ? ortho : persp; rpass.camera = cam; controls.enabled = !top; frame.visible = !top;
-  $('vTop').classList.toggle('on', top); $('vOrbit').classList.toggle('on', !top);
+let VIEW = 'orbit';
+const setView = v => {                                                // true / 'top' = projector, 'zone' = canvas + zone from above
+  VIEW = v === true ? 'top' : v === false ? 'orbit' : v; const top = VIEW !== 'orbit';
+  cam = top ? ortho : persp; rpass.camera = cam; controls.enabled = !top; frame.visible = VIEW !== 'top';
+  $('vTop').classList.toggle('on', VIEW === 'top'); $('vOrbit').classList.toggle('on', VIEW === 'orbit'); $('vZone').classList.toggle('on', VIEW === 'zone');
 };
-$('vTop').onclick = () => setView(true); $('vOrbit').onclick = () => setView(false);
-if (location.hash === '#top') setView(true);
+$('vTop').onclick = () => setView('top'); $('vOrbit').onclick = () => setView('orbit'); $('vZone').onclick = () => setView('zone');
+if (location.hash === '#top') setView('top'); if (location.hash === '#zone') setView('zone');
+const setZMode = m => { Z.mode = m; ['wCmp', 'wTrail', 'wRegrow', 'wAnchor'].forEach((id, i) => $(id).classList.toggle('on', ['compare', 'trail', 'regrow', 'anchor'][i] === m));
+  Z.W.forEach(w => { if (w.cur) { letGo(w.cur, .35); w.cur = null; } }); };
+['wCmp', 'wTrail', 'wRegrow', 'wAnchor'].forEach((id, i) => $(id).onclick = () => setZMode(['compare', 'trail', 'regrow', 'anchor'][i]));
+$('walkers').addEventListener('change', () => Z.W.forEach((w, i) => { if (i < 3) w.on = $('walkers').checked; }));
+Z.W.forEach((w, i) => { if (i < 3) w.on = $('walkers').checked; });
 
 // ---------- frame ----------
 let last = performance.now(), T = 0, fpsN = 0, fpsT = 0, fps = 0;
@@ -1064,9 +1317,9 @@ function tick(now, manual) {
   for (let i = 0; i < 8; i++) { const r = S.rips[i];
     if (r) { U.uRip0.value[i].set(KS[r.k][0], KS[r.k][1] - .05, KS[r.k][2], r.age); U.uRipA.value[i] = r.amp; } else U.uRipA.value[i] = 0; }
   U.uRipV.value = +$('ripV').value; U.uRipPush.value = +$('ripP').value / 100;
-  // visitors walk in to just before the canvas edge, or back out
-  for (const v of S.vis) { const tz = v.on ? 1.75 : 3.6, sp = .9 * dt; v.z += Math.max(-sp, Math.min(sp, tz - v.z)); }
-  const visIn = S.vis.filter(v => v.z < 3.2);
+  // visitors in the interaction zone (zoneUpdate: walking, their growths, the light into the canvas)
+  zoneUpdate(dt);
+  const visIn = Z.W.filter(inZone);
   const anyHeld = S.held.some(h => h);
   S.attract = ease(S.attract, anyHeld ? .6 : visIn.length ? .15 : 0, anyHeld ? .5 : .25, dt);
   // lights
@@ -1102,9 +1355,9 @@ function tick(now, manual) {
   // stone glow (8 Dec): a low, slowly breathing light under every stone says "something is here"; the touch swell adds to it
   const sg = +$('sglow').value;
   for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2],
-    sg * (.7 + .3 * Math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * S.hold[k]) + (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
+    sg * (.7 + .3 * Math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * S.hold[k]) + (S.hold[k] * .8 + S.flash[k] * .9 + Z.kGlow[k] * .35) * U.uTW.value);   // + a visitor's light arriving   // calm: a swell, no flash
   { const cs = +$('csat').value; KBASE.forEach((c, k) => { const g = .3 * c.r + .59 * c.g + .11 * c.b; U.uKCol.value[k].setRGB(g, g, g).lerp(c, cs); }); }
-  S.vis.forEach((v, i) => L[14 + i].set(v.x, .18, Math.min(v.z, 1.3), .75 * Math.max(0, Math.min(1, (3.3 - v.z) / 1.4))));
+  Z.W.forEach((w, i) => L[14 + i].set(w.lightP[0], w.lightP[1], w.lightP[2], .45 * w.li));   // a visitor's light running to a stone
   // gradient light (option): the point lights fade out, the gradient's blobs wander and breathe the same way
   const gr = U.uGr.value = ease(U.uGr.value, $('grad').checked ? 1 : 0, 3, dt);
   for (let i = 0; i < 10; i++) L[i].w *= 1 - gr;
@@ -1139,7 +1392,7 @@ function tick(now, manual) {
   requestAnimationFrame(tick);
 }
 resize(); build(); requestAnimationFrame(tick);
-window.__v10 = {S, U, setStyle(st) { style = st; build(); }, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
+window.__v10 = {S, U, Z, setZMode, setStyle(st) { style = st; build(); }, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
   // debug: advance the simulation by n frames of dt without waiting for the browser, then measure
   step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { last = performance.now() - dt * 1000; tick(performance.now(), true); } },
   measure() { const gl = renderer.getContext(), t0 = performance.now(); for (let i = 0; i < 10; i++) composer.render(); gl.finish();

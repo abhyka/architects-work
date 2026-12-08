@@ -754,3 +754,16 @@
     - It grows at its band's pace (u = u0 + arc / band length). It leaves the nearest band point that still has enough growth ahead for that (the nearest at all if none).
   - **Result:** outer 50 cm band 26 % empty (75 % without reach, 12 % with the first, denser pass), 206,412 segments (was 253,031). The 60 s TD take (`media/renders/v10_edge_60s/td_v10_edge_60s_b.mp4`) shows no loose tufts. The bright bits left are growing tips at the stones, as in the study.
   - **Note:** right after a Bake, the image is nearly black for about a minute; record after that.
+- **Interaction zone in the v10 study: visitors grow like keystones (8 Dec, Halim: "branches grow from them towards the main canvas as they are keystones"; "show all three in the study, and connect to the canvas"):**
+  - **What (study `reference/mycelium-3d.html`, view "Canvas + zone"):** the tracked area 4 × 3 m in front of the canvas.
+    - Each visitor grows a root patch under the feet (curly, a mat, not a star), then a band of 5–7 braided strands over the floor toward the canvas, with a coat and vein fans, in the v10 look.
+    - The band docks into the nearest edge reach on the canvas's front border; `generate()` now returns these docks with a path through the network to the nearer stone. No random draws, so the network is unchanged.
+    - Once docked, a soft pulse runs from the feet along the band, and a light carries on from the dock through the reach and band to the stone, which swells a little.
+  - **Walking, three options, side by side (Compare: the same walk in three lanes) or one at a time:**
+    - **Trail:** small root patches stay behind as you walk and fade slowly; standing still grows a band.
+    - **Regrow:** the band fades as you walk off and grows again where you stop.
+    - **Anchor:** the band stays docked and its root follows the feet (stretches).
+  - **Controls:** Visitor growth (m/s, .25), Visitor glow, simulated visitors (three walking the same route), people/zone markers. Click in the zone (top views) to walk your own visitor there, r = leave, q w e = the simulated ones.
+  - **Built to port:** each growth is baked once relative to foot and dock (s along foot → dock, f / l metres, height), so the shader places it from two points. In TD, that means instancing per visitor from a small baked bank plus two positions per visitor; no live generation.
+  - **Tuned in this pass:** wider, meandering bands (bow like the stone bands), curly root patches, soft glow at the feet, no flash when a growth starts or a pulse leaves.
+  - **Open:** Halim picks the walking option. Then port to TD (`render_feet`, Mac B), plus OSC to Mac A for the dock light.
