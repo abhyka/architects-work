@@ -780,3 +780,11 @@
     - Needs a per-light reach in the lighting function (`uLK[]`); TD's MAT will need the same.
   - **Kept from the first approach:** the "Canvas + zone" view, three simulated visitors (staggered walks), click to walk your own, people / zone markers.
   - **Open:** port to TD: the zone geometry in `network_v10.py` and `render_feet` with the v10 MAT on Mac B. That machine needs the canvas's docks: same seed and generator, so it can bake them itself.
+- **Interaction zone tuned (8 Dec, Halim: "tune it first"):**
+  - **Seen:** under a visitor's light the zone showed long parallel strands toward the canvas (stripes); growing tips flashed as loose sparks in the empty dark zone; the strands met in sharp points at the docks.
+  - **Changed (study, step 8):**
+    - The strands wander more, with a second, finer noise.
+    - Forking cross hyphae run sideways over the floor between them, so a lit patch reads as a mesh.
+    - The zone network is always grown: u < 0, so no growth front and no glowing tips, with no shader change. Only the visitors' lights reveal it; their breathing is its life.
+    - The strands arrive spread ±.22 m around each dock and only loosely gathered. The edge reach fades out there anyway, so it still reads as one network.
+  - **Result:** about 181k zone segments; the canvas network is still bit for bit `network_v10.py`.
