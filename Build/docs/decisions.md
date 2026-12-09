@@ -839,3 +839,14 @@
     - loop: `select_v10` moved into its box.
   - **`execute_rec`** keeps both recorders cooking (zone recorder added for the 60 s render).
   - **Review:** no script or parameter errors. Remaining warnings are expected: Kinect and boards unplugged, TDMCP fonts. Outputs render (main 1280 × 800, zone 1280 × 960, test 1280²) at 60 fps (frame about 11 ms).
+- **Debug code removed (9 Dec, Halim: "Do we have any unnecessary code instead of TD nodes?" → "Remove debug code"):**
+  - **Tracking preview:** `script_preview` (109 lines of numpy) + `null_preview` removed. It drew a top-down debug picture of the floor and cost about 4 ms of CPU every frame (its viewer was on): the biggest CPU cost in the file. The output test view already shows the floor.
+  - **Network stub visual removed:**
+    - Nodes: `glsl_network` (72 lines of GLSL) with its info / pixel DATs, `script_netdata`, `null_netdata`, `switch_visual`, `const_clear`, `null_out_network`.
+    - Parameters: Visual, Width, Stone, Colour, Surface.
+    - `NetworkExt`: the data-image code (`_pack`, `OnCook`, numpy).
+    - The Visual switch was off, but `script_netdata` was still forced to cook every frame. The connection rules and `null_out_connections` stay.
+  - **Output:** `select_network` and `comp_main` removed; the main canvas is `select_loop` × `rect_vignette`.
+  - **Files:** `code/glsl/network/glsl_network_pixel.glsl` and the two callback `.py` files deleted.
+  - **Checked:** random touches still make reaches in `null_out_connections` (K2 → K1 / K3 / K4) and the state follows; no script errors; outputs render.
+  - **Left as code on purpose:** the v10 shaders and `V10Ext`, the rule extensions, `expr_srgb`. Still candidates for nodes: the test view (`glsl_testview` → Transform + Composite TOPs) and the Kinect blob finding (`depthblobs.py` → Threshold + Blob Track TOP).
