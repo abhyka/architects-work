@@ -1,6 +1,6 @@
 # Organic Connections: how we made it
 
-*Draft chapter for the final report. Halim (technology) and Irina (materials and visual), DEVINE bachelor thesis, for ARCHITECT@WORK Kortrijk 2027. Written 9 December 2026, at the end of the proof-of-concept phase. Images are in `img/`, numbered in the order they appear.*
+*Draft chapter for the final report: the technology and the design of the projected network. Halim, DEVINE bachelor thesis (with Irina, who works on the materials and the physical stones), for ARCHITECT@WORK Kortrijk 2027. Written 9 December 2026, at the end of the proof-of-concept phase. "We" in this chapter is Halim working with an AI coding assistant (Section 6). Images are in `img/`, numbered in the order they appear.*
 
 ---
 
@@ -128,7 +128,7 @@ We pushed the particle version far, after references by Refik Anadol: millions o
 
 ### 4.6 28 November – 4 December: v9 · Adaptive network (chosen, then replaced)
 
-With Irina we chose **v9**: a line network on the floor where links **strengthen with use** (more strands, more branches), **fade when unused**, live a few seconds and **die back from root to tip**, so the network never stops turning over. Blue signal waves (our one accent colour) travel along the links when a stone is touched.
+We chose **v9**: a line network on the floor where links **strengthen with use** (more strands, more branches), **fade when unused**, live a few seconds and **die back from root to tip**, so the network never stops turning over. Blue signal waves (our one accent colour) travel along the links when a stone is touched.
 
 We ported it step by step (plan with phases P0–P8): loading the network, drawing it at 60 fps, the adaptive state, signals and touch, look variants, regrowing a new network every few minutes, and a performance check.
 
@@ -205,16 +205,52 @@ We finished the phase with a clean-up: the older renderers (v9, the feet project
 
 ---
 
-## 6. How it works now
+## 6. How we used AI
 
-### 6.1 The physical setup (proof of concept)
+The technical build was done together with an AI coding assistant: **Claude Code** (Anthropic, the Claude Opus model), running in the Claude desktop app. The assistant was connected directly to TouchDesigner through an **MCP server** (TDMCP), a bridge that lets it create and wire operators, set parameters, read errors and look at the images the network produces. It could also run code, use git and open the browser studies.
+
+### 6.1 How we worked
+
+- **A written brief the assistant reads every session.** `CLAUDE.md` in the project folder holds the concept, the venue, the component architecture, the data formats and the working rules. Because of it, every new session started from the same understanding instead of from scratch.
+- **Rules for the collaboration**, written into that brief:
+  - *thinking partner first:* explain what an operator does and why, propose small steps, and don't build whole networks on its own;
+  - *TouchDesigner nodes first:* write code (GLSL, Python) only where nodes can't do the job, and say why;
+  - *close every loop by looking:* after every change, check errors and sample the actual output image or values before calling something done;
+  - *one commit per step, never push without asking*, and every change logged with its reason in `docs/decisions.md`.
+- **Halim directed, the assistant built and checked.** Halim set the direction, brought the references, judged every look and made every design decision. His feedback is quoted throughout the decisions log ("the emotion is calm", "kind of creepy for our audience", "make it read as one network"). The assistant turned that feedback into code and nodes, then showed the result as a still, a contact sheet or a side-by-side comparison.
+- **Halim did everything physical:** wiring and flashing the boards, the Kinect, the projectors, and testing in the room. He reported what he saw back ("it is one step behind me", "they get stuck again") and the assistant traced the cause.
+
+### 6.2 What the assistant did
+
+- **Browser studies:** wrote and changed the three.js studies after each round of feedback. Four passes of v10 happened in one day this way.
+- **Exact ports:** ported the network generators from JavaScript to Python and proved they match value for value, by running the study's own code next to the Python version and comparing every number.
+- **Code where nodes couldn't do the job:** the GLSL line shaders, the Python extensions (touch rules, states, the per-frame light and touch state), the keystone firmware, the keystone editor's drag logic.
+- **Nodes for everything else:** glow, tone curve, edge fades, projector mapping, recorders, the control panel.
+- **Measuring instead of guessing:** frame times, which operator costs what, how far tracked feet land from the projected marker, how bright a thread is at a given point.
+- **Debugging:** for example a flicker in v9 (found by measuring frame-to-frame differences), touches that got stuck on crumpled foil, and the whole network going black after an hour of idle (tiny numbers that the shader read as invalid).
+- **Documentation:** the decisions log, the port plans, the README, the annotations inside the TouchDesigner project, and the first draft of this chapter.
+
+### 6.3 What it couldn't do, and how we handled it
+
+- **It can't see the room or touch a stone.** Anything physical (does the light land under your feet, does a touch feel responsive) was judged by Halim.
+- **It is weak at laying out nodes it can't see.** Node positions and annotations were checked with a separate cleanup pass, and code was kept in files on disk where it is easy to read and compare.
+- **It makes mistakes, so nothing counted until it was checked.** Some examples: a control that pointed at the wrong image and showed an empty window; a menu that ran the wrong camera source; a mapping that was 14–17 cm off at the edges. Each was caught by looking at the actual output, not by trusting the code.
+- **Taste stays human.** The assistant proposed variants, and Halim chose. Every rejected direction in Section 4 was rejected on his call.
+
+The full record is in the git history (one commit per step) and in `docs/decisions.md`, where every change lists who asked for it and why.
+
+---
+
+## 7. How it works now
+
+### 7.1 The physical setup (proof of concept)
 
 - **Main canvas:** 4 × 2.5 m of floor, projected straight down by projector 1 (1280 × 800). Four keystones (K1–K4) hang above it at their positions from the venue file.
 - **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2 from an angle (corner-pin mapped). A Kinect depth camera tracks people there.
-- **Keystones:** each stone has an ESP32-S3 board with a capacitive pad. A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
+- **Keystones:** each stone gets an ESP32-S3 board with a capacitive pad (the physical stones aren't made yet; the boards are tested with foil pads). A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
 - **Computers:** Mac A runs the main canvas and the keystones; Mac B runs the zone and the Kinect.
 
-### 6.2 The software
+### 7.2 The software
 
 Everything runs in one TouchDesigner project (`polishing.toe`), made of components with fixed data formats between them:
 
@@ -234,7 +270,7 @@ config    (venue)    ──┘                            └─▶  zone       
 - **output** makes one image per projector, with an edge fade, the mapping, and a combined test view.
 - **controls** is a single control panel for everything: look, network, projectors, inputs, calibration, Dummy Run.
 
-### 6.3 The network
+### 7.3 The network
 
 The network is **generated once** from the venue file (this is "Bake"):
 - for every pair of stones, a band of 7 strands leaves from under one stone, sinks into the volume, flows across and rises to the other stone. The strands part and merge along the way;
@@ -243,7 +279,7 @@ The network is **generated once** from the venue file (this is "Bake"):
 
 That is about 210,000 thread segments for the canvas and about 210,000 for the zone. Every point stores its height and its **network distance** to each keystone, which the touch effects use. The result is saved as a file and loaded as data textures.
 
-### 6.4 Drawing and light
+### 7.4 Drawing and light
 
 - Every thread segment is drawn as a thin quad by one shader. Nothing is drawn brightly by default: the network sits in near-darkness and is **revealed by light**.
 - **Idle:** ten soft lights drift slowly through the volume and breathe (about a 7-second cycle). Lower threads are dimmer, so depth reads even from straight above. The threads sway slightly as in a draft, and the camera drifts very slowly.
@@ -252,11 +288,11 @@ That is about 210,000 thread segments for the canvas and about 210,000 for the z
 - **Visitors in the zone:** each brings a breathing light that follows their feet and lights the zone's threads around them.
 - **Glow** is built from TouchDesigner nodes, after the study's bloom.
 
-### 6.5 Performance
+### 7.5 Performance
 
 Both projections render at **60 fps** on the development laptop (about 11 ms per frame; the zone render about 2 ms on the GPU). The project is built within the TouchDesigner Non-Commercial limit of 1280 pixels and assumes no final resolution.
 
-### 6.6 Setting it up in a room
+### 7.6 Setting it up in a room
 
 1. Open both projector windows. Map the angled projector with the corner pin and an alignment grid.
 2. Capture the empty room for the Kinect, then calibrate by standing on four corner markers (or use Auto Calibrate).
@@ -265,7 +301,7 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 
 ---
 
-## 7. Status and what is still open
+## 8. Status and what is still open
 
 **Working in the proof of concept:**
 - the full loop (idle → approaching → interacting → network → leaving), with simulated and real input;
@@ -276,7 +312,7 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 
 **Still to test or decide:**
 - the full setup in one room: both projectors, the Kinect and all four stones together, with visitors who don't know the system;
-- the keystone material and coating (Irina's tests: foam versus 3D print) and how touch reads through it;
+- touch through the real stones: the stones aren't made yet, so touch is tested with foil pads on the boards;
 - the show PC's performance, at the final resolution;
 - how Hall 4 and Hall 5 stay in sync;
 - the TouchDesigner licence (pending with Derivative);
@@ -284,12 +320,13 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 
 ---
 
-## 8. What we learned
+## 9. What we learned
 
 - **Make it work before making it pretty.** Building every input and output as a stub first meant that each of the ten visual directions could be tested in the real loop on the day it was made.
 - **Prototype where it is fast.** The browser studies let us try four passes of v10 in one day. TouchDesigner then only had to perform a design we had already approved.
 - **A beautiful image is not yet an interaction.** v4 and v5 were the most spectacular directions, and we dropped them because the visitor's effect was no longer readable. v9 was readable but too busy. v10 works because the network is always there and touch *changes* it.
 - **One word can steer a design.** Choosing "calm" settled many small questions (speed of the ripple, length of the release, how bright a touch gets, whether colour is allowed).
+- **An AI assistant speeds up building, not deciding.** It made it possible to try ten directions in five weeks, but only because the brief, the rules and the checks were written down, and every design call stayed with us.
 - **Small details make it feel like one organism**, like a thread crossing the seam between two projectors at the right height.
 
 ---
@@ -318,4 +355,3 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 | 24 | Final canvas and interaction zone | 9 Dec |
 | 25 | Keystone editor | 9 Dec |
 
-*Still to add: photos of the keystones and the room setup (Irina's materials, the boards, the projectors).*
