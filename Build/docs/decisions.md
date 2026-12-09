@@ -850,3 +850,12 @@
   - **Files:** `code/glsl/network/glsl_network_pixel.glsl` and the two callback `.py` files deleted.
   - **Checked:** random touches still make reaches in `null_out_connections` (K2 → K1 / K3 / K4) and the state follows; no script errors; outputs render.
   - **Left as code on purpose:** the v10 shaders and `V10Ext`, the rule extensions, `expr_srgb`. Still candidates for nodes: the test view (`glsl_testview` → Transform + Composite TOPs) and the Kinect blob finding (`depthblobs.py` → Threshold + Blob Track TOP).
+- **README + annotations (9 Dec, Halim: "write the README and check the annotations of the project, control and calibration"):**
+  - **`README.md`:** what it is, quick start without hardware (Dummy Run, keys), the control panel pages, setting up the room (projector corner pin + Join Seam, Kinect background + calibration, keystones), how it works, the browser study, folders, recording, status. Image: `media/stills/v10/README_canvas_zone.jpg` (40 s into the clean-up render).
+  - **Root:** the Controls and Outputs boxes now name the pages and the corner pin.
+  - **controls:** new "Control panel" box, describing what each page holds.
+    - Projectors page: Join Seam (bound) and the angled projector's four Corner Pin corners. Before, only the toggle was on the panel; the corners lived only on `output`.
+    - Inputs page: the Kinect calibration was incomplete, so Show Corner (bound), Capture Corner, Clear Calibration and Clear Background were added (pulses via `table_pulses`).
+    - Labels: "Info Panel" (was "+ LED Strip"; LEDs are gone), "Zone Vignette (tracked area)" (was "Feet Vignette").
+  - **tracking:** the one big box is split into Logic + calibration (how the corner calibration works and where it is saved), Simulated, Out, Webcam and Kinect depth. Operators re-laid out to fit.
+  - **Checked:** Show Corner 1 from the panel places the marker visitor at (0.5, 3.0) m; it is removed again when switched off. Every operator sits in exactly one box, and no boxes overlap.
