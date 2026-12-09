@@ -48,7 +48,7 @@ Every setting you need during setup and the show lives on one COMP. The values a
 | **Main canvas v10** | Look (darkness, glow, exposure, line width, colour per keystone), growth, touch and ripples, view (projector top view or orbit). Network (seed, connections, hyphae, bottom branches, edge reach, zone network), then **Bake** for a new network (~4 s). |
 | **Interaction zone** | Zone render on/off, zone colour, visitor light, its reach and breathing speed |
 | **Projectors** | Edge fades, **Join Seam**, both projector windows (Display, Open, Close, Alignment Grid). For the angled projector: **Corner Pin** and its four corners, flips, brightness and a white fix. |
-| **Inputs** | Dummy Run, venue version, tracking source and Kinect background, **Kinect calibration**, keystone inputs (keyboard, USB serial ports, OSC) |
+| **Inputs** | Dummy Run, tracking source and Kinect background, **Kinect calibration**, keystone inputs (keyboard, USB serial ports, OSC) |
 
 ## Setting up the room (calibration)
 
@@ -118,7 +118,7 @@ Then go to `http://localhost:8765/mycelium-3d.html`, or add `#zone` to the addre
 | `polishing.toe` | the working file (v10). `visual.toe` = the v9 version, `functionality.toe` = the functionality phase, kept for reference |
 | `code/python/<comp>/`, `code/glsl/<comp>/` | every extension, callback and shader, synced with the operators in TouchDesigner |
 | `code/python/growth/` | the network generators (`network_v10.py`, `network_v9.py`), runnable outside TouchDesigner |
-| `config/` | venue JSONs (PoC, Barebones, Baseline, Best Case, Hall 5) and room-specific calibration |
+| `config/` | the venue (`venue_poc.json`: canvas 4 × 2.5 m, interaction zone 4 × 3 m) and room-specific calibration |
 | `reference/` | the browser studies (`mycelium-3d.html` = v10, `volumetric-mycelium.html` = v1–v9) |
 | `firmware/keystone_esp32/` | the keystone sketch. Wi-Fi details go in `secrets.h` (git-ignored; copy `secrets.h.example`) |
 | `docs/` | decisions log, port plans, contracts, two-Mac setup, performance |

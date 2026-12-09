@@ -1,7 +1,9 @@
 """ConfigExt.py - /config/ConfigExt (extension on the config COMP, global shortcut op.Config)
 
-Step 0: one place that knows the venue. Loads config/<file>.json for the chosen
-Version and fills the tables every feature reads (see docs/contracts.md):
+Step 0: one place that knows the venue. Loads config/venue_poc.json (the PoC: canvas
+4 x 2.5 m + interaction zone 4 x 3 m) and fills the tables every feature reads (see
+docs/contracts.md). The old venue versions (Barebones, Baseline, Best Case, Hall 5) were
+removed 9 Dec 2026 (in git history); a new venue = a new JSON in the same format + VENUE.
 
   null_out_venue      key, value                       (flat facts: sizes, hall, led_* ...)
   null_out_surfaces   name, kind, x, y, w, h, output_w, output_h, projectors, layers
@@ -10,7 +12,7 @@ Version and fills the tables every feature reads (see docs/contracts.md):
   null_out_hanging    id, x, y, drop
   null_out_tracked    x, y, w, h                         (the tracked / interaction area)
 
-Custom parameters: Version (poc / barebones / baseline / bestcase / hall5), Reload.
+Custom parameters: Reload.
 Promoted: Reload(), Data (the whole JSON as a dict), Get(key, default),
 Surface(name) -> dict for one surface (falls back to the first one).
 All positions in metres; see docs/contracts.md for the coordinate system.
@@ -19,13 +21,7 @@ All positions in metres; see docs/contracts.md for the coordinate system.
 import json
 import os
 
-FILES = {
-    'poc': 'venue_poc.json',
-    'barebones': 'venue_barebones.json',
-    'baseline': 'venue_baseline.json',
-    'bestcase': 'venue_bestcase.json',
-    'hall5': 'hall5.json',
-}
+VENUE = 'venue_poc.json'
 
 
 class ConfigExt:
@@ -46,7 +42,7 @@ class ConfigExt:
 
     def Surface(self, name):
         """One surface as a dict (x, y, w, h in metres, output_w/h in pixels...).
-        Falls back to the first surface (e.g. Barebones has only 'canvas'), then to a
+        Falls back to the first surface, then to a
         7 x 7 m, 1280 x 1280 default. Reads the table, so expressions using it recook
         when the venue changes."""
         t = self.ownerComp.op('null_out_surfaces')
@@ -65,8 +61,7 @@ class ConfigExt:
         return out
 
     def Reload(self):
-        version = self.ownerComp.par.Version.eval()
-        path = os.path.join(project.folder, 'config', FILES.get(version, 'venue_baseline.json'))
+        path = os.path.join(project.folder, 'config', VENUE)
         try:
             with open(path) as f:
                 self._data = json.load(f)

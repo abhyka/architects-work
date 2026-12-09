@@ -71,11 +71,9 @@ A **proof of concept** + the technical blueprint, not the final show build. The 
 │   └── data/networks/v9/                # v9 networks: study exports (v9_floor7_seed<n>.npz) + per venue (poc/poc_seed<n>.npz), git-ignored
 ├── tools/export_v9_bank.py              # exports v9 networks from the study (headless Chrome + Playwright)
 ├── config/
-│   ├── venue_poc.json                   # PoC: canvas 4 x 2.5 m (16:10, the projector's aspect; was 4 x 4 until 3 Dec) + interaction zone 4 x 3 m
-│   ├── venue_barebones.json             # Hall 4 wall 7 x 3 m, touch on canvas
-│   ├── venue_baseline.json              # Hall 4 floor: main canvas 7x7 + tracked area 3x7, K1-K4, H1-H5, 25 m LEDs
-│   ├── venue_bestcase.json              # functionally the same as baseline; 42 m LEDs (more/other hardware)
-│   └── hall5.json                       # Hall 5 canvases 7 x 2 m, 1 m up
+│   ├── venue_poc.json                   # THE venue: canvas 4 x 2.5 m (16:10, the projector's aspect; was 4 x 4 until 3 Dec) + interaction zone 4 x 3 m
+│   ├── depth_background.npy, tracking_calibration.json   # room-specific (Kinect), redo per room
+│   └── (venue_barebones / _baseline / _bestcase.json, hall5.json removed 9 Dec 2026; in git history)
 ├── firmware/keystone_esp32/             # ESP32-S3 keystone sketch (USB serial / OSC); Wi-Fi only in git-ignored secrets.h
 ├── media/                               # test footage, stills, recordings (renders/ git-ignored: 60 s TD renders, e.g. v10_cleanup_60s)
 └── docs/                                # decisions log, wiring diagrams, test notes
@@ -88,7 +86,7 @@ Root `/project1` (parent shortcut **`Project`**). One COMP per feature, each wit
 | COMP (shortcut) | Feature | Status | Outputs |
 |---|---|---|---|
 | `controls` (`op.Controls`) | control panel (3 Dec): pages Main canvas v10 (8 Dec) / Interaction zone / Projectors / Inputs (v9 and render_feet pages removed 9 Dec); every value is **bound** to the real parameter (stored there), pulses forwarded by `parexec_controls` via `table_pulses`; **Dummy Run** toggle (Inputs page, 3 Dec): simulated visitors (tracking stub) + random keystone touches run the whole loop empty → arrive → touch → leave from `table_dummy` (length, walkers, touches/min, hold per phase) via `timer_dummy` → `null_dummy`; off restores the real inputs | built | — |
-| `config` (`op.Config`) | Step 0: venue JSON (Version menu) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
+| `config` (`op.Config`) | Step 0: venue JSON (`config/venue_poc.json` only since 9 Dec; Version menu removed) | built | `null_out_venue`, `_surfaces`, `_keystones`, `_hanging`, `_tracked` |
 | `loop` (`op.Loop`) | F6 loop projection (Source: **v10** live render (default since 8 Dec) / movie (the pre-rendered idle loop, later) / noise / off) | v9 live in the output (28 Nov); each renderer only renders while selected (v4 / v5 removed 28 Nov, v2 main canvas removed from `polishing.toe` 3 Dec) | `null_out_loop` (TOP) |
 | `tracking` (`op.Tracking`) | F1 overhead tracking (Source: stub walkers + mouse / webcam Blob Track / **Kinect depth** via `freenect_kinect` → `renderselect_kinect_depth` inside the COMP, Mount overhead / front); **Keyboard Visitors** on top of any Source (29 Nov): keys q w e r toggle a person at one of four spots 0.6 m in front of the canvas | stub built; Kinect depth tested at the desk (front, no background yet); webcam untested | `null_out_people` `id, x, y, vx, vy, age` |
 | ~~`feet`~~ | F2 stub (ring + heading pointer) **removed from `polishing.toe` 3 Dec**; the feet projection is `render_feet` | removed | — |

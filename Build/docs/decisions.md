@@ -859,3 +859,8 @@
     - Labels: "Info Panel" (was "+ LED Strip"; LEDs are gone), "Zone Vignette (tracked area)" (was "Feet Vignette").
   - **tracking:** the one big box is split into Logic + calibration (how the corner calibration works and where it is saved), Simulated, Out, Webcam and Kinect depth. Operators re-laid out to fit.
   - **Checked:** Show Corner 1 from the panel places the marker visitor at (0.5, 3.0) m; it is removed again when switched off. Every operator sits in exactly one box, and no boxes overlap.
+- **Old venue versions removed (9 Dec, Halim: "remove the old venue versions"):**
+  - **Deleted:** `config/venue_barebones.json`, `venue_baseline.json`, `venue_bestcase.json` and `hall5.json` (in git history). The PoC venue `venue_poc.json` is the only one left.
+  - **TD and code:** `ConfigExt` loads it directly (`VENUE`). The Version menu is gone from `config` and the control panel (Inputs page), and `parexec_config` only handles Reload.
+  - **Checked:** no errors; keystones K1–K4 and the main canvas surface (4 × 2.5 m, 1280 × 800) load as before.
+  - **Kept:** the budget versions as a concept in CLAUDE.md section 1. For a new venue, write a JSON in the same format and point `VENUE` at it.
