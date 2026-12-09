@@ -828,3 +828,14 @@
   - **Cross routes:** every dock is also reached from the next-nearest stone (by x), through its own knot (1–2.5 strands × Zone network). These diagonal strands fill the floor between the fans. Each is a whole route, stone → knot → dock, so it stays connected and lands on a reach end like the others.
   - **Explorers:** 20 per stone (was 12), longer (budget .9–2.5, was .6–1.8) and a bit stronger (.6, was .55), covering the floor around and behind the stones.
   - Study and `network_v10.py` identical (seed 7: zone 272,432 segments, was 178,297; canvas unchanged). TD: zone 213,215 segments at Bottom branches .5; `render_zone` about 1.9 ms GPU (was about 1.2), still well within 60 fps.
+- **polishing.toe clean-up (9 Dec, Halim chose what goes):** v10 now drives both surfaces, so the older renderers are removed from `polishing.toe`. They are still in `visual.toe` and git, and their code stays on disk because `visual.toe` loads it.
+  - **Removed:** `render_v9`, `render_feet` and `growth` (growth only fed render_feet).
+  - **Loop:** Source menu lost v9 (`select_v9` removed; the switch inputs still match the menu order). Note: the bound Controls menu (V10source) had to get the same menu, or the bind pushes a wrong value; checked, Source = v10.
+  - **Output:** `Zonesource` removed; `select_zone` and `render_v10/render_zone` always use v10.
+  - **Controls:** "Main canvas v9" page and the render_feet / growth bindings removed, and their pulses dropped from `table_pulses`. Loop Brightness moved to the v10 page. The "Feet" page is renamed "Interaction zone".
+  - **Layout:**
+    - Root re-laid out in one row: Setup, Inputs, Logic, Visuals (render_v10 + loop), Outputs, then a Tools box holding TDMCP, perf and both recorders. `annotate_core` removed.
+    - render_v10: no overlapping boxes or ops, every op in exactly one box, and the boxes are named after their titles. `mat_zone`'s docked DATs were renamed `mat_zone_*` (they were `mat_lines1_*`).
+    - loop: `select_v10` moved into its box.
+  - **`execute_rec`** keeps both recorders cooking (zone recorder added for the 60 s render).
+  - **Review:** no script or parameter errors. Remaining warnings are expected: Kinect and boards unplugged, TDMCP fonts. Outputs render (main 1280 × 800, zone 1280 × 960, test 1280²) at 60 fps (frame about 11 ms).
