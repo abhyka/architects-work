@@ -824,3 +824,7 @@
   - **Zone:** every route lands exactly on the end of one of its dock's reaches (the docks now record all their reach ends), gathering onto it over its last 12 %, with the same network distances. It comes in at the reach's weight (.7), reaches full weight 30 cm in, and has no fade or flare at the seam.
   - **Output:** `op.Output` Join Seam (default on): the canvas vignette stays open on its bottom edge (the front edge, toward the zone) and the zone's on its top edge, by stretching each vignette's Rectangle TOP past that edge. The other edges still fade. Checked: nothing flips the canvas image between render and output.
   - Rebaked in TD: canvas 205,080 + zone 134,560 segments (Bottom branches .5).
+- **Zone coverage (9 Dec, Halim: "increase coverage in interaction zone"):** the 60 s render showed large empty floor between the three stones' fans and around the stones.
+  - **Cross routes:** every dock is also reached from the next-nearest stone (by x), through its own knot (1–2.5 strands × Zone network). These diagonal strands fill the floor between the fans. Each is a whole route, stone → knot → dock, so it stays connected and lands on a reach end like the others.
+  - **Explorers:** 20 per stone (was 12), longer (budget .9–2.5, was .6–1.8) and a bit stronger (.6, was .55), covering the floor around and behind the stones.
+  - Study and `network_v10.py` identical (seed 7: zone 272,432 segments, was 178,297; canvas unchanged). TD: zone 213,215 segments at Bottom branches .5; `render_zone` about 1.9 ms GPU (was about 1.2), still well within 60 fps.

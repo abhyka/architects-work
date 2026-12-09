@@ -547,6 +547,18 @@ function generate(seed, dens, nPer, under, edge = 1, zone = 1) {
         aways[si].push(Math.atan2(kn[2] - st[2], kn[0] - st[0]));
       }
     });
+    // cross routes (9 Dec, Halim: "increase coverage in interaction zone"): every dock is also reached from the
+    // next-nearest stone, through its own knot - diagonal strands that fill the open floor between the fans and
+    // keep everything connected (each one is a whole route stone -> knot -> dock, like the others)
+    docks.forEach(dk => {
+      const own = ZS.reduce((bi, st, i) => Math.abs(st[0] - dk.p[0]) < Math.abs(ZS[bi][0] - dk.p[0]) ? i : bi, 0);
+      const si = ZS.reduce((bi, st, i) => i !== own && (bi < 0 || Math.abs(st[0] - dk.p[0]) < Math.abs(ZS[bi][0] - dk.p[0])) ? i : bi, -1);
+      const st = ZS[si], f = .45 + r() * .2;
+      const kn = [st[0] + (dk.p[0] - st[0]) * f + (r() - .5) * .4, .4 + r() * .35, st[2] + (CD / 2 - st[2]) * f + (r() - .5) * .3];
+      const LT = route(st, kn, dk, Math.max(1, Math.round((1 + r() * 1.5) * zone)));
+      dS[si] = dS[si].map((v, k) => Math.min(v, dk.d[k] + LT * 1.1));
+      aways[si].push(Math.atan2(kn[2] - st[2], kn[0] - st[0]));
+    });
     // bands between the zone stones (like the canvas's stone pairs), growing from both stones; they cover the zone
     const pr = []; for (let i = 0; i < ZS.length; i++) for (let j = i + 1; j < ZS.length; j++) pr.push([i, j, Math.hypot(ZS[i][0] - ZS[j][0], ZS[i][2] - ZS[j][2]) * 1.1]);
     for (let it = 0; it < 3; it++) for (const [i, j, L] of pr) { dS[i] = dS[i].map((v, k) => Math.min(v, dS[j][k] + L)); dS[j] = dS[j].map((v, k) => Math.min(v, dS[i][k] + L)); }
@@ -557,12 +569,12 @@ function generate(seed, dens, nPer, under, edge = 1, zone = 1) {
     bundles(zs); dress(zs);
     // explorers: root-like branches from under every stone toward the open floor, away from its bands
     ZS.forEach((st, si) => {
-      for (let i = 0, cnt = Math.round(12 * dens); i < cnt; i++) {
+      for (let i = 0, cnt = Math.round(20 * dens); i < cnt; i++) {   // 20 (was 12) and longer: they cover the floor around and behind the stones
         let ang, tries = 0;
         do { ang = r() * 6.283; tries++; } while (tries < 20 && aways[si].some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .25));
         const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85]);
         gC = rz(); gK = 0;
-        walk([st[0] + out[0] * .04, VH - .01, st[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .6 + r() * 1.2, dS[si], .55,
+        walk([st[0] + out[0] * .04, VH - .01, st[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.6, dS[si], .6,
           {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15, trunk: 1});
       }
     });

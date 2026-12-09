@@ -14,7 +14,7 @@ Every segment has two vertices; per vertex:
 Plus pairD (network distance per stone pair, PAIRS order) and KS (stone positions).
 The interaction zone (study step 8, 9 Dec: three zone stones, bands to the canvas's docks) has the same
 arrays in net['zone'] (P D W R G DA segs ZS), saved Z-prefixed (ZP ZD ZW ZR ZG ZDA ZS); also identical to
-the study (checked seed 7: canvas 298,394 + zone 178,297 segments, max difference 0).
+the study (checked seed 7: canvas 298,394 + zone 272,432 segments, max difference 0).
 
   python3 network_v10.py                       # PoC venue, seed 7, the study's defaults
   python3 network_v10.py --seed 7 --under 1 --out code/data/networks/v10/poc_seed7.npz
@@ -601,6 +601,18 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                     LT = route(sv, kn, dk, max(1, jround((2 + r() * 2) * zone)))
                     dS[si] = [min(v, dk['d'][k] + LT * 1.1) for k, v in enumerate(dS[si])]
                 aways[si].append(math.atan2(kn[2] - sv[2], kn[0] - sv[0]))
+        # cross routes (9 Dec): every dock is also reached from the next-nearest stone, through its own knot -
+        # diagonal strands that fill the floor between the fans, all connected
+        for dk in docks:
+            own = min(range(len(ZS)), key=lambda i: abs(ZS[i][0] - dk['p'][0]))
+            si = min((i for i in range(len(ZS)) if i != own), key=lambda i: abs(ZS[i][0] - dk['p'][0]))
+            sv = ZS[si]
+            f = .45 + r() * .2
+            kn = [sv[0] + (dk['p'][0] - sv[0]) * f + (r() - .5) * .4, .4 + r() * .35, sv[2] + (CD / 2 - sv[2]) * f + (r() - .5) * .3]
+            LT = route(sv, kn, dk, max(1, jround((1 + r() * 1.5) * zone)))
+            dS[si] = [min(v, dk['d'][k] + LT * 1.1) for k, v in enumerate(dS[si])]
+            aways[si].append(math.atan2(kn[2] - sv[2], kn[0] - sv[0]))
+
         # bands between the zone stones, growing from both stones
         pr = [(i, j, math.hypot(ZS[i][0] - ZS[j][0], ZS[i][2] - ZS[j][2]) * 1.1) for i in range(len(ZS)) for j in range(i + 1, len(ZS))]
         for it in range(3):
@@ -615,7 +627,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         bundles(zs)
         dress(zs)
         for si, sv in enumerate(ZS):           # explorers from under every stone, away from its bands
-            for i in range(jround(12 * dens)):
+            for i in range(jround(20 * dens)):
                 tries = 0
                 while True:
                     ang = r() * 6.283
@@ -625,7 +637,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 out = [math.cos(ang), 0, math.sin(ang)]
                 dr = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85])
                 st.update(gC=rz(), gK=0)
-                walk([sv[0] + out[0] * .04, VH - .01, sv[2] + out[2] * .04], dr, norm(cross(dr, [0, 1, 0])), .6 + r() * 1.2, dS[si], .55,
+                walk([sv[0] + out[0] * .04, VH - .01, sv[2] + out[2] * .04], dr, norm(cross(dr, [0, 1, 0])), .9 + r() * 1.6, dS[si], .6,
                      dict(jit=.025, flow=.09, grav=0, fork=.03, maxGen=3, step=.012, lvl=.08 + r() * .8, lvlK=.15, trunk=1))
         if under > 0:
             hang(zs)
