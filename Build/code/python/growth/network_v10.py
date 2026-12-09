@@ -14,7 +14,7 @@ Every segment has two vertices; per vertex:
 Plus pairD (network distance per stone pair, PAIRS order) and KS (stone positions).
 The interaction zone (study step 8, 9 Dec: three zone stones, bands to the canvas's docks) has the same
 arrays in net['zone'] (P D W R G DA segs ZS), saved Z-prefixed (ZP ZD ZW ZR ZG ZDA ZS); also identical to
-the study (checked seed 7: 188,049 zone segments, max difference 0).
+the study (checked seed 7: 178,102 zone segments, max difference 0).
 
   python3 network_v10.py                       # PoC venue, seed 7, the study's defaults
   python3 network_v10.py --seed 7 --under 1 --out code/data/networks/v10/poc_seed7.npz
@@ -208,7 +208,9 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         return t * t * (3 - 2 * t)
 
     def fd(s, i):                         # edge reaches (step 7) fade out toward the canvas border
-        return s['fade'] * (1 - sstep(.72, 1, s['arc'][i] / s['L'])) if s.get('fade') else 1   # lighter than a band
+        if s.get('fade'):
+            return s['fade'] * (1 - sstep(.72, 1, s['arc'][i] / s['L']))   # lighter than a band
+        return 1 - sstep(s['zf'], 1, s['arc'][i] / s['L']) if s.get('zf') else 1   # zone routes fade toward the canvas edge
 
     # 3. each strand: a slim braided bundle
     def bundles(lst):
@@ -509,7 +511,73 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 s['u'] = [min(1, uOf(x, sL)) for x in arc]
                 zs.append(s)
 
-        # each dock hangs off the nearest stone (by x), reached through 1-2 knots
+        # each dock hangs off the nearest stone (by x), reached through 1-2 knots; every strand runs the whole
+        # way stone -> knot -> dock (bundled trunk, soft waist at the knot, no loose ends), fading out over its
+        # last 30 cm toward the canvas edge (zf)
+        def route(A, K, dk, m):
+            B0 = dk['p']
+            L1 = math.hypot(K[0] - A[0], K[2] - A[2])
+            L2 = math.hypot(B0[0] - K[0], B0[2] - K[2])
+            LT = L1 + L2
+            Tk = L1 / LT
+            d1 = norm([K[0] - A[0], 0, K[2] - A[2]])
+            d2 = norm([B0[0] - K[0], 0, B0[2] - K[2]])
+            bow = (r() - .5) * .3 * LT
+            ofs = r() * 50
+            for j in range(m):
+                Kj = [K[0] + (r() - .5) * .16, K[2] + (r() - .5) * .16]
+                Bj = [B0[0] + (r() - .5) * .4, B0[1], B0[2]]
+                lane = ((j + .5) / m - .5) * 2 * (.18 + .12 * r()) * L1 * .5
+                h = .04 + math.pow(r(), 1.5) * .8
+                q = 1 + r() * .6
+                kq = 2 + r() * 3
+                pq = r() * 6.283
+                o2 = r() * 50
+                und = (.05 + r() * .15) * min(1, LT)
+                ku = 1 + r() * 1.5
+                pu = r() * 6.283
+                vlane = (r() - .5) * .25 * min(1, LT)
+                n = math.ceil(LT * 1.3 / .012)
+                pts = []
+                for i in range(n + 1):
+                    t = i / n
+                    sn = math.pow(math.sin(math.pi * t), .8)
+                    w = sstep(Tk - .1, Tk + .1, t)
+                    if t < Tk:
+                        bx = A[0] + (Kj[0] - A[0]) * t / Tk
+                        bz = A[2] + (Kj[1] - A[2]) * t / Tk
+                    else:
+                        bx = Kj[0] + (Bj[0] - Kj[0]) * (t - Tk) / (1 - Tk)
+                        bz = Kj[1] + (Bj[2] - Kj[1]) * (t - Tk) / (1 - Tk)
+                    side = norm([-(d1[2] + (d2[2] - d1[2]) * w), 0, d1[0] + (d2[0] - d1[0]) * w])
+                    env = (.35 + .65 * sn if t > .5 else sn) * (.35 + .65 * sstep(0, .12, abs(t - Tk)))
+                    merge = .5 + .5 * math.sin(t * kq * math.pi + pq)
+                    lat = bow * 4 * t * (1 - t) + lane * env * (.35 + .65 * merge)
+                    base = A[1] + (Bj[1] - A[1]) * sstep(.3, 1, t)
+                    y = base - (base - min(h, base)) * math.pow(math.sin(math.pi * t), q) + (und * math.sin(2 * math.pi * t * ku + pu) + vlane * (.35 + .65 * merge)) * env
+                    p = [bx + side[0] * lat, y, bz + side[2] * lat]
+                    nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs)
+                    p = add(p, mul(nz, .07 * env))
+                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(Z1, max(CD / 2 - .06, p[2]))]
+                    pts.append(p)
+                arc = [0.0]
+                for i in range(1, len(pts)):
+                    arc.append(arc[i - 1] + vlen(sub(pts[i], pts[i - 1])))
+                sL = arc[-1]
+                s = dict(pts=pts, arc=arc, L=sL, zf=max(0, 1 - .3 / sL))
+                s['d'] = [[v + sL - x for v in dk['d']] for x in arc]
+                s['T'] = [norm(sub(pts[min(n, i + 1)], pts[max(0, i - 1)])) for i in range(len(pts))]
+                F = []
+                for T in s['T']:
+                    Nn = cross(T, [0, 1, 0])
+                    Nn = [1, 0, 0] if vlen(Nn) < 1e-3 else norm(Nn)
+                    F.append((Nn, cross(T, Nn)))
+                s['F'] = F
+                s['gc'] = rz()
+                s['u'] = [x / sL for x in arc]
+                zs.append(s)
+            return LT
+
         sd = [[] for _ in ZS]
         for dk in docks:
             sd[min(range(len(ZS)), key=lambda i: abs(ZS[i][0] - dk['p'][0]))].append(dk)
@@ -525,18 +593,9 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 cx = sum(dk['p'][0] for dk in grp) / len(grp)
                 f = .4 + r() * .2
                 kn = [sv[0] + (cx - sv[0]) * f + (r() - .5) * .3, .45 + r() * .35, sv[2] + (CD / 2 - sv[2]) * f + (r() - .5) * .25]
-                L1 = math.hypot(kn[0] - sv[0], kn[2] - sv[2])
-                dKn, LM = [1e3] * 4, 0
                 for dk in grp:
-                    L2 = math.hypot(dk['p'][0] - kn[0], dk['p'][2] - kn[2])
-                    LM = max(LM, L2)
-                    dKn = [min(v, dk['d'][k] + L2 * 1.1) for k, v in enumerate(dKn)]
-                for dk in grp:
-                    band(kn, dk['p'], max(1, jround((1 + r() * 2) * zone)), True, 2,
-                         lambda rem, L, dd=dk['d']: [v + rem for v in dd], lambda x, L, L1=L1, LM=LM: (L1 + x) / (L1 + LM))
-                band(sv, kn, max(1, jround((4 + r() * 3) * zone)), False, True,
-                     lambda rem, L, dd=dKn: [v + rem for v in dd], lambda x, L, L1=L1, LM=LM: x / (L1 + LM))
-                dS[si] = [min(v, dKn[k] + L1 * 1.1) for k, v in enumerate(dS[si])]
+                    LT = route(sv, kn, dk, max(1, jround((2 + r() * 2) * zone)))
+                    dS[si] = [min(v, dk['d'][k] + LT * 1.1) for k, v in enumerate(dS[si])]
                 aways[si].append(math.atan2(kn[2] - sv[2], kn[0] - sv[0]))
         # bands between the zone stones, growing from both stones
         pr = [(i, j, math.hypot(ZS[i][0] - ZS[j][0], ZS[i][2] - ZS[j][2]) * 1.1) for i in range(len(ZS)) for j in range(i + 1, len(ZS))]

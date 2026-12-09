@@ -812,3 +812,9 @@
   - **Lights:** 21 lights with a reach per light (the study's `uLK`); zone stones 18–20; visitors 14–17 now follow the study's zone visitors (a breathing light at the feet, by tracking id) instead of the old "light low in front of the canvas".
   - **Output:** `op.Output` Tracked Area Source picks v10 zone (default) or render_feet; only the selected renderer renders.
   - **Checked:** lit view matches the study; stub walkers light their patches; 60 fps with both renders on the dev laptop (zone ~1.2 ms GPU).
+- **Zone: no loose ends (9 Dec, Halim: "there are branches that connect to nowhere or halfway cut"):**
+  - **Causes:**
+    - The trunk (stone → knot) and the branches (knot → dock) were separate bands. They ended and began loosely in mid-air around the knot, each on its own growth clock, so a branch could be lit while its trunk was not.
+    - The zone strands ended at full strength on the canvas edge, so in the zone's own image they looked cut off at the top.
+  - **Fix (study + `network_v10.py`, identical):** every strand is one route, stone → knot → dock, like the canvas strands run stone to stone. The routes of a knot bundle into a trunk, pull in to a soft waist at the knot (env × .35 there) and part toward their docks. 2–3 routes per dock, one clock per route, growing from the stone. The last 30 cm fade out toward the canvas edge (`zf` in `fd`), as the canvas's edge reaches do. Bands between the zone stones are unchanged.
+  - About 178k zone segments for seed 7 (130k in TD at Bottom branches .5). Canvas unchanged.
