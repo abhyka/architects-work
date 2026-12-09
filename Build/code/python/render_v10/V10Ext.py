@@ -52,7 +52,10 @@ def _gen():
 
 
 def ease(v, t, rate, dt):
-    return v + (t - v) * (1 - math.exp(-dt * rate))
+    v = v + (t - v) * (1 - math.exp(-dt * rate))
+    # snap when close: an hour of idle easing otherwise decays into denormals (~1e-322), which the
+    # Script CHOPs hand to the shader as NaN, and the shader's NaN guard then drops every line (9 Dec)
+    return t if abs(v - t) < 1e-9 else v
 
 
 def lerp3(a, b, t):
@@ -284,7 +287,7 @@ class V10Ext:
         for k in range(4):
             self.hold[k] = ease(self.hold[k], 1 if self.held[k] else 0, 2.4 if self.held[k] else .3, dt)
             self.age[k] += dt
-            self.flash[k] *= math.exp(-dt * 1.2)
+            self.flash[k] = self.flash[k] * math.exp(-dt * 1.2) if self.flash[k] > 1e-9 else 0.0
         for i, (a, b) in enumerate(PAIRS):
             if self.held[a] and self.held[b]:
                 was = self.pairG[i]
@@ -296,7 +299,7 @@ class V10Ext:
                 self.pairS[i] = ease(self.pairS[i], 0, .25, dt)
                 if self.pairS[i] < .01:
                     self.pairG[i] = 0.0
-            self.pairF[i] *= math.exp(-dt * .7)
+            self.pairF[i] = self.pairF[i] * math.exp(-dt * .7) if self.pairF[i] > 1e-9 else 0.0
         for r in self.rips:
             r['age'] += dt
         self.rips = [r for r in self.rips if r['age'] < 6]

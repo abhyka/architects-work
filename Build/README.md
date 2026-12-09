@@ -45,7 +45,7 @@ Every setting you need during setup and the show lives on one COMP. The values a
 
 | Page | What's on it |
 |---|---|
-| **Main canvas v10** | Look (darkness, glow, exposure, line width, colour per keystone), growth, touch and ripples, view (projector top view or orbit). Network (seed, connections, hyphae, bottom branches, edge reach, zone network), then **Bake** for a new network (~4 s). |
+| **Main canvas v10** | Look (darkness, glow, exposure, line width, colour per keystone), growth, touch and ripples, view (projector top view or orbit). Network (seed, connections, hyphae, bottom branches, edge reach, zone network), then **Bake** for a new network (~4 s); **Place Keystones** opens the drag editor for the stone positions. |
 | **Interaction zone** | Zone render on/off, zone colour, visitor light, its reach and breathing speed |
 | **Projectors** | Edge fades, **Join Seam**, both projector windows (Display, Open, Close, Alignment Grid). For the angled projector: **Corner Pin** and its four corners, flips, brightness and a white fix. |
 | **Inputs** | Dummy Run, tracking source and Kinect background, **Kinect calibration**, keystone inputs (keyboard, USB serial ports, OSC) |
@@ -70,6 +70,10 @@ Every setting you need during setup and the show lives on one COMP. The values a
    - Inputs → **Serial (USB)** on, and pick the boards' ports.
    - Each board says which stone it is, so the port order doesn't matter.
    - Check `touch/null_out_touch` while touching a stone.
+4. **Keystone positions** (where the stones hang over the canvas):
+   - Main canvas v10 → **Place Keystones** opens a top view of the canvas, to scale (top = back wall, bottom = the visitors).
+   - Drag a stone to where it really hangs. They stay 0.3 m inside the edge and 0.6 m apart.
+   - On release the positions are written to `config/venue_poc.json` and a new network is baked around them (~4 s, TD pauses).
 
 ## How it works
 
