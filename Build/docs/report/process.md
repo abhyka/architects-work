@@ -1,0 +1,321 @@
+# Organic Connections: how we made it
+
+*Draft chapter for the final report. Halim (technology) and Irina (materials and visual), DEVINE bachelor thesis, for ARCHITECT@WORK Kortrijk 2027. Written 9 December 2026, at the end of the proof-of-concept phase. Images are in `img/`, numbered in the order they appear.*
+
+---
+
+## 1. In short
+
+Organic Connections is a living network projected onto the floor of Kortrijk Xpo. It looks like mycelium hanging in the dark under a set of stones. When a visitor touches a stone (a **keystone**), its threads light up, a soft ripple runs through the network and the threads reach toward the other stones. When two people hold two stones at the same time, the stones connect. Walking through the interaction zone in front of the canvas brings a light that follows your feet. When everyone leaves, the network slowly settles back to rest.
+
+It took us about five weeks, from the first TouchDesigner sketches on 2 November to a working proof of concept on 9 December. In that time we built and rejected **ten visual directions** before arriving at the final one, *v10 · hanging mycelium*. In the same period we built the full interaction loop, with real touch stones, a depth camera and two projectors. This chapter tells that story: what we tried, what each attempt taught us, why we chose what we chose, and how the final system works.
+
+---
+
+## 2. The brief
+
+ARCHITECT@WORK is a trade fair for architects and interior designers. Our client, Isabeau, asked for an installation for Hall 4 and Hall 5 (29–30 April 2027) that shows *connection*: between people, between materials, between the visitor and the space.
+
+We chose a **branching network** as the central image, inspired by mycelium: the underground fungal network that connects trees and shares resources between them. A network that grows, splits, turns and connects is a direct picture of the theme, and it gives the visitor a clear role: your presence and your touch make it grow.
+
+**Three budget versions** shaped the design from the start:
+
+| Version | Hall 4 | Inputs |
+|---|---|---|
+| Barebones | a vertical canvas, up to 7 × 3 m | touch on the canvas |
+| Baseline | a 7 × 7 m floor canvas with keystones and hanging stones, a 3 × 7 m tracked area, an LED corridor | overhead tracking + keystone touch |
+| Best case | the same experience as Baseline, with better materials and hardware | same |
+
+Because we didn't know which version would be funded, we made one rule early: **the core of the artwork must not care which version it runs in.** Inputs (touch, tracking) and outputs (projectors, LEDs) are swappable modules around one shared core. Everything after this follows from that rule.
+
+**The goal of this phase** was a *proof of concept*, not the show build. It had to:
+
+1. run the full experience loop (idle → approaching → interacting → network → leaving) with simulated input;
+2. accept real input: at least one touch stone and the tracking camera;
+3. output a projector-ready image;
+4. be easy to demo and record.
+
+For the proof of concept we scaled the venue down to what we could set up in a room: a **4 × 2.5 m main canvas** projected from above (16:10, the projector's own aspect ratio), four keystones hanging over it, and a **4 × 3 m interaction zone** in front of it with its own angled projector and a Kinect depth camera.
+
+---
+
+## 3. The experience we designed
+
+The installation runs through five **states**:
+
+| State | What happens |
+|---|---|
+| **Idle** | Nobody there. The network breathes: a few soft lights drift slowly through it and reveal parts of it, then let it fall back into the dark. |
+| **Approaching** | Someone enters the interaction zone. A light follows their feet, and the threads of the zone light up around them. |
+| **Interacting** | Someone touches a keystone. The stone's threads swell with light, a ripple runs out through the network, and its threads grow halfway toward every other stone. |
+| **Network** | Two or more stones are held at the same time. The threads between them grow from both stones until they meet, flash and pulse between them. |
+| **Leaving** | People walk away. The network releases slowly and returns to idle. |
+
+The emotion we aimed for, decided on 7 December, is **calm**: "even at its highest moments calm, with enough movement that it reads alive". That one word ended up steering most of the late decisions (Section 4.7).
+
+---
+
+## 4. The process, milestone by milestone
+
+### 4.1 Early November: first sketches (MVP)
+
+We started with quick TouchDesigner sketches to find out what "a living network" could look like at all: a *physarum* (slime mould) simulation over the 7 × 3 m canvas, 3D growth studies, and a mycelium render with ASCII and frosted-glass variations.
+
+![Physarum simulation on the 7 × 3 m canvas](img/01_mvp_physarum.jpg)
+![Early mycelium render](img/02_mvp_mycelium_render.jpg)
+
+**What we learned:** simulations like physarum look organic, but they are hard to direct. You can't tell them "grow from this stone to that one". We needed a network we could *steer* with touch.
+
+### 4.2 19 November: searching for the growth algorithm
+
+In one intensive day we tried every family of growth we could think of, in TouchDesigner:
+
+- **A particle flow field** driven by a growth skeleton (particles drift along the branches like dust in a current).
+- **Reaction-diffusion** (the labyrinth patterns of animal skins and corals, after a teamLab-like reference). It matched the reference closely, but we decided to use its *movement* as a reference only: a dense core that keeps reaching out to the edges and pulling back.
+- **Two growth algorithms side by side:** *hyphal tips* (wandering tips, like real fungal hyphae) and *space colonization* (branches grow toward scattered "food" points, used for trees and leaf veins).
+- **A fluid background** with the network cutting through it.
+- **Four stones connected by feathery veins**, our first test with keystones.
+- **"The network grows into you":** a webcam image as food, so the network fills a visitor's silhouette.
+
+![Top: hyphal tips. Bottom: space colonization. At 20, 40 and 60 s](img/03_growth_hyphae_vs_colonization.jpg)
+![Four keystones connected by feathery veins (space colonization with placed food)](img/04_keystones_feathery_veins.jpg)
+![Offline test: the network fills a walking silhouette and dissolves after it leaves](img/05_webcam_network_grows_into_you.jpg)
+
+**Decision:** focus on **space colonization**. It gave a clear tree-like hierarchy (trunks thinning into branches) and it can be *aimed*: put food between two stones and the network grows between them. We saved a snapshot of everything else in git and removed it from the project.
+
+### 4.3 23–26 November: functionality first
+
+Before polishing any look, we built the **whole interaction loop with placeholders**. Each feature from the A@W feature list (F1–F6) became one component in TouchDesigner with a fixed data format between them:
+
+- **config:** the venue as a file (canvas size, keystone positions, tracked area), so the same project runs on any floor plan;
+- **tracking (F1):** people as positions in metres, from simulated walkers, the mouse, the keyboard, a webcam or the **Kinect depth camera**;
+- **feet (F2):** a visual at each visitor's feet;
+- **touch (F3):** keystone touches from the keyboard, random tests, OSC over the network or **USB**;
+- **network (F4):** the rules for which stones grow toward each other;
+- **leds (F5):** an LED corridor over Art-Net (later dropped from the proof of concept);
+- **loop (F6):** the projected image;
+- **state:** idle / approaching / interacting / network / leaving, derived from all of the above.
+
+The **first real keystone** worked on 26 November: an ESP32-S3 microcontroller with a foil pad as a capacitive touch sensor and an LED strip. It sent its touches over USB to TouchDesigner, which switched to *interacting*. The Kinect tracked a person at the desk on 24 November.
+
+The touch rules were set here and never changed:
+- **one stone touched** → it reaches **halfway** toward every other stone;
+- **two or more stones touched** → the network forms **between** them;
+- **released** → the growth shrinks back.
+
+**Why this order:** visuals change quickly, but the plumbing (inputs, states, outputs) is the part that fails at a fair. With everything stubbed and swappable, every later visual could drop into a working installation.
+
+### 4.4 25 November: a network that is baked, not simulated
+
+Halim built a browser study (`volumetric-mycelium.html`) with a new idea: **generate the whole network in advance** (nodes, curved links with loops, feathery side branches, seed heads, a birth time on every point), then on the GPU only decide *how much of it is visible and lit*. Growing becomes playback, so it is smooth, cheap and fully directable. The keystones are fixed hubs of the baked network, read from the venue file.
+
+We ported the generator to Python (identical to the browser, seed for seed) and built two renderers on the same baked network: **v2 · Network** (lines and flower-like nodes) and **v4 · Growing field** (the same network as particle dust). At the visitors' feet, a **ring of mycelium** grew around each person and sent a branch toward the canvas.
+
+![v2: the baked network in TouchDesigner, matching the browser study](img/06_v2_baked_network.jpg)
+![Interaction zone test: mycelium rings follow two tracked visitors](img/07_feet_rings.jpg)
+
+**What stayed from here to the end:** generate outside the frame loop, store the network as data textures, draw it with one shader, and drive only the *state* live. v10 still works exactly like this.
+
+### 4.5 25–27 November: particle fields and sculptures (rejected)
+
+We pushed the particle version far, after references by Refik Anadol: millions of particles flowing around the network (**v4 calm**), the network carved out as black corridors in a flow, and finally **v5**, the mycelium as a solid, lit sculpture of 1.6 million particles.
+
+![v4: particles drifting in currents around the mycelium](img/08_v4_growing_field.jpg)
+![v4 corridors: the network as dark channels through a flow](img/09_v4_corridors.jpg)
+![v5: the mycelium as a particle sculpture](img/10_v5_particle_sculpture.jpg)
+
+**Why we stopped:** they were impressive, but the network itself (the thing visitors are supposed to grow and connect) dissolved into smoke and fur. The interaction became hard to read, and the look drifted away from the brief's black background with white branches.
+
+### 4.6 28 November – 4 December: v9 · Adaptive network (chosen, then replaced)
+
+With Irina we chose **v9**: a line network on the floor where links **strengthen with use** (more strands, more branches), **fade when unused**, live a few seconds and **die back from root to tip**, so the network never stops turning over. Blue signal waves (our one accent colour) travel along the links when a stone is touched.
+
+We ported it step by step (plan with phases P0–P8): loading the network, drawing it at 60 fps, the adaptive state, signals and touch, look variants, regrowing a new network every few minutes, and a performance check.
+
+![v9 fully grown, look matched to the browser study](img/11_v9_fully_grown.jpg)
+![v9 running: sparse, adaptive, always changing](img/12_v9_adaptive_running.jpg)
+![v9: touching K1 floods the network with a blue signal](img/13_v9_touch_flood_K1.jpg)
+![v9 look variants (A study, B fine, C veins first, D bold glow); we picked C](img/14_v9_look_variants.jpg)
+
+In the same period the installation became real hardware:
+- **one ESP32 board per keystone**, each telling TouchDesigner which stone it is;
+- **two projectors and two Macs:** Mac A projects the main canvas from overhead and reads the keystones. Mac B drives the angled interaction-zone projector (with corner-pin mapping) and the Kinect;
+- **Kinect calibration** with four corners (later automatic: you stand on a marker as it moves), so a tracked person's light lands under their feet;
+- a **Dummy Run** switch that plays a whole visit (people arriving, touching, leaving) with no hardware, for demos and testing.
+
+**Why we replaced it (7 December):** v9 *worked*, but touching a stone didn't carry enough **weight**. The fast turnover (links lived only about a second before dying back) made the network feel busy rather than meaningful, and a touch was one flicker among many.
+
+### 4.7 7 December: v10, a hanging mycelium revealed by light (browser study)
+
+We kept two things (the mycelium-network idea and black and white) and allowed everything else to change. Again we worked in the browser first (`mycelium-3d.html`, three.js), because there an idea takes minutes instead of hours.
+
+The new idea: a **semi-realistic 3D mycelium**, fully formed, kept in the dark and **revealed by slowly breathing lights**. A touch is then not a new thing appearing but *light flowing into what was already there*. The study went through several passes in one day, each driven by one piece of feedback:
+
+| Pass | Feedback | Change |
+|---|---|---|
+| 1 | first try | a network between the stones on the floor, revealed by breathing lights |
+| 2 | "too sparse, too stringy, top view too flat"; "the stones hang from the ceiling"; **"the emotion is calm"** | the network **hangs** under the stones in a 0.95 m volume; braided cords; a softer touch (a swell, not a flash); a slight draft sway; a slowly drifting camera to show depth from above |
+| 3 | "kind of creepy for our audience; remove the spider-like webbing" | the webbing, sagging cords and tufts are gone. Every pair of stones is joined by a **band of strands** that parts and merges like a river delta |
+| 4 | "use the whole volume for better depth" | strands rise and fall through the whole height instead of dropping to one level |
+
+![Pass 1: the network on the floor, between the stones (orbit view)](img/15_v10_pass1_floor.jpg)
+![Pass 2: hanging under the stones](img/16_v10_pass2_hanging.jpg)
+![Pass 3: bands of strands between every pair of stones; the webbing is gone](img/17_v10_pass3_bands.jpg)
+![Pass 4: strands use the whole volume](img/18_v10_whole_volume.jpg)
+![The same network from the projector's point of view (top)](img/19_v10_top_view.jpg)
+
+We also tried and set aside several drawing styles (dashes, a vector-field plot, flowing particles, pixels). Colour came back carefully: optional, one soft colour per keystone that fades to white with distance. The client's feedback was that colour is good, **"not disco"**, so we made it softer and slower.
+
+![Touching K1: light swells into its threads and a ripple runs out](img/20_v10_touch_ripple_K1.jpg)
+![K1 and K4 held together: the band between them grows from both sides and lights up](img/21_v10_two_stones_K1_K4.jpg)
+![Optional colour per keystone](img/22_v10_colour_per_keystone.jpg)
+
+**Decision:** v10 replaces v9 as the show visual. It answers the problem of weight. The network is always there, so each touch visibly *changes* it, and the calm pacing gives every touch time to be seen.
+
+### 4.8 8–9 December: v10 in TouchDesigner, one network across two projections
+
+We ported v10 the same way as v9, keeping the network **identical to the browser study down to the last value** (checked after every change). That way the study stays the place to design and TouchDesigner the place to perform.
+
+Then we designed the **interaction zone** as part of the same network rather than a separate effect. Three stones in the zone send routes toward the canvas. Every route runs from a stone through a knot to a point on the canvas's edge, and the canvas sends side branches out to meet them (*edge reach*). Where the two projections meet on the floor, the threads cross the seam at a low height, so both projectors agree on where they are. The edge fade is switched off on that shared edge (*Join Seam*), so **canvas and zone read as one continuous network**. Visitor lights breathe in the zone and follow the tracked feet.
+
+![Edge reach: before (left) and after (right), side branches run out to the border](img/23_v10_edge_reach_before_after.jpg)
+![The final result: the main canvas (top) and the interaction zone (bottom) meeting on the floor](img/24_final_canvas_and_zone.jpg)
+
+We finished the phase with a clean-up: the older renderers (v9, the feet projection, the growth core) were removed from the working file (they stay in git), and debug code was removed (one debug preview alone cost 4 ms of CPU per frame). We added a README, annotations and a control panel. The last addition was a **keystone editor**: drag the stones on a to-scale top view, and the network is rebuilt around their new positions in about four seconds, so the installation adapts to where the stones really hang.
+
+![Keystone editor: drag a stone, release, and a new network is grown around it](img/25_keystone_editor.jpg)
+
+---
+
+## 5. Key decisions
+
+| Decision | Why | What we rejected |
+|---|---|---|
+| One core, swappable inputs and outputs | the budget version was unknown; the core shouldn't care | a separate build per version |
+| Functionality before visuals | the plumbing is what fails at a fair; every later look drops into a working loop | polishing a look first |
+| Bake the network, animate only light and state | smooth, directable, cheap at 60 fps; the network can be checked before the show | live simulation (physarum, live space colonization), which is hard to direct and can drift into mush or go blank |
+| Browser study first, then TouchDesigner | ideas in minutes instead of hours; the study stays the reference | designing directly in TouchDesigner |
+| Generator identical to the study | what we approve in the browser is exactly what is projected | "close enough" ports |
+| Black and white, at most a soft colour per stone | the brief's visual language; the client said "not disco" | multicolour, fluid backgrounds |
+| Calm as the target emotion | the network should invite touch, not overwhelm; it gives touches weight | fast, busy turnover (v9) |
+| Hanging network under the stones | matches the physical installation (stones hang from above) and gives depth | a flat floor network |
+| Canvas and zone as one network | visitors should feel they walk *into* the same organism | a separate effect at people's feet (rings, streaming branches) |
+| Touch over USB for the proof of concept | reliable at the desk; Wi-Fi/OSC is kept for the venue | Wi-Fi first |
+| TouchDesigner nodes first, code only where needed | easier to read and change for the team; code only where nodes can't (the network generator, the line shader, the touch rules) | writing everything in code |
+
+---
+
+## 6. How it works now
+
+### 6.1 The physical setup (proof of concept)
+
+- **Main canvas:** 4 × 2.5 m of floor, projected straight down by projector 1 (1280 × 800). Four keystones (K1–K4) hang above it at their positions from the venue file.
+- **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2 from an angle (corner-pin mapped). A Kinect depth camera tracks people there.
+- **Keystones:** each stone has an ESP32-S3 board with a capacitive pad. A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
+- **Computers:** Mac A runs the main canvas and the keystones; Mac B runs the zone and the Kinect.
+
+### 6.2 The software
+
+Everything runs in one TouchDesigner project (`polishing.toe`), made of components with fixed data formats between them:
+
+```
+inputs                      logic                     visuals                       outputs
+tracking  (people)   ──┐    state   (idle → ...)  ─┐   render_v10                    output
+touch     (keystones) ─┼──▶ network (connections) ─┼─▶  main canvas  → loop ───────▶ main canvas projector
+config    (venue)    ──┘                            └─▶  zone         ─────────────▶ interaction zone projector
+```
+
+- **config** reads the venue file: canvas size, keystone positions and sizes, tracked area.
+- **tracking** turns the Kinect (or simulated walkers, the mouse or keys) into people with a position in metres.
+- **touch** turns the boards (or keys, or random test touches) into "stone K1 is held".
+- **network** applies the touch rules: which stones reach toward which.
+- **state** decides the mood: idle, approaching, interacting, network or leaving.
+- **render_v10** draws the mycelium (below).
+- **output** makes one image per projector, with an edge fade, the mapping, and a combined test view.
+- **controls** is a single control panel for everything: look, network, projectors, inputs, calibration, Dummy Run.
+
+### 6.3 The network
+
+The network is **generated once** from the venue file (this is "Bake"):
+- for every pair of stones, a band of 7 strands leaves from under one stone, sinks into the volume, flows across and rises to the other stone. The strands part and merge along the way;
+- vein-like side branches fan out from the strands, and root-like explorers reach toward the edges;
+- the zone stones' routes and the canvas's edge branches meet at the seam.
+
+That is about 210,000 thread segments for the canvas and about 210,000 for the zone. Every point stores its height and its **network distance** to each keystone, which the touch effects use. The result is saved as a file and loaded as data textures.
+
+### 6.4 Drawing and light
+
+- Every thread segment is drawn as a thin quad by one shader. Nothing is drawn brightly by default: the network sits in near-darkness and is **revealed by light**.
+- **Idle:** ten soft lights drift slowly through the volume and breathe (about a 7-second cycle). Lower threads are dimmer, so depth reads even from straight above. The threads sway slightly as in a draft, and the camera drifts very slowly.
+- **Touch:** the stone's light swells; a ripple runs outward along the network distance; its threads grow toward the other stones.
+- **Two stones held:** the band between them grows from both ends until the fronts meet, flashes, then pulses gently both ways.
+- **Visitors in the zone:** each brings a breathing light that follows their feet and lights the zone's threads around them.
+- **Glow** is built from TouchDesigner nodes, after the study's bloom.
+
+### 6.5 Performance
+
+Both projections render at **60 fps** on the development laptop (about 11 ms per frame; the zone render about 2 ms on the GPU). The project is built within the TouchDesigner Non-Commercial limit of 1280 pixels and assumes no final resolution.
+
+### 6.6 Setting it up in a room
+
+1. Open both projector windows. Map the angled projector with the corner pin and an alignment grid.
+2. Capture the empty room for the Kinect, then calibrate by standing on four corner markers (or use Auto Calibrate).
+3. Plug in the keystone boards. Each board reports its own stone, so the port order doesn't matter.
+4. Drag the keystones in the editor to where they really hang. The network is rebuilt around them.
+
+---
+
+## 7. Status and what is still open
+
+**Working in the proof of concept:**
+- the full loop (idle → approaching → interacting → network → leaving), with simulated and real input;
+- keystones over USB, tested with real boards;
+- Kinect tracking, tested at the desk;
+- both projector outputs with mapping;
+- 60 fps on the development laptop.
+
+**Still to test or decide:**
+- the full setup in one room: both projectors, the Kinect and all four stones together, with visitors who don't know the system;
+- the keystone material and coating (Irina's tests: foam versus 3D print) and how touch reads through it;
+- the show PC's performance, at the final resolution;
+- how Hall 4 and Hall 5 stay in sync;
+- the TouchDesigner licence (pending with Derivative);
+- the LED corridor and Wi-Fi keystones, for the Baseline / Best case versions.
+
+---
+
+## 8. What we learned
+
+- **Make it work before making it pretty.** Building every input and output as a stub first meant that each of the ten visual directions could be tested in the real loop on the day it was made.
+- **Prototype where it is fast.** The browser studies let us try four passes of v10 in one day. TouchDesigner then only had to perform a design we had already approved.
+- **A beautiful image is not yet an interaction.** v4 and v5 were the most spectacular directions, and we dropped them because the visitor's effect was no longer readable. v9 was readable but too busy. v10 works because the network is always there and touch *changes* it.
+- **One word can steer a design.** Choosing "calm" settled many small questions (speed of the ripple, length of the release, how bright a touch gets, whether colour is allowed).
+- **Small details make it feel like one organism**, like a thread crossing the seam between two projectors at the right height.
+
+---
+
+## Image list
+
+| # | Image | Date |
+|---|---|---|
+| 01 | Physarum simulation, MVP | early Nov |
+| 02 | Mycelium render, MVP | early Nov |
+| 03 | Hyphal tips vs space colonization | 19 Nov |
+| 04 | Four keystones, feathery veins | 19 Nov |
+| 05 | The network grows into a silhouette (offline test) | 19 Nov |
+| 06 | v2 baked network in TouchDesigner | 25 Nov |
+| 07 | Mycelium rings following visitors | 25 Nov |
+| 08 | v4 growing field (calm) | 26 Nov |
+| 09 | v4 corridors | 25 Nov |
+| 10 | v5 particle sculpture | 26 Nov |
+| 11 | v9 fully grown | 28 Nov |
+| 12 | v9 adaptive, running | 28 Nov |
+| 13 | v9 touch flood from K1 | 29 Nov |
+| 14 | v9 look variants | 29 Nov |
+| 15–19 | v10 study passes 1–4 and the top view | 7 Dec |
+| 20–22 | v10 touch, two stones held, colour per keystone | 7 Dec |
+| 23 | Edge reach, before and after | 8 Dec |
+| 24 | Final canvas and interaction zone | 9 Dec |
+| 25 | Keystone editor | 9 Dec |
+
+*Still to add: photos of the keystones and the room setup (Irina's materials, the boards, the projectors).*
