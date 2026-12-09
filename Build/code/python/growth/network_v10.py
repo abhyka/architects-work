@@ -14,7 +14,7 @@ Every segment has two vertices; per vertex:
 Plus pairD (network distance per stone pair, PAIRS order) and KS (stone positions).
 The interaction zone (study step 8, 9 Dec: three zone stones, bands to the canvas's docks) has the same
 arrays in net['zone'] (P D W R G DA segs ZS), saved Z-prefixed (ZP ZD ZW ZR ZG ZDA ZS); also identical to
-the study (checked seed 7: 178,102 zone segments, max difference 0).
+the study (checked seed 7: canvas 298,394 + zone 178,297 segments, max difference 0).
 
   python3 network_v10.py                       # PoC venue, seed 7, the study's defaults
   python3 network_v10.py --seed 7 --under 1 --out code/data/networks/v10/poc_seed7.npz
@@ -208,9 +208,9 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         return t * t * (3 - 2 * t)
 
     def fd(s, i):                         # edge reaches (step 7) fade out toward the canvas border
-        if s.get('fade'):
-            return s['fade'] * (1 - sstep(.72, 1, s['arc'][i] / s['L']))   # lighter than a band
-        return 1 - sstep(s['zf'], 1, s['arc'][i] / s['L']) if s.get('zf') else 1   # zone routes fade toward the canvas edge
+        if s.get('fade'):                 # lighter than a band; the front ones (open) carry on into the zone
+            return s['fade'] * (1 if s.get('open') else 1 - sstep(.72, 1, s['arc'][i] / s['L']))
+        return .7 + .3 * (1 - sstep(s['zf'], 1, s['arc'][i] / s['L'])) if s.get('zf') else 1   # zone routes: the reach's weight at the seam
 
     # 3. each strand: a slim braided bundle
     def bundles(lst):
@@ -230,7 +230,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             for i in range(n):
                 a = s['arc'][i]
                 part = .6 + .8 * (.5 + .5 * math.sin(a * kp + pp))
-                opn = 1 + 1.5 * ((0 if s.get('fade') else math.exp(-a / .05)) + math.exp(-(s['L'] - a) / .05))   # reaches don't flare at their band
+                opn = 1 + 1.5 * ((0 if s.get('fade') else math.exp(-a / .05)) + (0 if s.get('open') or s.get('zf') else math.exp(-(s['L'] - a) / .05)))   # reaches don't flare at their band; no flare at the seam
                 ang = ph + tw * a
                 Nn, Bn = s['F'][i]
                 rq = rad * part * opn
@@ -390,9 +390,11 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             ofs = r() * 50
             hEnd = .06 + math.pow(r(), 1.2) * .75
             m = 1 + math.floor(r() * 2)
+            front = bz > hz - 1e-6           # front border: carries on into the zone - low, calm, no fade (9 Dec)
             for j in range(m):
                 lane = ((j + .5) / m - .5) * 2 * (.08 + .08 * r()) * L0
-                h = min(.9, max(.06, hEnd + (r() - .5) * .2))
+                h0 = min(.9, max(.06, hEnd + (r() - .5) * .2))
+                h = .06 + (h0 - .06) * .1 if front else h0
                 q = 1 + r() * .6
                 o2 = r() * 50
                 und = (.04 + r() * .1) * min(1, L0)
@@ -402,7 +404,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 pts = []
                 for i in range(n + 1):
                     sv = i / n
-                    env = math.pow(math.sin(math.pi * sv * .5), .8)
+                    env = math.pow(math.sin(math.pi * sv * .5), .8) * (1 - .85 * sstep(.6, 1, sv) if front else 1)
                     lat = bow * 4 * sv * (1 - sv) + lane * sv
                     y = A[1] + (h - A[1]) * math.pow(math.sin(math.pi * sv * .5), q) + und * math.sin(2 * math.pi * sv * ku + pu) * env
                     p = [A[0] + (bx - A[0]) * sv + side[0] * lat, y, A[2] + (bz - A[2]) * sv + side[2] * lat]
@@ -413,7 +415,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 arc = [0.0]
                 for i in range(1, len(pts)):
                     arc.append(arc[i - 1] + vlen(sub(pts[i], pts[i - 1])))
-                s = dict(pts=pts, arc=arc, L=arc[-1], fade=.7)
+                s = dict(pts=pts, arc=arc, L=arc[-1], fade=.7, open=front)
                 s['d'] = [[v + x for v in ps['d'][ia]] for x in arc]
                 s['T'] = [norm(sub(pts[min(n, i + 1)], pts[max(0, i - 1)])) for i in range(len(pts))]
                 F = []
@@ -426,9 +428,9 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 s['gc'] = ps['gc']                     # grows on as its band's front passes
                 s['u'] = [min(1, u0 + x / ps['L']) for x in arc]   # at its band's pace
                 reach.append(s)
-            if bz > hz - 1e-6:                 # front border: a dock for the interaction zone (step 8; no random draws)
+            if front:                          # front border: a dock for the interaction zone (step 8; no random draws)
                 s0 = reach[len(reach) - m]
-                docks.append(dict(p=s0['pts'][-1], d=s0['d'][-1]))
+                docks.append(dict(p=s0['pts'][-1], d=s0['d'][-1], ends=[dict(p=q['pts'][-1], d=q['d'][-1]) for q in reach[len(reach) - m:]]))
         bundles(reach)
         dress(reach)
         if under > 0:
@@ -512,8 +514,8 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                 zs.append(s)
 
         # each dock hangs off the nearest stone (by x), reached through 1-2 knots; every strand runs the whole
-        # way stone -> knot -> dock (bundled trunk, soft waist at the knot, no loose ends), fading out over its
-        # last 30 cm toward the canvas edge (zf)
+        # way stone -> knot -> dock (bundled trunk, soft waist at the knot, no loose ends) and lands exactly on the
+        # end of one of the dock's canvas reaches, at the reach's weight (zf: full weight 30 cm in)
         def route(A, K, dk, m):
             B0 = dk['p']
             L1 = math.hypot(K[0] - A[0], K[2] - A[2])
@@ -525,8 +527,10 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             bow = (r() - .5) * .3 * LT
             ofs = r() * 50
             for j in range(m):
+                en = dk['ends'][j % len(dk['ends'])]        # lands on the end of one of the dock's canvas reaches
                 Kj = [K[0] + (r() - .5) * .16, K[2] + (r() - .5) * .16]
-                Bj = [B0[0] + (r() - .5) * .4, B0[1], B0[2]]
+                Bj = en['p']
+                r()
                 lane = ((j + .5) / m - .5) * 2 * (.18 + .12 * r()) * L1 * .5
                 h = .04 + math.pow(r(), 1.5) * .8
                 q = 1 + r() * .6
@@ -550,7 +554,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                         bx = Kj[0] + (Bj[0] - Kj[0]) * (t - Tk) / (1 - Tk)
                         bz = Kj[1] + (Bj[2] - Kj[1]) * (t - Tk) / (1 - Tk)
                     side = norm([-(d1[2] + (d2[2] - d1[2]) * w), 0, d1[0] + (d2[0] - d1[0]) * w])
-                    env = (.35 + .65 * sn if t > .5 else sn) * (.35 + .65 * sstep(0, .12, abs(t - Tk)))
+                    env = ((.35 + .65 * sn) * (1 - sstep(.88, 1, t)) if t > .5 else sn) * (.35 + .65 * sstep(0, .12, abs(t - Tk)))
                     merge = .5 + .5 * math.sin(t * kq * math.pi + pq)
                     lat = bow * 4 * t * (1 - t) + lane * env * (.35 + .65 * merge)
                     base = A[1] + (Bj[1] - A[1]) * sstep(.3, 1, t)
@@ -565,7 +569,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                     arc.append(arc[i - 1] + vlen(sub(pts[i], pts[i - 1])))
                 sL = arc[-1]
                 s = dict(pts=pts, arc=arc, L=sL, zf=max(0, 1 - .3 / sL))
-                s['d'] = [[v + sL - x for v in dk['d']] for x in arc]
+                s['d'] = [[v + sL - x for v in en['d']] for x in arc]
                 s['T'] = [norm(sub(pts[min(n, i + 1)], pts[max(0, i - 1)])) for i in range(len(pts))]
                 F = []
                 for T in s['T']:
