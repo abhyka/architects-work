@@ -7,8 +7,12 @@
 // for this corner's end of the segment. The per-frame state comes from V10Ext through CHOPs on the
 // MAT's Arrays page (one sample = one array element); scalars are packed in uG[] (names below).
 // Left out (options off in the study's defaults): gradient light, coloured flow light (lights are white).
+// The interaction zone (study step 8, 9 Dec) uses the same shader through mat_zone: its segments sit in the
+// same data textures after the canvas's (uZone.x = first one, uZone.z = how many) and uZone.y = 1 turns on
+// the zone tint (each zone stone colours the threads around it, fading out toward the canvas).
 uniform sampler2D sP0, sP1, sD0, sD1, sDA, sG;   // start xyz w0 / end xyz w1 / dist start / dist end / dist at attach / clock u0 u1 2kind+rnd
-uniform vec4 uL[18];         // lights: xyz, intensity (0-9 idle, 10-13 stones, 14-17 visitors)
+uniform vec4 uL[21];         // lights: xyz, intensity (0-9 idle, 10-13 stones, 14-17 visitors, 18-20 zone stones)
+uniform float uLK[21];       // reach per light (x Light reach; visitors reach wider)
 uniform vec4 uRip0[8];       // ripples: origin xyz, age s
 uniform float uRipA[8];      // ripple strength (0 = unused)
 uniform vec4 uStone[4];      // per keystone: held amount, s since touch, ripple amount, growth touch front (m)
@@ -16,6 +20,9 @@ uniform vec3 uKCol[4];       // colour per keystone
 uniform vec4 uPairs[6];      // per pair: route grown 0-1, route strength, network distance, band weight
 uniform vec4 uG[6];          // packed scalars, see the defines
 uniform vec4 uLine;          // x = line width px, y = gain, zw = render resolution px
+uniform vec4 uZone;          // x = first segment, y = zone tint on, z = segment count (zone only)
+uniform vec3 uZS[3];         // zone stones: xyz
+uniform vec3 uZC[3];         // zone stone colours
 #define uTime   uG[0].x
 #define uR      uG[0].y
 #define uAmb    uG[0].z
@@ -36,6 +43,9 @@ uniform vec4 uLine;          // x = line width px, y = gain, zw = render resolut
 #define uRipV   uG[4].y
 #define uRipW   uG[4].z
 #define uRipPush uG[4].w
+#define uZR     uG[5].x
+#define uZT     uG[5].y
+#define uCD2    uG[5].z
 
 float ripBand(vec3 p, int i){
   if (uRipA[i] <= 0.) return 0.;
@@ -54,9 +64,9 @@ vec3 sway(vec3 p){
 }
 float lightAt(vec3 p){
   float s = 0.;
-  for (int i = 0; i < 18; i++){
+  for (int i = 0; i < 21; i++){
     if (uL[i].w <= 0.) continue;
-    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k; float r2 = dot(d, d) / (rl * rl);
+    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k * uLK[i]; float r2 = dot(d, d) / (rl * rl);
     s += uL[i].w / k * (exp(-r2) + uTail / (1. + r2 * .5));
   }
   return s;
@@ -80,7 +90,8 @@ float route(float da, float db, vec4 pr){
 #ifdef TD_VERTEX_SHADER
 out V { vec3 c; } oV;
 void main(){
-  int id = TDInstanceID();
+  if (uZone.y > .5 && float(TDInstanceID()) >= uZone.z) { gl_Position = vec4(2., 2., 2., 1.); oV.c = vec3(0.); return; }   // no zone network
+  int id = TDInstanceID() + int(uZone.x);
   int w = textureSize(sP0, 0).x;
   ivec2 tc = ivec2(id % w, id / w);
   if (tc.y >= textureSize(sP0, 0).y) { gl_Position = vec4(2., 2., 2., 1.); oV.c = vec3(0.); return; }   // a network swap in progress
@@ -124,6 +135,13 @@ void main(){
   vec3 tint = uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w;
   float ksum = kw.x + kw.y + kw.z + kw.w;
   vec3 vCol = mix(vec3(1.), tint / max(ksum, 1e-4), clamp(ksum, 0., 1.) * uColor);
+  if (uZone.y > .5) {          // zone colour: each zone stone tints the threads around it, fading out toward the canvas
+    vec2 q0 = p.xz - uZS[0].xz, q1 = p.xz - uZS[1].xz, q2 = p.xz - uZS[2].xz;
+    vec3 zw = exp(-vec3(dot(q0, q0), dot(q1, q1), dot(q2, q2)) / (uZR * uZR));
+    float zsum = zw.x + zw.y + zw.z;
+    vec3 zt = (uZC[0] * zw.x + uZC[1] * zw.y + uZC[2] * zw.z) / max(zsum, 1e-4);
+    vCol = mix(vCol, zt, clamp(zsum, 0., 1.) * uZT * uColor * smoothstep(uCD2 + .2, uCD2 + 1.2, p.z));
+  }
   vec3 rgb = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * vCol * shade * .55);
 
   // growth (fourth take): main strands and roots grow out from their stone and draw back; fine

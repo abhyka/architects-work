@@ -133,7 +133,16 @@ The most-used values also go on the `controls` panel (bound, as for v9).
     - K2 / K3 → swell, glow and ring.
     - 60 fps; render ~9 ms GPU + bloom ~2 ms on the dev laptop, with v9 off.
 - **Controls panel (8 Dec):** page "Main canvas v10" on `op.Controls`, bound to every render_v10 setting.
+- **Interaction zone (9 Dec), the study's step 8 in TD:**
+  - **Generator:** `network_v10.py` step 8, identical to the study (seed 7: 188,049 zone segments, every value equal; canvas unchanged). Saved Z-prefixed in the same `.npz`. V10 par **Zone network** (on Bake).
+  - **Data:** the zone's segments follow the canvas's in the same 6 data textures (`table_info` rows `segments` / `zone`), so no new Script TOPs.
+  - **Draw:** `geo_zone` + `mat_zone` (copies of `geo_lines` / `mat_lines`, same shader file): vector `uZone` = first segment, tint on, count. Arrays `uZS` / `uZC` (zone stones from `null_zstones`), zone rings `geo_zrings`. `cam_zone` = the projector view over the 4 × 3 m zone (canvas edge at the top of the image). `render_zone` + a copy of the bloom / sRGB post → `null_out_zone` (1280 × 960, the tracked_area surface).
+  - **Lights:** 21 (10 idle, 4 stones, 4 visitors, 3 zone stones) with a reach per light (`uLK`, the lights CHOP's channel `k`; visitors × Visitor reach), also in `mat_spores`.
+  - **Visitors:** the study's zoneUpdate in `V10Ext._zoneVisitors`: each tracked person in the zone keeps a light slot (by id) that follows their feet, breathes and eases out after they leave. Zone page: Render Zone, Zone colour, Visitor light / reach / breath.
+  - **Output:** `op.Output` par **Tracked Area Source** (v10 zone network, default / render_feet); only the selected one renders. Controls: Feet page (source + zone settings), Main canvas v10 page (Zone network).
+  - **Checked:** zone renders like the study's lit view; stub walkers light their patches; 60 fps with both renders (zone ~1.2 ms GPU, canvas ~1.8 ms).
 - **Still open:**
+  - The zone with real people (Kinect) and on the angled feet projector (Mac B: corner pin in `op.Output`).
   - Visitor lights with real tracking (the code reads `op.Tracking` `null_out_people`, not yet tested with people in the zone).
   - Side-by-side check against the study's 20 s clip.
   - Performance on the show Macs.

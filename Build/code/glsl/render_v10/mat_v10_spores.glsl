@@ -2,7 +2,8 @@
 // 1 x 1 Rectangle SOP per spore, drawn as a small soft disc of 1-2 px; positions from null_spores
 // (2200, the study's mulberry32(99) list), lit by the same lights and ripples as the network.
 uniform sampler2D sSp;       // xyz, rnd
-uniform vec4 uL[18];
+uniform vec4 uL[21];
+uniform float uLK[21];   // reach per light
 uniform vec4 uRip0[8];
 uniform float uRipA[8];
 uniform vec4 uG[6];
@@ -22,9 +23,9 @@ float ripBand(vec3 p, int i){
 }
 float lightAt(vec3 p){
   float s = 0.;
-  for (int i = 0; i < 18; i++){
+  for (int i = 0; i < 21; i++){
     if (uL[i].w <= 0.) continue;
-    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k; float r2 = dot(d, d) / (rl * rl);
+    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k * uLK[i]; float r2 = dot(d, d) / (rl * rl);
     s += uL[i].w / k * (exp(-r2) + uTail / (1. + r2 * .5));
   }
   return s;

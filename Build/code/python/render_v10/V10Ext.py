@@ -10,17 +10,21 @@ with its defaults (Halim, 8 Dec). Two jobs:
      seg_da  distance where a hypha hangs off its strand
      seg_g   growth clock, u at start, u at end, 2 x kind + rnd
      spores  x y z rnd (2200, the study's mulberry32(99) list)
-   RGBA32F, 1024 wide, texel i = segment i. Bake (pulse) runs network_v10.generate() in TD's Python
+   RGBA32F, 1024 wide, texel i = segment i. The interaction zone (study step 8, 9 Dec) follows the canvas in
+   the same textures: segments nCanvas .. nCanvas + nZone (table_info rows 'segments' / 'zone'); geo_zone +
+   mat_zone draw them for the zone projector (render_zone -> null_out_zone). Bake (pulse) runs network_v10.generate() in TD's Python
    (~3.5 s) for the Seed / Connections / Hyphae / Bottom branches pars, saves and loads it.
 
 2. STATE (every frame, Tick from execute_tick): the study's tick() - touch (hold, flash, ripples,
    routes between held stones), idle lights (breathing; deep dark: a random place per breath), stone
    glow, visitor lights, keystone colours, growth fronts, camera drift. Written into Script CHOPs that
-   feed the GLSL MATs' Arrays page (OnCookState): lights (18), rips (8), stones (4), pairs (6),
-   globals (6 x 4 packed scalars, names in code/glsl/render_v10/mat_v10_lines.glsl).
+   feed the GLSL MATs' Arrays page (OnCookState): lights (21: x y z intensity + reach k), rips (8), stones (4),
+   pairs (6), zstones (3 zone stones: position, colour, ring colour), globals (6 x 4 packed scalars, names in
+   code/glsl/render_v10/mat_v10_lines.glsl).
 
 Inputs: op.Touch null_out_touch (K1-K4 = the study's K1-K4, config order) when Touch Input is on;
-op.Tracking null_out_people (floor metres) for the visitor lights. Press(k) / Release(k) for tests.
+op.Tracking null_out_people (floor metres) for the visitor lights: each person in the interaction zone carries a
+light at their feet that breathes (Visitor light / reach / breath, the study's zone visitors). Press(k) / Release(k) for tests.
 """
 
 import math
@@ -34,6 +38,8 @@ W = 1024
 TEX = ('seg_p0', 'seg_p1', 'seg_d0', 'seg_d1', 'seg_da', 'seg_g', 'spores')
 PAIRS = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 KBASE = [(.36, .56, 1.0), (1.0, .58, .36), (.42, .84, .55), (.7, .5, 1.0)]
+ZBASE = [(.38, .85, .8), (1.0, .8, .45), (1.0, .55, .7)]          # zone stones: teal, gold, rose
+NL = 21                                                          # lights: 10 idle, 4 stones, 4 visitors, 3 zone stones
 
 
 def _gen():
@@ -80,6 +86,13 @@ class V10Ext:
         d = np.load(full)
         f = np.float32
         P, D, Wt, R, G, DA = d['P'].astype(f), d['D'].astype(f), d['W'].astype(f), d['R'].astype(f), d['G'].astype(f), d['DA'].astype(f)
+        nC = len(P) // 2
+        if 'ZP' in d.files:                          # the zone's segments follow the canvas's in every texture
+            P, D, Wt, R, G, DA = (np.concatenate([a, d[k].astype(f)]) for a, k in ((P, 'ZP'), (D, 'ZD'), (Wt, 'ZW'), (R, 'ZR'), (G, 'ZG'), (DA, 'ZDA')))
+            self.ZS = [list(map(float, z)) for z in d['ZS']]
+        else:
+            self.ZS = []
+        nZ = len(P) // 2 - nC
         A = {}
         A['seg_p0'] = np.column_stack([P[0::2], Wt[0::2]])
         A['seg_p1'] = np.column_stack([P[1::2], Wt[1::2]])
@@ -93,11 +106,11 @@ class V10Ext:
         self.KS = [list(map(float, k)) for k in d['KS']]
         self.VH = float(self.KS[0][1])
         self.CW, self.CD = _gen().venue(self.ownerComp.par.Venue.eval())[:2]
-        self.Info = {'segments': len(A['seg_p0']), 'file': os.path.relpath(full, project.folder), 'pairD': self.pairD}
+        self.Info = {'segments': nC, 'zone': nZ, 'file': os.path.relpath(full, project.folder), 'pairD': self.pairD}
         info = self.ownerComp.op('table_info')
         if info is not None:
             info.clear()
-            for k, v in (('segments', self.Info['segments']), ('file', self.Info['file']), ('spores', len(A['spores']))):
+            for k, v in (('segments', nC), ('zone', nZ), ('file', self.Info['file']), ('spores', len(A['spores']))):
                 info.appendRow([k, v])
         if cook:
             self.CookTextures()
@@ -114,9 +127,10 @@ class V10Ext:
         g = _gen()
         p = self.ownerComp.par
         cw, cd, vh, ks = g.venue(p.Venue.eval())
-        net = g.generate(int(p.Seed), float(p.Hyphae), int(p.Connections), float(p.Bottombranches), KS=ks, VH=vh, CW=cw, CD=cd, edge=float(p.Edgereach))
+        net = g.generate(int(p.Seed), float(p.Hyphae), int(p.Connections), float(p.Bottombranches), KS=ks, VH=vh, CW=cw, CD=cd, edge=float(p.Edgereach),
+                         zone=float(p.Zonenetwork))
         out = os.path.join(project.folder, 'code', 'data', 'networks', 'v10', '%s_seed%d.npz' % (p.Venue.eval(), int(p.Seed)))
-        g.save_npz(net, out, dict(venue=p.Venue.eval(), seed=int(p.Seed), dens=float(p.Hyphae), conn=int(p.Connections), under=float(p.Bottombranches), edge=float(p.Edgereach)))
+        g.save_npz(net, out, dict(venue=p.Venue.eval(), seed=int(p.Seed), dens=float(p.Hyphae), conn=int(p.Connections), under=float(p.Bottombranches), edge=float(p.Edgereach), zone=float(p.Zonenetwork)))
         p.Network = os.path.relpath(out, project.folder)
         if load:
             self.Load(out)
@@ -167,7 +181,13 @@ class V10Ext:
             L = dict(f=[.02 + r() * .05 for _ in range(6)], ph=[r() * 6.283 for _ in range(6)])
             L.update(bp=r() * 6.283, bk=.75 + r() * .5, base=.7 + r() * .5, pos=[0, .4, 0], rp=None, moved=False)
             self.idle.append(L)
-        self.L = [[0.0, -50.0, 0.0, 0.0] for _ in range(18)]
+        self.L = [[0.0, -50.0, 0.0, 0.0] for _ in range(NL)]
+        self.LK = [1.0] * NL
+        self.ZS = getattr(self, 'ZS', [])
+        self.zcol = [list(c) for c in ZBASE]
+        # zone visitors (one light each, slots 14-17): breathing phase and period from the study
+        self.vis = [dict(here=0.0, pos=[0.0, .25, 4.8], last=None, bp=bp, bk=bk) for bp, bk in zip((.3, 2.2, 4.1, 5.3), (1, 1.13, .91, 1.05))]
+        self.slot = {}                               # tracking id -> visitor slot
         self.kcol = [list(c) for c in KBASE]
         self.G = [[0.0] * 4 for _ in range(6)]
 
@@ -206,19 +226,48 @@ class V10Ext:
 
     def _visitors(self, cw, cd):
         """People from op.Tracking (floor metres) in the study's canvas space: x across, z toward the
-        visitors (the canvas edge is z = cd / 2). Up to 4."""
+        visitors (the canvas edge is z = cd / 2), as {id: (x, z)}."""
         t = getattr(op, 'Tracking', None)
         t = t.op('null_out_people') if t is not None else None
-        vis = []
+        vis = {}
         if t is None:
             return vis
-        for row in t.rows()[1:5]:
+        for row in t.rows()[1:]:
             try:
-                x, y = float(row[1].val), float(row[2].val)
-            except ValueError:
+                vis[row[0].val] = (float(row[1].val) - cw / 2, float(row[2].val) - cd / 2)
+            except (ValueError, IndexError):
                 continue
-            vis.append((x - cw / 2, y - cd / 2))
         return vis
+
+    def _zoneVisitors(self, vis, cw, cd, dt, T):
+        """The study's zoneUpdate: each person in the interaction zone (z cd/2 .. cd/2 + 3) carries a light at
+        their feet (slots 14-17) that follows them a little behind, eases in as they enter, breathes like the
+        idle lights and eases out as they leave. Returns the positions of the people in the zone."""
+        p = self.ownerComp.par
+        z0, z1 = cd / 2, cd / 2 + 3
+        for i in [i for i in self.slot if i not in vis]:
+            del self.slot[i]
+        free = [s for s in range(4) if s not in self.slot.values() and self.vis[s]['here'] < .02]
+        for i in vis:
+            if i not in self.slot and free:
+                self.slot[i] = free.pop(0)
+        vl, vr, vb = float(p.Visitorlight), float(p.Visitorreach), max(.5, float(p.Visitorbreath))
+        inz = []
+        for s, w in enumerate(self.vis):
+            ids = [i for i, sl in self.slot.items() if sl == s]
+            if ids:
+                w['last'] = vis[ids[0]]
+            x, z = w['last'] if w['last'] else (0.0, z1 + .5)
+            here = bool(ids) and z0 - .05 < z < z1
+            if here:
+                inz.append((x, z))
+            w['here'] = ease(w['here'], 1 if here else 0, 1.2 if here else .8, dt)
+            w['pos'] = lerp3(w['pos'], [x, .28, max(z, z0 - .1)], 1 - math.exp(-dt * 2))
+            br = math.pow(.5 + .5 * math.sin(6.283 * T / (vb * w['bk']) + w['bp']), 2)
+            I = vl * w['here'] * (.3 + .7 * br)
+            self.L[14 + s] = w['pos'] + [I] if I > 1e-4 else [0, -50, 0, 0]
+            self.LK[14 + s] = vr
+        return inz
 
     def Tick(self):
         p = self.ownerComp.par
@@ -251,9 +300,8 @@ class V10Ext:
         for r in self.rips:
             r['age'] += dt
         self.rips = [r for r in self.rips if r['age'] < 6]
-        # visitors: a light low in front of each person near the canvas
-        vis = self._visitors(cw, cd)
-        visIn = [v for v in vis if v[1] < 3.2]
+        # visitors: a breathing light at the feet of each person in the interaction zone
+        visIn = self._zoneVisitors(self._visitors(cw, cd), cw, cd, dt, T)
         anyHeld = any(self.held)
         self.attract = ease(self.attract, .6 if anyHeld else (.15 if visIn else 0), .5 if anyHeld else .25, dt)
         # idle lights
@@ -295,16 +343,20 @@ class V10Ext:
         for k in range(4):
             self.L[10 + k] = [KS[k][0], VH - .15, KS[k][2],
                               sg * (.7 + .3 * math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * self.hold[k]) + (self.hold[k] * .8 + self.flash[k] * .9) * tw]
-        for i in range(4):
-            if i < len(vis):
-                x, z = vis[i]
-                self.L[14 + i] = [x, .18, min(z, 1.3), .75 * max(0, min(1, (3.3 - z) / 1.4))]
+        # zone stones: breathe like the canvas stones (slots 18-20)
+        for k in range(3):
+            if k < len(self.ZS):
+                zs = self.ZS[k]
+                self.L[18 + k] = [zs[0], VH - .15, zs[2], sg * (.7 + .3 * math.sin(6.283 * T / 7 + (4 + k) * 1.7))]
             else:
-                self.L[14 + i] = [0, -50, 0, 0]
+                self.L[18 + k] = [0, -50, 0, 0]
         cs = float(p.Colourstrength)
         for k, c in enumerate(KBASE):
             gy = .3 * c[0] + .59 * c[1] + .11 * c[2]
             self.kcol[k] = [gy + (c[j] - gy) * cs for j in range(3)]
+        for k, c in enumerate(ZBASE):
+            gy = .3 * c[0] + .59 * c[1] + .11 * c[2]
+            self.zcol[k] = [gy + (c[j] - gy) * cs for j in range(3)]
         # globals
         self.deep = ease(self.deep, 1 if deepOn else 0, 2, dt)
         dk = self.deep
@@ -317,10 +369,10 @@ class V10Ext:
             [float(p.Sway) / 1000, tw, self.color, float(p.Colourreach)],
             [self.grow, float(p.Branchlife), float(p.Growingstrands), float(p.Growthspeed)],
             [float(p.Growthglow), float(p.Ripplespeed), .055, float(p.Ripplepush) / 100],
-            [0, 0, 0, 0],
+            [1.3, float(p.Zonecolour), cd / 2, 0],          # zone tint: reach (m), amount, canvas front edge z
         ]
         self._camera(T)
-        for n in ('lights', 'rips', 'stones', 'pairs', 'globals'):
+        for n in ('lights', 'rips', 'stones', 'zstones', 'pairs', 'globals'):
             o = self.ownerComp.op('script_' + n)
             if o is not None:
                 o.cook(force=True)
@@ -347,23 +399,37 @@ class V10Ext:
     def _camera(self, T):
         """The study's projector view: perspective, 30 deg vertical, high enough that the canvas fills
         the view, drifting slowly (View drift) so high threads shift against low ones."""
-        cam = self.ownerComp.op('cam_top')
-        if cam is None:
-            return
         dr = float(self.ownerComp.par.Viewdrift)
-        res = self.ownerComp.op('render_v10')
-        a = res.width / max(1, res.height) if res is not None else 1.6
-        hh = max(1.3, 2.06 / a)
-        H = hh / math.tan(math.radians(15))
         x, z = math.sin(T * .045) * dr, math.sin(T * .031 + 1) * dr * .7
-        cam.par.tx, cam.par.ty, cam.par.tz = x, H, z
-        cam.par.rx = -90 + math.degrees(math.atan(.8 * z / H))
-        cam.par.rz = math.degrees(math.atan(-.8 * x / H))
+        cd = getattr(self, 'CD', 2.5)
+        # canvas (cam_top, centred on the canvas) and zone (cam_zone, over the 4 x 3 m zone in front of it; the
+        # canvas edge at the top of the image, as seen from the canvas)
+        for cn, rn, half, zc in (('cam_top', 'render_v10', 1.3, 0.0), ('cam_zone', 'render_zone', 1.55, cd / 2 + 1.5)):
+            cam = self.ownerComp.op(cn)
+            if cam is None:
+                continue
+            res = self.ownerComp.op(rn)
+            a = res.width / max(1, res.height) if res is not None else 1.6
+            hh = max(half, 2.06 / a)
+            H = hh / math.tan(math.radians(15))
+            cam.par.tx, cam.par.ty, cam.par.tz = x, H, zc + z
+            cam.par.rx = -90 + math.degrees(math.atan(.8 * z / H))
+            cam.par.rz = math.degrees(math.atan(-.8 * x / H))
 
     def OnCookState(self, scriptOp):
         n = scriptOp.name[len('script_'):]
         if n == 'lights':
-            names, rows = 'x y z i', self.L
+            names, rows = 'x y z i k', [l + [k] for l, k in zip(self.L, self.LK)]
+        elif n == 'zstones':
+            # the zone stones: position, colour and their floor rings' colour (as the canvas rings, idle)
+            names = 'x y z r g b cr cg cb'
+            rows = []
+            v = .12 * (1 - .85 * self.deep)
+            zt = float(self.ownerComp.par.Zonecolour)
+            for k in range(3):
+                zs = self.ZS[k] if k < len(self.ZS) else [0, -50, 0]
+                col = [(1 + (c - 1) * self.color * zt) * .2 * v for c in self.zcol[k]]
+                rows.append(list(zs) + self.zcol[k] + col)
         elif n == 'rips':
             rows = []
             for i in range(8):
