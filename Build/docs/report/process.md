@@ -441,12 +441,10 @@ The proof of concept was built so that size and place are data, not code. The ve
 | **One projector per zone** | output | more projectors per zone with overlapping images and soft edge blending, against shadows from visitors |
 | **1280 px per image** | TouchDesigner Non-Commercial, used for development | the show machines render at the projectors' own resolution; nothing in the project assumes a final size |
 
-**Performance sets the real limit.** The cost grows with the area: the 4 × 2.5 m canvas has about 205,000 line segments and runs at 60 fps on the development laptop. A 7 × 4.4 m zone covers about three times that area. The earlier v9 network at 7 m was already over budget on the same laptop. So the rule is **one computer per zone, measured on the show PC**. A zone that is too heavy gets a lower network density (a setting that already exists) rather than a lower frame rate.
-
 **If the project is approved with a limited budget**, the order we would scale in:
-1. **The minimum area only:** one main canvas plus its interaction zone, at least four keystones, one projector each, one computer. This is the proof of concept at full size: mostly a change of the venue file, plus the tracking cameras and the keystone connection (Section 7.7). The software limits above don't have to change.
+1. **The minimum area only:** one main canvas plus its interaction zone, at least four keystones, one projector each. This is the proof of concept at full size: mostly a change of the venue file, plus the tracking cameras and the keystone connection (Section 7.7). The software limits above don't have to change.
 2. **More stones or a wider zone:** make the stone count a setting (the first two rows of the table). This is the biggest software change, because generator, study and shader change together.
-3. **More zones side by side:** the list of zones, one network per zone and one computer per zone, synced over the closed LAN.
+3. **More zones side by side:** the list of zones, with one network per zone.
 4. **More projectors per zone:** edge blending, only where shadows turn out to be a problem.
 5. **Corridor and Hall 5:** their own computers, driven by touches shared from Hall 4 (the sync question in Section 7.7).
 
