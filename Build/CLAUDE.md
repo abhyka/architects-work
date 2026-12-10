@@ -131,7 +131,7 @@ Requirements:
 - Branches must **grow toward targets** (keystones), **connect** between active points, and **shrink back** on release.
 - Idle mode loops forever without drifting into mush or going blank.
 - Resolution-independent; runs at 60 fps on one show machine.
-- During development we're on **TD Non-Commercial (max 1280 × 1280)**. Build at that size; nothing should assume a final resolution. Licence question (Educational vs Commercial) is pending with Derivative.
+- During development we're on **TD Non-Commercial (max 1280 × 1280)**. Build at that size; nothing should assume a final resolution.
 
 ---
 
@@ -168,7 +168,6 @@ Keep a short dated log of decisions in `docs/decisions.md` (what we chose, why, 
 - How Hall 4 and Hall 5 sync: each runs its own sim with shared input over the network, or Hall 4 streams state (Touch Out/In, OSC) to Hall 5?
 - Rear projection on the vertical canvas: how does touch get detected through/on it (IR frame, depth camera behind, capacitive film)?
 - Performance budget on the chosen show PC.
-- TouchDesigner licence tier (pending Derivative's reply).
 - ~~Which renderer is the show default.~~ Decided 28 Nov 2026: v9 (adaptive network); replaced 8 Dec 2026 by v10 (calm, hanging mycelium).
 - Pre-baked data + live strands vs fully pre-rendered clips for interactions (try the first, decide on the results).
 - 3D textures from a Script TOP (v4 free-particle field) and POP availability in our TD build (port plan section 4).

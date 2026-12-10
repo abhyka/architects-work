@@ -155,6 +155,5 @@ ffmpeg -i canvas.mov -i zone.mov -filter_complex "[0:v][1:v]vstack=inputs=2,scal
   - How Hall 4 and Hall 5 sync.
   - Touch on the vertical canvas (Barebones).
   - The show PC's performance.
-  - The TouchDesigner licence tier.
 
 Why things are the way they are: [docs/decisions.md](docs/decisions.md).
