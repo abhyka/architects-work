@@ -40,7 +40,7 @@ Because we didn't know which version would be funded, we made one rule early: **
 ![Drawing 03 (concept, being redrawn): the main canvas is built from zones, each one projector image; the installation starts with one zone and grows](img/brief_a_zones_top_view.jpg)
 
 **The three zones** stay as before:
-- the **awareness zone**, where visitors first notice the installation as they arrive;
+- the **awareness zone**, the space around the installation where visitors first see it. It has nothing in it of its own: the hanging stones and the projection have to catch people's attention from that distance;
 - the **interaction zone** in front of the canvas, a projected floor with overhead (IR / depth) tracking, where the network responds to people's feet;
 - the **main canvas**, the projected floor with the keystones, where touch grows the network.
 
@@ -53,8 +53,9 @@ Because we didn't know which version would be funded, we made one rule early: **
 | Interaction area around each stone | 30 cm on every side | someone touching a stone doesn't block the way for others |
 | Space between stones | at least 160 cm edge to edge (30 + 100 + 30 cm), 200 cm centre to centre | a wheelchair needs about 150 cm to turn, so 160 cm leaves room to manoeuvre between stones |
 | Keystones per zone | at least 4 | enough stones for the network to connect between them |
-| One zone of the main canvas | about 7 × 4 m: one projector image from a 5 m rig with a short-throw lens (to be checked) | the smallest projected floor that holds the stones with their spacing |
-| Extending | add zones (one projector each); when the main canvas is extended along the interaction zone, the interaction zone is extended with it | every part of the canvas keeps an interaction zone in front of it |
+| One zone of the main canvas | 7 m wide, about 4.4 m deep (16:10): one projector image from a 5 m rig with a throw ratio of about 0.7 (throw ratio = distance ÷ image width: 5 m ÷ 7 m ≈ 0.71) | the smallest projected floor that holds at least four stones with their spacing |
+| Projectors per zone | at least one; more if the budget allows | a second projector from another angle fills in the shadows that visitors and stones cast |
+| Extending | add zones (each with at least one projector); when the main canvas is extended along the interaction zone, the interaction zone is extended with it | every part of the canvas keeps an interaction zone in front of it |
 | Interaction zone | the same projection specification as a canvas zone, plus overhead IR tracking | |
 
 ![Drawing 05 (concept, being redrawn): the keystone, its touch area, its interaction area and the spacing between stones](img/brief_b_keystone_detail.jpg)
@@ -234,6 +235,8 @@ We finished the phase with a clean-up: the older renderers (v9, the feet project
 | Calm as the target emotion | the network should invite touch, not overwhelm; it gives touches weight | fast, busy turnover (v9) |
 | Hanging network under the stones | matches the physical installation (stones hang from above) and gives depth | a flat floor network |
 | Canvas and zone as one network | visitors should feel they walk *into* the same organism | a separate effect at people's feet (rings, streaming branches) |
+| One board and one cable per stone | a stone's touch can never be mistaken for another's | one board reading several stones |
+| A closed LAN for the venue, if USB-C doesn't reach (planned) | the venue network is off limits and guest Wi-Fi is too unreliable; Ethernet runs 100 m and PoE powers the board over the same cable | venue or guest networks |
 | Touch over USB for the proof of concept | reliable at the desk; Wi-Fi/OSC is kept for the venue | Wi-Fi first |
 | TouchDesigner nodes first, code only where needed | easier to read and change for the team; code only where nodes can't (the network generator, the line shader, the touch rules) | writing everything in code |
 
@@ -283,6 +286,7 @@ The full record is in the git history (one commit per step) and in `docs/decisio
 - **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2 from an angle (corner-pin mapped). A Kinect depth camera tracks people there.
 - **Keystones:** each stone gets an ESP32-S3 board with a capacitive pad (the physical stones aren't made yet; the boards are tested with foil pads). A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
 - **Computers:** Mac A runs the main canvas and the keystones; Mac B runs the zone and the Kinect.
+- **Keystone connection:** each stone has its own ESP32 board on its own USB-C cable, so the signals of different stones can never be confused. This works at the desk, but USB-C is only specified for short runs (Section 7.7).
 
 ### 7.2 The software
 
@@ -335,6 +339,29 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 
 ---
 
+### 7.7 Scaling up: keystone connections and several computers
+
+**Keystones over USB-C only work over short distances.**
+- A passive USB-C cable is specified up to about **4 m** (USB 2.0 Type-C; plain USB 2.0 cables up to 5 m).
+- Longer runs need active cables or hubs. Each hub repeats the signal, and USB allows at most five in a chain, which gives about **20–30 m** in theory. Every extra active part is another point of failure at a fair.
+- In the venue, the cable from a stone has to run to the computer on the rig or at the edge of the floor: 5 m up to the rig plus several metres across. That is already past what a passive cable allows.
+
+**The plan if USB-C doesn't reach: a closed LAN just for the installation.**
+- We are not allowed on the venue network, and a guest network is too unreliable for touch signals that must arrive within a fraction of a second.
+- So the installation gets its own network: a dedicated switch, cables to every stone and computer, and fixed addresses (static IPs).
+- Each stone's board sends its touches as OSC messages over that network. The firmware already sends OSC over Wi-Fi, and TouchDesigner already receives it, so only the transport changes.
+- An Ethernet cable runs up to **100 m**. With **Power over Ethernet (PoE)** the same cable also powers the board and its LEDs, so each stone needs one cable.
+- Hardware note: the ESP32-S3 has no built-in Ethernet. It would need an Ethernet module (for example a W5500), or a board with Ethernet and PoE built in (for example ESP32-PoE boards based on the original ESP32).
+
+**One computer can't drive the whole fair.** The full installation has three areas, about **90 m apart** in a straight line (the cable runs will be longer):
+- **Hall 4:** the main installation (main canvas, interaction zone, keystones);
+- **the corridor:** LED lights shaped as branches, starting at the main entrance and pulsing toward each hall;
+- **Hall 5:** projection onto raised canvases.
+
+Each area gets its own computer, all connected over the closed LAN. This raises one open question: how the areas stay in sync, so that a touch in Hall 4 can pulse down the corridor and reach Hall 5. Each computer could run its own network with the touches shared over the LAN, or one computer could send its state to the others.
+
+The cabling (routes, lengths, switches, possibly fibre for the longest runs) will be decided if the project is built.
+
 ## 8. Status and what is still open
 
 **Working in the proof of concept:**
@@ -348,9 +375,9 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 - the full setup in one room: both projectors, the Kinect and all four stones together, with visitors who don't know the system;
 - touch through the real stones: the stones aren't made yet, so touch is tested with foil pads on the boards;
 - the show PC's performance, at the final resolution;
-- how Hall 4 and Hall 5 stay in sync;
+- how Hall 4, the corridor and Hall 5 stay in sync over the closed LAN (Section 7.7);
 - the minimum area on the real floor: confirm the projection size per zone with the client and facility manager;
-- Wi-Fi keystones, for larger installations.
+- the keystone connection at venue distances: USB-C (about 4 m passive) or the closed LAN with PoE (Section 7.7); cabling to be decided if the project is built.
 
 ---
 
