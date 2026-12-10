@@ -56,6 +56,27 @@ class OutputExt:
     def Rect(self, name, i):
         return float(self._layout()[name][i])
 
+    # ------------------------------------------------------------ model projector (jury, 10 Dec 2026)
+
+    def ModelPx(self, which):
+        """Pixel size of one part of the joined model image (canvas on top of the zone, same
+        pixels per metre). which: 'cw' canvas width, 'ch' canvas height, 'zh' zone height.
+        The scale is the largest that fits the projector (Model Resolution) in the chosen
+        orientation and stays within 1280 px (TouchDesigner Non-Commercial)."""
+        p = self.ownerComp.par
+        main = op.Config.Surface('main_canvas')
+        surf = self._surfaces()
+        W = float(main['w']); D1 = float(main['h'])
+        D2 = surf['tracked_area'][3] if 'tracked_area' in surf else 0.0
+        D = D1 + D2
+        pw, ph = float(p.Modelresw), float(p.Modelresh)
+        if p.Modelrotate:                       # depth runs across the projector
+            s = min(pw / D, ph / W)
+        else:
+            s = min(pw / W, ph / D)
+        s = min(s, 1280 / max(W, D))
+        return int(round({'cw': W, 'ch': D1, 'zh': D2}[which] * s))
+
     # ------------------------------------------------------------ panel
 
     def PanelText(self):
