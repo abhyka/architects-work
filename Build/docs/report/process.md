@@ -330,12 +330,39 @@ That is about 210,000 thread segments for the canvas and about 210,000 for the z
 
 Both projections render at **60 fps** on the development laptop (about 11 ms per frame; the zone render about 2 ms on the GPU). The project is built within the TouchDesigner Non-Commercial limit of 1280 pixels and assumes no final resolution.
 
-### 7.6 Setting it up in a room
+### 7.6 Calibration: fitting it to a room
 
-1. Open both projector windows. Map the angled projector with the corner pin and an alignment grid.
-2. Capture the empty room for the Kinect, then calibrate by standing on four corner markers (or use Auto Calibrate).
-3. Plug in the keystone boards. Each board reports its own stone, so the port order doesn't matter.
-4. Drag the keystones in the editor to where they really hang. The network is rebuilt around them.
+Every room is different: where the projectors hang, where the camera looks from, where the stones stand. Calibration makes four things agree: the **projected image**, the **floor**, the **camera** and the **stones**. Each step has its own panel in the control panel, and each result is saved, so it is done once per room and not on every start.
+
+**1. Projectors: the image on the floor.**
+- **Overhead projector (main canvas):** it looks straight down, so it needs no mapping. The window opens by itself on the first screen that isn't the laptop's.
+- **Main canvas in the projector's own shape:** the canvas uses the projector's aspect ratio (16:10), so no part of the image is cropped or wasted.
+- **Angled projector (interaction zone):** it projects from the side, so its image lands on the floor as a stretched, slanted shape. We switch on an **alignment grid** (a frame, a square and a centre cross) and move the four corners of a **corner pin** until the grid's frame sits on the real corners of the zone. A flip setting corrects a projector that hangs upside down.
+- **Edges:** both images fade out softly at their borders (a vignette), so the projection doesn't stop at a hard line. On the edge where the canvas and the zone meet, **Join Seam** leaves the fade off, and the two projections are lined up so the threads run across.
+
+**2. The depth camera: where people are.** We use a Kinect (depth camera); in the show this would be overhead IR / depth tracking.
+- **Empty room:** with nobody in the zone, we capture a **background**: the depth of every point in the empty room. A person is anything at least 20 cm closer to the camera than that background, so walls and furniture are never mistaken for people.
+- **Distance range:** only what is between 1.5 and 4 m from the camera counts. Nothing too close to the lens or beyond the zone is counted.
+- **Four corners:** the camera sees the zone from its own position, and the angled projection is stretched by hand, so a simple scale doesn't line them up (the light drifted off people's feet). Instead, the system shows a ring on the floor in each corner of the zone. A person stands on it, the system records where the camera sees them, and after four corners it calculates a perspective mapping from camera to floor. Camera and projector then agree through the rings themselves, with no measuring tape.
+- **Auto Calibrate:** the first manual run was "one step behind": each corner was captured while Halim was already walking back to the laptop to press the button. Now the ring moves from corner to corner by itself and captures each one only when someone has stood still on it for two seconds. Result in the room: precise.
+- **Saved per room:** the background and the corner mapping are saved as files that belong to that room, and are redone in every new space. When calibration is finished, the marker ring switches itself off. (We once found a "ghost visitor" that had been standing in a corner for 74 minutes: the marker from an unfinished calibration.)
+
+**3. Keystones: what counts as a touch.** Each board calibrates its own sensor.
+- **At power-up:** the sensor reads far too high for its first moments, so the board waits 1.5 s, then measures the untouched level as its baseline.
+- **While running:** the baseline follows slow drift (temperature, humidity) as long as nobody touches the stone.
+- **Thresholds:** a touch has to last 80 ms and a release 250 ms before it counts, so a hand on an uneven surface doesn't flicker on and off.
+- **Stuck touch:** if a stone reads "touched" for 60 seconds, the board releases it and measures a new baseline. A hand that is really still there simply touches again.
+- **Which stone is which:** each board reports its own stone (K1, K2…), so it doesn't matter which port or socket it is plugged into.
+- **Learned on the way:** the touch pad must be rigid and away from metal. A crumpled foil pad on a metal table stayed "touched" after the first press.
+
+**4. Stone positions: where the network grows.** In the keystone editor we drag each stone on a to-scale top view to where it really stands. The positions are saved in the venue file, and a new network is grown around them in about four seconds.
+
+**In short, setting up a room:**
+1. Open both projector windows. Line up the angled projector with the alignment grid and the corner pin, and line up the two projections at the seam.
+2. With the zone empty, capture the camera background, then run Auto Calibrate by standing on each corner ring in turn.
+3. Plug in the keystone boards and touch each stone once to check it.
+4. Drag the stones in the editor to their real positions.
+5. Test without visitors using Dummy Run, then with real people.
 
 ---
 
@@ -388,6 +415,7 @@ The cabling (routes, lengths, switches, possibly fibre for the longest runs) wil
 - **A rich image is not yet an interaction.** We dropped v4 and v5 because the network, and with it the visitor's effect, was no longer readable. v9 was readable but too busy. v10 works because the network is always there and touch *changes* it.
 - **One word can steer a design.** Choosing "calm" settled many small questions (speed of the ripple, length of the release, how bright a touch gets, whether colour is allowed).
 - **An AI assistant speeds up building, not deciding.** It made it possible to try ten directions in five weeks, but only because the brief, the rules and the checks were written down, and every design call stayed with us.
+- **Calibrate the way people actually behave.** The first corner calibration was off because it measured where Halim was walking, not where he stood. Waiting until someone stands still fixed it.
 - **Small details make it feel like one organism**, like a thread crossing the seam between two projectors at the right height.
 
 ---
