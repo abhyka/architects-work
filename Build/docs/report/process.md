@@ -18,7 +18,9 @@ ARCHITECT@WORK is a trade fair for architects and interior designers. Our client
 
 We chose a **branching network** as the central image, inspired by mycelium: the underground fungal network that connects trees and shares resources between them. A network that grows, splits, turns and connects is a direct picture of the theme, and it gives the visitor a clear role: your presence and your touch make it grow.
 
-**Three budget versions** shaped the design from the start:
+### 2.1 From three budget tiers to a minimum area with rules
+
+We started with **three budget versions**, each a fixed design:
 
 | Version | Hall 4 | Inputs |
 |---|---|---|
@@ -26,7 +28,38 @@ We chose a **branching network** as the central image, inspired by mycelium: the
 | Baseline | a 7 × 7 m floor canvas with keystones and hanging stones, a 3 × 7 m tracked area, an LED corridor | overhead tracking + keystone touch |
 | Best case | the same experience as Baseline, with better materials and hardware | same |
 
-Because we didn't know which version would be funded, we made one rule early: **the core of the artwork must not care which version it runs in.** Inputs (touch, tracking) and outputs (projectors, LEDs) are swappable modules around one shared core. Everything after this follows from that rule.
+Because we didn't know which version would be funded, we made one rule early: **the core of the artwork must not care which version it runs in.** Inputs (touch, tracking) and outputs (projectors, LEDs) are swappable modules around one shared core.
+
+**Why we changed it (28 November).** When the client gave us the real dimensions of the area in Hall 4, three fixed tiers stopped making sense:
+- **Three sizes don't fit every floor.** ARCHITECT@WORK runs the same fair in more than 30 countries, each with a different hall, floor and budget. A tier designed for Kortrijk's floor would have to be redesigned for every other venue.
+- **The real question is how small it can be and still work,** not which of three packages to buy. Below a certain size the stones are too close to use, people in wheelchairs can't pass, and the network has no room to connect anything.
+- **A budget should buy more of the same experience, not a different one.** In the tiers, Barebones was a different installation (a wall instead of a floor). We wanted every budget to give visitors the same artwork.
+
+**The new system: a minimum area that grows by rules.** We designed the smallest area in which the installation works, plus a set of rules. The client can extend that area to any size and shape, for any budget and any venue, as long as the rules are kept.
+
+![Drawing 03 (concept, being redrawn): the main canvas is built from zones, each one projector image; the installation starts with one zone and grows](img/brief_a_zones_top_view.jpg)
+
+**The three zones** stay as before:
+- the **awareness zone**, where visitors first notice the installation as they arrive;
+- the **interaction zone** in front of the canvas, a projected floor with overhead (IR / depth) tracking, where the network responds to people's feet;
+- the **main canvas**, the projected floor with the keystones, where touch grows the network.
+
+**The rules for the minimum area:**
+
+| Rule | Value | Why |
+|---|---|---|
+| Stone size | Ø 40 cm at the base | |
+| Stone height | 80–100 cm | reachable standing up or sitting in a wheelchair |
+| Interaction area around each stone | 30 cm on every side | someone touching a stone doesn't block the way for others |
+| Space between stones | at least 160 cm edge to edge (30 + 100 + 30 cm), 200 cm centre to centre | a wheelchair needs about 150 cm to turn, so 160 cm leaves room to manoeuvre between stones |
+| Keystones per zone | at least 4 | enough stones for the network to connect between them |
+| One zone of the main canvas | about 7 × 4 m: one projector image from a 5 m rig with a short-throw lens (to be checked) | the smallest projected floor that holds the stones with their spacing |
+| Extending | add zones (one projector each); when the main canvas is extended along the interaction zone, the interaction zone is extended with it | every part of the canvas keeps an interaction zone in front of it |
+| Interaction zone | the same projection specification as a canvas zone, plus overhead IR tracking | |
+
+![Drawing 05 (concept, being redrawn): the keystone, its touch area, its interaction area and the spacing between stones](img/brief_b_keystone_detail.jpg)
+
+The software was already built for this: the venue is a file (canvas size, keystone positions and sizes), the network is generated for whatever floor and stones it is given, and the keystone editor (Section 4.8) places the stones where they really stand. Changing the budget system didn't change the core; it made the "one core" rule the product.
 
 **The goal of this phase** was a *proof of concept*, not the show build. It had to:
 
@@ -191,7 +224,8 @@ We finished the phase with a clean-up: the older renderers (v9, the feet project
 
 | Decision | Why | What we rejected |
 |---|---|---|
-| One core, swappable inputs and outputs | the budget version was unknown; the core shouldn't care | a separate build per version |
+| One core, swappable inputs and outputs | the size, venue and budget change from fair to fair; the core shouldn't care | a separate build per version |
+| A minimum area with rules instead of three budget tiers (28 Nov) | the same fair runs in 30+ countries on different floors and budgets; a budget should buy more of the same experience, not a different one | three fixed tiers (Barebones / Baseline / Best case) |
 | Functionality before visuals | the plumbing is what fails at a fair; every later look drops into a working loop | polishing a look first |
 | Bake the network, animate only light and state | smooth, directable, cheap at 60 fps; the network can be checked before the show | live simulation (physarum, live space colonization), which is hard to direct and can drift into mush or go blank |
 | Browser study first, then TouchDesigner | ideas in minutes instead of hours; the study stays the reference | designing directly in TouchDesigner |
@@ -315,7 +349,8 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 - touch through the real stones: the stones aren't made yet, so touch is tested with foil pads on the boards;
 - the show PC's performance, at the final resolution;
 - how Hall 4 and Hall 5 stay in sync;
-- the LED corridor and Wi-Fi keystones, for the Baseline / Best case versions.
+- the minimum area on the real floor: confirm the projection size per zone with the client and facility manager;
+- Wi-Fi keystones, for larger installations.
 
 ---
 
@@ -334,6 +369,8 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 
 | # | Image | Date |
 |---|---|---|
+| A | Drawing 03, top view: zones along the green area (being redrawn; replace with the new version) | 28 Nov |
+| B | Drawing 05, keystone form, touch area and spacing (being redrawn; replace with the new version) | Nov |
 | 01 | Physarum simulation, MVP | early Nov |
 | 02 | Mycelium render, MVP | early Nov |
 | 03 | Hyphal tips vs space colonization | 19 Nov |
