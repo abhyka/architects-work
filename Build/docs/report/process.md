@@ -69,7 +69,7 @@ The software was already built for this: the venue is a file (canvas size, keyst
 3. output a projector-ready image;
 4. be easy to demo and record.
 
-For the proof of concept we scaled the venue down to what we could set up in a room: a **4 × 2.5 m main canvas** projected from above (16:10, the projector's own aspect ratio), four keystones hanging over it, and a **4 × 3 m interaction zone** in front of it with its own angled projector and a Kinect depth camera.
+For the proof of concept we scaled the venue down to what we could set up in a room: a **4 × 2.5 m main canvas** projected from above (16:10, the projector's own aspect ratio), four keystones hanging over it, and a **4 × 3 m interaction zone** in front of it with its own projector and a Kinect depth camera. In our test room the zone's projector had to stand at an angle; in the real installation both are projected from overhead (Section 7.1).
 
 ---
 
@@ -173,7 +173,7 @@ We ported it step by step (plan with phases P0–P8): loading the network, drawi
 
 In the same period the installation became real hardware:
 - **one ESP32 board per keystone**, each telling TouchDesigner which stone it is;
-- **two projectors and two Macs:** Mac A projects the main canvas from overhead and reads the keystones. Mac B drives the angled interaction-zone projector (with corner-pin mapping) and the Kinect;
+- **two projectors and two Macs:** Mac A projects the main canvas from overhead and reads the keystones. Mac B drives the interaction-zone projector and the Kinect. In the test room that projector stood at an angle and needed corner-pin mapping; at the venue it hangs overhead like the canvas projector;
 - **Kinect calibration** with four corners (later automatic: you stand on a marker as it moves), so a tracked person's light lands under their feet;
 - a **Dummy Run** switch that plays a whole visit (people arriving, touching, leaving) with no hardware, for demos and testing.
 
@@ -283,7 +283,8 @@ The full record is in the git history (one commit per step) and in `docs/decisio
 ### 7.1 The physical setup (proof of concept)
 
 - **Main canvas:** 4 × 2.5 m of floor, projected straight down by projector 1 (1280 × 800). Four keystones (K1–K4) hang above it at their positions from the venue file.
-- **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2 from an angle (corner-pin mapped). A Kinect depth camera tracks people there.
+- **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2. A Kinect depth camera tracks people there.
+- **Test room versus venue:** in our test room, projector 2 could only stand at an angle, so its image is corner-pin mapped. This is for testing only. In the real installation (Hall 4) every zone, including the interaction zone, is projected straight down from the 5 m rig, with overhead tracking added for the interaction zone.
 - **Keystones:** each stone gets an ESP32-S3 board with a capacitive pad (the physical stones aren't made yet; the boards are tested with foil pads). A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
 - **Computers:** Mac A runs the main canvas and the keystones; Mac B runs the zone and the Kinect.
 - **Keystone connection:** each stone has its own ESP32 board on its own USB-C cable, so the signals of different stones can never be confused. This works at the desk, but USB-C is only specified for short runs (Section 7.7).
@@ -337,13 +338,13 @@ Every room is different: where the projectors hang, where the camera looks from,
 **1. Projectors: the image on the floor.**
 - **Overhead projector (main canvas):** it looks straight down, so it needs no mapping. The window opens by itself on the first screen that isn't the laptop's.
 - **Main canvas in the projector's own shape:** the canvas uses the projector's aspect ratio (16:10), so no part of the image is cropped or wasted.
-- **Angled projector (interaction zone):** it projects from the side, so its image lands on the floor as a stretched, slanted shape. We switch on an **alignment grid** (a frame, a square and a centre cross) and move the four corners of a **corner pin** until the grid's frame sits on the real corners of the zone. A flip setting corrects a projector that hangs upside down.
+- **Angled projector (test room only):** in the real installation every projector hangs overhead, but in our test room the zone's projector had to stand to the side, so its image lands on the floor as a stretched, slanted shape. We switch on an **alignment grid** (a frame, a square and a centre cross) and move the four corners of a **corner pin** until the grid's frame sits on the real corners of the zone. A flip setting corrects a projector that hangs upside down.
 - **Edges:** both images fade out softly at their borders (a vignette), so the projection doesn't stop at a hard line. On the edge where the canvas and the zone meet, **Join Seam** leaves the fade off, and the two projections are lined up so the threads run across.
 
 **2. The depth camera: where people are.** We use a Kinect (depth camera); in the show this would be overhead IR / depth tracking.
 - **Empty room:** with nobody in the zone, we capture a **background**: the depth of every point in the empty room. A person is anything at least 20 cm closer to the camera than that background, so walls and furniture are never mistaken for people.
 - **Distance range:** only what is between 1.5 and 4 m from the camera counts. Nothing too close to the lens or beyond the zone is counted.
-- **Four corners:** the camera sees the zone from its own position, and the angled projection is stretched by hand, so a simple scale doesn't line them up (the light drifted off people's feet). Instead, the system shows a ring on the floor in each corner of the zone. A person stands on it, the system records where the camera sees them, and after four corners it calculates a perspective mapping from camera to floor. Camera and projector then agree through the rings themselves, with no measuring tape.
+- **Four corners:** the camera sees the zone from its own position, and the projection itself may be stretched or mapped (in our test room, by the angled projector), so a simple scale doesn't line them up (the light drifted off people's feet). Instead, the system shows a ring on the floor in each corner of the zone. A person stands on it, the system records where the camera sees them, and after four corners it calculates a perspective mapping from camera to floor. Camera and projector then agree through the rings themselves, with no measuring tape.
 - **Auto Calibrate:** the first manual run was "one step behind": each corner was captured while Halim was already walking back to the laptop to press the button. Now the ring moves from corner to corner by itself and captures each one only when someone has stood still on it for two seconds. Result in the room: precise.
 - **Saved per room:** the background and the corner mapping are saved as files that belong to that room, and are redone in every new space. When calibration is finished, the marker ring switches itself off. (We once found a "ghost visitor" that had been standing in a corner for 74 minutes: the marker from an unfinished calibration.)
 
@@ -358,7 +359,7 @@ Every room is different: where the projectors hang, where the camera looks from,
 **4. Stone positions: where the network grows.** In the keystone editor we drag each stone on a to-scale top view to where it really stands. The positions are saved in the venue file, and a new network is grown around them in about four seconds.
 
 **In short, setting up a room:**
-1. Open both projector windows. Line up the angled projector with the alignment grid and the corner pin, and line up the two projections at the seam.
+1. Open both projector windows. Check each image against the floor with the alignment grid (and correct with the corner pin if a projector can't hang straight overhead), and line up the two projections at the seam.
 2. With the zone empty, capture the camera background, then run Auto Calibrate by standing on each corner ring in turn.
 3. Plug in the keystone boards and touch each stone once to check it.
 4. Drag the stones in the editor to their real positions.
