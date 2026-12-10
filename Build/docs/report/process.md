@@ -6,7 +6,7 @@
 
 ## 1. In short
 
-Organic Connections is a living network projected onto the floor of Kortrijk Xpo. It looks like mycelium hanging in the dark under a set of stones. When a visitor touches a stone (a **keystone**), its threads light up, a soft ripple runs through the network and the threads reach toward the other stones. When two people hold two stones at the same time, the stones connect. Walking through the interaction zone in front of the canvas brings a light that follows your feet. When everyone leaves, the network slowly settles back to rest.
+Organic Connections is a living network projected onto the floor of Kortrijk Xpo. It looks like mycelium hanging in the dark between a set of standing stones. When a visitor touches a stone (a **keystone**), its threads light up, a soft ripple runs through the network and the threads reach toward the other stones. When two people hold two stones at the same time, the stones connect. Walking through the interaction zone in front of the canvas brings a light that follows your feet. When everyone leaves, the network slowly settles back to rest.
 
 It took us about five weeks, from the first TouchDesigner sketches on 2 November to a working proof of concept on 9 December. In that time we built and rejected **ten visual directions** before arriving at the final one, *v10 · hanging mycelium*. In the same period we built the full interaction loop, with real touch stones, a depth camera and two projectors. This chapter tells that story: what we tried, what each attempt taught us, why we chose what we chose, and how the final system works.
 
@@ -40,7 +40,7 @@ Because we didn't know which version would be funded, we made one rule early: **
 ![Drawing 03 (concept, being redrawn): the main canvas is built from zones, each one projector image; the installation starts with one zone and grows](img/brief_a_zones_top_view.jpg)
 
 **The three zones** stay as before:
-- the **awareness zone**, the space around the installation where visitors first see it. It has nothing in it of its own: the hanging stones and the projection have to catch people's attention from that distance;
+- the **awareness zone**, the space around the installation where visitors first see it. It has nothing in it of its own: the hanging stones (decorative, hung 5 m up) and the projection have to catch people's attention from that distance;
 - the **interaction zone** in front of the canvas, a projected floor with overhead (IR / depth) tracking, where the network responds to people's feet;
 - the **main canvas**, the projected floor with the keystones, where touch grows the network.
 
@@ -69,7 +69,7 @@ The software was already built for this: the venue is a file (canvas size, keyst
 3. output a projector-ready image;
 4. be easy to demo and record.
 
-For the proof of concept we scaled the venue down to what we could set up in a room: a **4 × 2.5 m main canvas** projected from above (16:10, the projector's own aspect ratio), four keystones hanging over it, and a **4 × 3 m interaction zone** in front of it with its own projector and a Kinect depth camera. In our test room the zone's projector had to stand at an angle; in the real installation both are projected from overhead (Section 7.1).
+For the proof of concept we scaled the venue down to what we could set up in a room: a **4 × 2.5 m main canvas** projected from above (16:10, the projector's own aspect ratio), four keystones standing on it, and a **4 × 3 m interaction zone** in front of it with its own projector and a Kinect depth camera. In our test room the zone's projector had to stand at an angle; in the real installation both are projected from overhead (Section 7.1).
 
 ---
 
@@ -194,6 +194,8 @@ The new idea: a **semi-realistic 3D mycelium**, fully formed, kept in the dark a
 
 ![Pass 1: the network on the floor, between the stones (orbit view)](img/15_v10_pass1_floor.jpg)
 ![Pass 2: hanging under the stones](img/16_v10_pass2_hanging.jpg)
+
+*Later the stone design changed: the keystones now stand on the floor, 80–100 cm high (drawing 05), and the network hangs between their tops, in the same 0.95 m deep volume. The stones hanging from the ceiling stayed as decoration only; they are not part of the system.*
 ![Pass 3: bands of strands between every pair of stones; the webbing is gone](img/17_v10_pass3_bands.jpg)
 ![Pass 4: strands use the whole volume](img/18_v10_whole_volume.jpg)
 ![The same network from the projector's point of view (top)](img/19_v10_top_view.jpg)
@@ -233,7 +235,7 @@ We finished the phase with a clean-up: the older renderers (v9, the feet project
 | Generator identical to the study | what we approve in the browser is exactly what is projected | "close enough" ports |
 | Black and white, at most a soft colour per stone | the brief's visual language; the client said "not disco" | multicolour, fluid backgrounds |
 | Calm as the target emotion | the network should invite touch, not overwhelm; it gives touches weight | fast, busy turnover (v9) |
-| Hanging network under the stones | matches the physical installation (stones hang from above) and gives depth | a flat floor network |
+| A network hanging between the stones, in a volume up to their height | joins the tops of the standing stones, and the threads sagging toward the floor give depth from above | a flat floor network |
 | Canvas and zone as one network | visitors should feel they walk *into* the same organism | a separate effect at people's feet (rings, streaming branches) |
 | One board and one cable per stone | a stone's touch can never be mistaken for another's | one board reading several stones |
 | A closed LAN for the venue, if USB-C doesn't reach (planned) | the venue network is off limits and guest Wi-Fi is too unreliable; Ethernet runs 100 m and PoE powers the board over the same cable | venue or guest networks |
@@ -282,10 +284,11 @@ The full record is in the git history (one commit per step) and in `docs/decisio
 
 ### 7.1 The physical setup (proof of concept)
 
-- **Main canvas:** 4 × 2.5 m of floor, projected straight down by projector 1 (1280 × 800). Four keystones (K1–K4) hang above it at their positions from the venue file.
+- **Main canvas:** 4 × 2.5 m of floor, projected straight down by projector 1 (1280 × 800). Four keystones (K1–K4) stand on it at their positions from the venue file.
 - **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2. A Kinect depth camera tracks people there.
 - **Test room versus venue:** in our test room, projector 2 could only stand at an angle, so its image is corner-pin mapped. This is for testing only. In the real installation (Hall 4) every zone, including the interaction zone, is projected straight down from the 5 m rig, with overhead tracking added for the interaction zone.
 - **Keystones:** each stone gets an ESP32-S3 board with a capacitive pad (the physical stones aren't made yet; the boards are tested with foil pads). A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
+- **Hanging stones:** decorative stones hung from the ceiling (5 m). They are not connected to TouchDesigner or to the visuals.
 - **Computers:** Mac A runs the main canvas and the keystones; Mac B runs the zone and the Kinect.
 - **Keystone connection:** each stone has its own ESP32 board on its own USB-C cable, so the signals of different stones can never be confused. This works at the desk, but USB-C is only specified for short runs (Section 7.7).
 
