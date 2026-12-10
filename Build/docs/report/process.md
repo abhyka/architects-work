@@ -217,9 +217,35 @@ Then we designed the **interaction zone** as part of the same network rather tha
 ![Edge reach: before (left) and after (right), side branches run out to the border](img/23_v10_edge_reach_before_after.jpg)
 ![The final result: the main canvas (top) and the interaction zone (bottom) meeting on the floor](img/24_final_canvas_and_zone.jpg)
 
-We finished the phase with a clean-up: the older renderers (v9, the feet projection, the growth core) were removed from the working file (they stay in git), and debug code was removed (one debug preview alone cost 4 ms of CPU per frame). We added a README, annotations and a control panel. The last addition was a **keystone editor**: drag the stones on a to-scale top view, and the network is rebuilt around their new positions in about four seconds, so the installation adapts to where the stones really hang.
+We finished the phase with a clean-up: the older renderers (v9, the feet projection, the growth core) were removed from the working file (they stay in git), and debug code was removed (one debug preview alone cost 4 ms of CPU per frame). We added a README, annotations and a control panel. The last addition was a **keystone editor**: drag the stones on a to-scale top view, and the network is rebuilt around their new positions in about four seconds, so the installation adapts to where the stones really stand.
 
 ![Keystone editor: drag a stone, release, and a new network is grown around it](img/25_keystone_editor.jpg)
+
+### 4.9 10 December: preparing the jury presentation on a scale model
+
+At the final jury (17 December) we show the installation on a **scale model of Hall 4**: the main canvas and the interaction zone, projected by **one projector straight above the model**. The model's size isn't fixed yet, so the setup had to adapt to it in the room, not in advance.
+
+What we show, and how:
+- **The real keystones:** the touch boards are connected as in the proof of concept, so the jury can touch the stones on the model and see the network answer (keys 1–4 on the laptop as a backup).
+- **Simulated visitors:** a scale model has no room for people to walk in, so visitors in the zone are simulated. Dummy Run got a **Visitors Only** option: simulated people walk into the zone, wander and leave, while touch stays real.
+- **One image for one projector:** the PoC uses two projectors, one per zone. For the model, the canvas and the zone are joined into **one image** at the same scale (canvas on top of the zone, the network running across the seam), so a single projector covers both.
+
+The **Model** page in the control panel fits that image to the model:
+- **Projector resolution:** the image is fitted into the projector's own resolution, with black around it.
+- **Rotate 90°:** canvas plus zone (4 × 5.5 m) is deeper than it is wide, so it is turned to use more of a widescreen projector. It can be switched off if the model stands the other way.
+- **Flip:** horizontal and vertical, for however the projector is mounted.
+- **Alignment grid:** a frame, a centre cross and a line on the seam, to line up with the model's edges.
+- **Corner pin and brightness:** for small corrections when the projector isn't exactly above the model.
+
+![Model projector output with the alignment grid: rotated, the main canvas on the left, the interaction zone on the right; the line just left of the centre cross is the seam](img/26_model_projector_grid.jpg)
+
+**Setting up on the day:**
+1. Open the model window on the projector and switch on the grid.
+2. Set rotate, flip and the corner pin until the grid's frame sits on the model's edges.
+3. Drag the stones in the keystone editor to where they stand on the model, so the network grows around them.
+4. Turn on Dummy Run with Visitors Only, plug in the keystone boards and touch each stone once.
+
+The image keeps the PoC's proportions (canvas 4 × 2.5 m, zone 4 × 3 m). If the model has other proportions, only the venue file changes: the network is generated for whatever size it is given.
 
 ---
 
@@ -393,6 +419,39 @@ Each area gets its own computer, all connected over the closed LAN. This raises 
 
 The cabling (routes, lengths, switches, possibly fibre for the longest runs) will be decided if the project is built.
 
+### 7.8 Scaling the software if the project is approved
+
+The proof of concept was built so that size and place are data, not code. The venue is a file, the network is generated for any canvas size and any stone positions, every input and output is a swappable module, and all positions are in metres. That makes the first steps cheap. The proof of concept also has fixed limits, though, which we chose to keep it small and fast. Scaling up means removing them one by one.
+
+**What scales already (changes in the venue file only):**
+- **Canvas and zone size:** the network is generated for whatever size the file gives, for example the 7 × 4.4 m minimum zone instead of 4 × 2.5 m.
+- **Stone positions:** dragged in the keystone editor, or typed in the file.
+- **Stone identity:** each board reports its own stone (K1, K2…), and the OSC addresses work for any number of stones.
+- **Projector shape:** the canvas follows the projector's aspect ratio, and each output window has its own mapping.
+
+**Fixed limits in the proof of concept:**
+
+| Limit | Where | What it takes to change |
+|---|---|---|
+| **4 keystones per network** (6 pairs) | network generator, live state, shader | make the stone count a setting; the shader reads stones from a data texture instead of fixed lists of 4. Generator and browser study change together, because they must stay identical |
+| **3 stones in the interaction zone** | same places | the same change as above |
+| **4 visitors at a time** with a light (21 lights in total) | live state, shader | more light slots; check the cost per light |
+| **One canvas and one zone per file** | venue file, output | a list of zones in the venue file, each with its own canvas, stones and projector; one network per zone, joined at the shared edges the way canvas and zone are joined now |
+| **One depth camera** | tracking | one camera per zone (about two cameras for a 7 m zone from a 5 m rig), each calibrated with the four-corner method and merged into one list of people in floor metres |
+| **One projector per zone** | output | more projectors per zone with overlapping images and soft edge blending, against shadows from visitors |
+| **1280 px per image** | TouchDesigner Non-Commercial, used for development | the show machines render at the projectors' own resolution; nothing in the project assumes a final size |
+
+**Performance sets the real limit.** The cost grows with the area: the 4 × 2.5 m canvas has about 205,000 line segments and runs at 60 fps on the development laptop. A 7 × 4.4 m zone covers about three times that area. The earlier v9 network at 7 m was already over budget on the same laptop. So the rule is **one computer per zone, measured on the show PC**. A zone that is too heavy gets a lower network density (a setting that already exists) rather than a lower frame rate.
+
+**If the project is approved with a limited budget**, the order we would scale in:
+1. **The minimum area only:** one main canvas plus its interaction zone, at least four keystones, one projector each, one computer. This is the proof of concept at full size: mostly a change of the venue file, plus the tracking cameras and the keystone connection (Section 7.7). The software limits above don't have to change.
+2. **More stones or a wider zone:** make the stone count a setting (the first two rows of the table). This is the biggest software change, because generator, study and shader change together.
+3. **More zones side by side:** the list of zones, one network per zone and one computer per zone, synced over the closed LAN.
+4. **More projectors per zone:** edge blending, only where shadows turn out to be a problem.
+5. **Corridor and Hall 5:** their own computers, driven by touches shared from Hall 4 (the sync question in Section 7.7).
+
+Each step works on its own, so the installation can stop at any step and still be complete.
+
 ## 8. Status and what is still open
 
 **Working in the proof of concept:**
@@ -408,7 +467,9 @@ The cabling (routes, lengths, switches, possibly fibre for the longest runs) wil
 - the show PC's performance, at the final resolution;
 - how Hall 4, the corridor and Hall 5 stay in sync over the closed LAN (Section 7.7);
 - the minimum area on the real floor: confirm the projection size per zone with the client and facility manager;
-- the keystone connection at venue distances: USB-C (about 4 m passive) or the closed LAN with PoE (Section 7.7); cabling to be decided if the project is built.
+- the keystone connection at venue distances: USB-C (about 4 m passive) or the closed LAN with PoE (Section 7.7); cabling to be decided if the project is built;
+- the scale model for the jury: its size, and the projector set up and aligned on the day (Section 4.9);
+- the software limits for a larger build: 4 keystones and 3 zone stones per network, one zone per file, one camera (Section 7.8).
 
 ---
 
@@ -449,4 +510,5 @@ The cabling (routes, lengths, switches, possibly fibre for the longest runs) wil
 | 23 | Edge reach, before and after | 8 Dec |
 | 24 | Final canvas and interaction zone | 9 Dec |
 | 25 | Keystone editor | 9 Dec |
+| 26 | Model projector output with the alignment grid | 10 Dec |
 
