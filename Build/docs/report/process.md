@@ -124,7 +124,7 @@ We pushed the particle version far, after references by Refik Anadol: millions o
 ![v4 corridors: the network as dark channels through a flow](img/09_v4_corridors.jpg)
 ![v5: the mycelium as a particle sculpture](img/10_v5_particle_sculpture.jpg)
 
-**Why we stopped:** they were impressive, but the network itself (the thing visitors are supposed to grow and connect) dissolved into smoke and fur. The interaction became hard to read, and the look drifted away from the brief's black background with white branches.
+**Why we stopped:** the network itself (the thing visitors are supposed to grow and connect) dissolved into smoke and fur. The interaction became hard to read, and the look drifted away from the brief's black background with white branches.
 
 ### 4.6 28 November – 4 December: v9 · Adaptive network (chosen, then replaced)
 
@@ -315,7 +315,6 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 - touch through the real stones: the stones aren't made yet, so touch is tested with foil pads on the boards;
 - the show PC's performance, at the final resolution;
 - how Hall 4 and Hall 5 stay in sync;
-- the TouchDesigner licence (pending with Derivative);
 - the LED corridor and Wi-Fi keystones, for the Baseline / Best case versions.
 
 ---
@@ -324,7 +323,7 @@ Both projections render at **60 fps** on the development laptop (about 11 ms per
 
 - **Make it work before making it pretty.** Building every input and output as a stub first meant that each of the ten visual directions could be tested in the real loop on the day it was made.
 - **Prototype where it is fast.** The browser studies let us try four passes of v10 in one day. TouchDesigner then only had to perform a design we had already approved.
-- **A beautiful image is not yet an interaction.** v4 and v5 were the most spectacular directions, and we dropped them because the visitor's effect was no longer readable. v9 was readable but too busy. v10 works because the network is always there and touch *changes* it.
+- **A rich image is not yet an interaction.** We dropped v4 and v5 because the network, and with it the visitor's effect, was no longer readable. v9 was readable but too busy. v10 works because the network is always there and touch *changes* it.
 - **One word can steer a design.** Choosing "calm" settled many small questions (speed of the ripple, length of the release, how bright a touch gets, whether colour is allowed).
 - **An AI assistant speeds up building, not deciding.** It made it possible to try ten directions in five weeks, but only because the brief, the rules and the checks were written down, and every design call stayed with us.
 - **Small details make it feel like one organism**, like a thread crossing the seam between two projectors at the right height.
