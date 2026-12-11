@@ -927,3 +927,9 @@
   - one touch K1, old → clear: 23.8 8.4 4.6 1.6 4.2 7.1 → 23.0 5.0 2.1 0.3 2.7 5.5 (the touch stays at K1, everything else 25-80 % darker)
   - K1 + K2 held, old → clear: 27.7 46.9 5.4 5.5 20.5 8.0 → 28.8 49.5 2.1 1.0 23.2 3.2 (the route a bit brighter and cyan, the rest 2.5-5× darker)
   - Same pattern as the study. No errors; still `media/stills/v10/td_clear_connection_k1k2.png` (untracked).
+
+## 11 Dec 2026: webcam source removed; one projector component (Halim)
+- **Webcam tracking removed** (not needed: Kinect depth or simulated walkers): `videodevicein_cam`, `null_cam`, `null_bg`, `blobtrack_people` (+ callbacks), `info_blobs`, the Webcam page (threshold, blob size, flips, capture background), the `webcam` Source option (tracking and control panel menus), `_webcam` in `TrackingExt`, the Capture Background branch in `parexec_tracking`.
+- **One projector logic** (Halim: "we just need to swap out what is projected"): the canvas and zone chains were identical except for the image. Now one component, `output/projector_canvas` (select Image → alignment grid sized from the image → container → borderless window), with pars Image, Display, Screen (which external screen when Display is -1), Grid, Title. `projector_zone` is a TD **clone** of it, so the inside exists once and stays in sync; only its pars differ (zone image, Screen 1). Both windows can be open at once, because in the demo one computer drives both projectors. The 24 operators of the two old chains are gone; the control panel and `parexec_projector` (Ovopen / Zoopen …) are unchanged for the user.
+- Not changed: the model projector (its image is prepared differently: canvas + zone joined, rotate, corner pin).
+- Checked: grid on both from the panel, images 1280 × 800 / 1280 × 960, every Open / Close target exists, no new errors. Not tested: windows on two real projectors.

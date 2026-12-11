@@ -50,7 +50,7 @@ interaction zone 4 × 3 m in front of it (set by one Kinect v1 at 5 m tracking a
 | `null_out_people` (table) | `id, x, y, vx, vy, age` — one row per person, floor metres, velocity in m/s, age in s since first seen |
 
 - `id` stays stable while a person is tracked; a new id after a loss.
-- Source switch (stub / webcam / depth) inside the COMP; the table never changes shape.
+- Source switch (stub / depth; the webcam source was removed 11 Dec 2026) inside the COMP; the table never changes shape.
 - **Kinect (depth)** source: reads a depth image in **metres** through the `Depth TOP` par (now `/project1/renderselect1`: Render Select, buffer 1, of the Freenect TOP `Freenect1` with Depth Output = Meters). Empty-room background in `config/depth_background.npy` (Capture Background). Mount = overhead (show) or front (desk test).
 
 ## F2 Projection at feet — `op.Feet`

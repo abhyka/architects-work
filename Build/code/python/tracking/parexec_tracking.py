@@ -1,10 +1,8 @@
 """parexec_tracking.py - /tracking/parexec_tracking (parameterexecuteDAT)
 
 Reset: clear all people. Capture / Clear Depth Background: the Kinect's empty room.
-Capture Corner / Clear Calibration: the 4-corner calibration (Calibrate page). Capture Background: grab the current camera frame as the
-empty floor for the Blob Track background subtraction (null_bg is a locked null;
-unlock it for a few frames so it takes a new image). Switching Source clears people
-so ids from the old source don't linger.
+Capture Corner / Clear Calibration: the 4-corner calibration (Calibrate page). Switching Source
+clears people so ids from the old source don't linger. (The webcam source was removed 11 Dec 2026.)
 """
 
 
@@ -27,9 +25,4 @@ def onPulse(par):
         parent.Tracking.AutoCalibrate()
     elif par.name == 'Clearcalib':
         parent.Tracking.ClearCalibration()
-    elif par.name == 'Capturebg':
-        bg = parent.Tracking.op('null_bg')
-        if bg is not None:
-            bg.lock = False
-            run("op.Tracking.op('null_bg').lock = True", delayFrames=3)
     return
