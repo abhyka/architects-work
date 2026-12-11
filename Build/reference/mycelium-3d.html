@@ -1,0 +1,1412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mycelium 3D study (v10)</title>
+<style>
+/* v10 study (7 Dec 2026): a semi-realistic mycelium fully formed in 3D between the keystones,
+   kept dark; only light reveals it. Idle: a few point lights drift and breathe through the volume.
+   Touch: the stone becomes a light, light runs out through the network, idle lights gather to it.
+   Two stones held: the route between them lights up from both ends and pulses.
+   Black and white only. Built to port: one lighting function per vertex (a GLSL MAT in TD). */
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#e6e6e6;font:13px/1.45 system-ui,-apple-system,sans-serif;overflow:hidden}
+canvas{display:block}
+.hud{position:fixed;left:14px;top:12px;pointer-events:none;text-shadow:0 0 4px #000}
+.hud b{font-weight:600;font-size:14px}
+.hud .st{margin-top:4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.hud .k{margin-top:4px;color:#888;font-size:12px}
+.panel{position:fixed;right:12px;top:12px;width:250px;background:rgba(10,10,10,.82);border:1px solid #222;border-radius:8px;padding:10px 12px;max-height:calc(100vh - 24px);overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box}
+.panel.min .body{display:none}
+.panel h2{margin:0;font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;cursor:pointer;letter-spacing:.05em;text-transform:uppercase;color:#aaa}
+.row{display:grid;grid-template-columns:92px 1fr 34px;gap:6px;align-items:center;margin-top:7px;font-size:12px;color:#bbb}
+.row input{width:100%;accent-color:#ddd}
+.row span{text-align:right;color:#888;font-variant-numeric:tabular-nums}
+.btns{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+button{background:#151515;color:#ddd;border:1px solid #333;border-radius:5px;padding:5px 8px;font:inherit;font-size:12px;cursor:pointer}
+button.on{background:#e6e6e6;color:#000;border-color:#e6e6e6}
+label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;color:#bbb}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div class="hud">
+  <b>Mycelium 3D · v10 study</b>
+  <div class="st" id="state">idle</div>
+  <div class="k">hold 1 2 3 4 = keystones K1–K4 (or click a stone) · q w e = simulated visitors · click in the zone (top views) = walk there, r = leave · space = auto demo</div>
+  <div class="k" id="zoneHud"></div>
+</div>
+<div class="panel" id="panel">
+  <h2 id="ptitle">Controls <span>–</span></h2>
+  <div class="body">
+    <div class="btns">
+      <button id="vOrbit" class="on">Orbit view</button>
+      <button id="vTop">Projector (top)</button>
+      <button id="vZone">Canvas + zone</button>
+      <button id="demo">Auto demo</button>
+      <button id="regen">New network</button>
+    </div>
+    <div class="btns">
+      <button id="sLines" class="on">Lines</button>
+      <button id="sDash">Dashes</button>
+      <button id="sField">Field</button>
+      <button id="sFlow">Flow</button>
+      <button id="sPix">Pixels</button>
+    </div>
+    <div id="pixRows" style="display:none">
+      <div class="row">Block (px)<input id="pcell" type="range" min="12" max="140" step="2" value="44"><span></span></div>
+      <div class="row">Threshold<input id="pthr" type="range" min="0.002" max="0.06" step="0.001" value="0.012"><span></span></div>
+      <div class="row">Fill<input id="pgain" type="range" min="0" max="30" step="0.5" value="9"><span></span></div>
+      <div class="row">Detail<input id="pdet" type="range" min="0" max="2" step="0.05" value="0.8"><span></span></div>
+    </div>
+    <div id="flowRows" style="display:none">
+      <div class="row">Particles (k)<input id="pcount" type="range" min="2" max="40" step="1" value="14"><span></span></div>
+      <div class="row">Speed (cm/s)<input id="pspeed" type="range" min="1" max="40" step="0.5" value="7"><span></span></div>
+      <div class="row">Trail (cm)<input id="ptrail" type="range" min="0.3" max="10" step="0.1" value="2.2"><span></span></div>
+      <div class="row">Swirl<input id="swirl" type="range" min="0" max="1.5" step="0.05" value="0.3"><span></span></div>
+    </div>
+    <div id="dashRows" style="display:none">
+      <div class="row">Dash (mm)<input id="dlen" type="range" min="3" max="40" step="1" value="12"><span></span></div>
+      <div class="row">Spacing (mm)<input id="dsp" type="range" min="6" max="60" step="1" value="22"><span></span></div>
+    </div>
+    <div class="k" style="margin-top:10px;color:#aaa">Interaction zone: visitors light up its network</div>
+    <div class="row">Zone network<input id="zden" type="range" min="0" max="2" step="0.1" value="1"><span></span></div>
+    <div class="row">Zone colour<input id="zcol" type="range" min="0" max="1" step="0.05" value="0.8"><span></span></div>
+    <div class="row">Visitor light<input id="vli" type="range" min="0" max="2" step="0.05" value="0.9"><span></span></div>
+    <div class="row">Visitor reach<input id="vrc" type="range" min="0.5" max="3" step="0.05" value="1.7"><span></span></div>
+    <div class="row">Visitor breath (s)<input id="vbr" type="range" min="3" max="20" step="0.5" value="9"><span></span></div>
+    <label class="chk"><input id="walkers" type="checkbox" checked> simulated visitors (walk, stop, leave)</label>
+    <label class="chk"><input id="markers" type="checkbox" checked> show the people and the zone</label>
+    <div class="row">Idle lights<input id="nL" type="range" min="2" max="10" step="1" value="10"><span></span></div>
+    <div class="row">Breath (s)<input id="breath" type="range" min="3" max="20" step="0.5" value="7"><span></span></div>
+    <div class="row">Light reach<input id="reach" type="range" min="0.15" max="1" step="0.01" value="0.36"><span></span></div>
+    <div class="row">Darkness<input id="amb" type="range" min="0" max="0.12" step="0.002" value="0.02"><span></span></div>
+    <div class="row">Touch weight<input id="tw" type="range" min="0.3" max="2.5" step="0.05" value="1"><span></span></div>
+    <div class="row">Ripple<input id="ripA" type="range" min="0" max="2.5" step="0.05" value="1"><span></span></div>
+    <div class="row">Ripple speed<input id="ripV" type="range" min="0.2" max="2" step="0.05" value="0.7"><span></span></div>
+    <div class="row">Ripple push (cm)<input id="ripP" type="range" min="0" max="10" step="0.5" value="3"><span></span></div>
+    <div class="row">Exposure<input id="exp" type="range" min="0.2" max="4" step="0.05" value="1.4"><span></span></div>
+    <div class="row">Glow<input id="bloom" type="range" min="0" max="2" step="0.05" value="0.45"><span></span></div>
+    <div class="row">Depth fade<input id="fog" type="range" min="0" max="0.9" step="0.01" value="0.55"><span></span></div>
+    <div class="row">Sway (mm)<input id="sway" type="range" min="0" max="25" step="0.5" value="8"><span></span></div>
+    <div class="row">View drift<input id="drift" type="range" min="0" max="0.5" step="0.01" value="0.2"><span></span></div>
+    <div class="row">Connections<input id="conn" type="range" min="2" max="14" step="1" value="7"><span></span></div>
+    <div class="row">Hyphae<input id="dens" type="range" min="0.2" max="2.5" step="0.1" value="1"><span></span></div>
+    <label class="chk"><input id="grow" type="checkbox" checked> growth (main strands grow out and draw back; fine branches fade with them)</label>
+    <div id="growRows" style="display:none">
+      <div class="row">Branch life (s)<input id="gcyc" type="range" min="10" max="180" step="5" value="125"><span></span></div>
+      <div class="row">Growing strands<input id="gamt" type="range" min="0" max="1" step="0.05" value="1"><span></span></div>
+      <div class="row">Growth speed<input id="gspd2" type="range" min="0.5" max="4" step="0.1" value="2.7"><span></span></div>
+      <div class="row">Growth glow<input id="gglow" type="range" min="0" max="3" step="0.05" value="1.8"><span></span></div>
+      <div class="row">Touch growth (m/s)<input id="gspd" type="range" min="0.1" max="2" step="0.05" value="0.6"><span></span></div>
+    </div>
+    <div class="row">Bottom branches<input id="under" type="range" min="0" max="3" step="0.1" value="1"><span></span></div>
+    <div class="row">Edge reach<input id="edge" type="range" min="0" max="2" step="0.1" value="1"><span></span></div>
+    <div class="row">Stone glow<input id="sglow" type="range" min="0" max="0.6" step="0.01" value="0.18"><span></span></div>
+    <label class="chk"><input id="deep" type="checkbox" checked> deep dark (only the lights reveal it, branches to the bottom)</label>
+    <div id="deepRows" style="display:none">
+      <div class="row">Depth cue<input id="deepR" type="range" min="0" max="2" step="0.05" value="0"><span></span></div>
+      <div class="row">Low lights<input id="deepLow" type="range" min="0" max="1" step="0.05" value="1"><span></span></div>
+    </div>
+    <label class="chk"><input id="colour" type="checkbox" checked> colour per keystone (fades with distance)</label>
+    <div id="creachRow" style="display:none">
+      <div class="row">Colour reach (m)<input id="creach" type="range" min="0.2" max="3" step="0.05" value="1.2"><span></span></div>
+      <div class="row">Colour strength<input id="csat" type="range" min="0" max="1" step="0.05" value="0.7"><span></span></div>
+    </div>
+    <label class="chk"><input id="bg" type="checkbox"> background flow field</label>
+    <div id="bgRows" style="display:none">
+      <div class="row">Flow strength<input id="bgS" type="range" min="0.1" max="3" step="0.05" value="1"><span></span></div>
+      <div class="row">Flow speed (cm/s)<input id="bgV" type="range" min="0.5" max="15" step="0.5" value="3"><span></span></div>
+      <div class="row">Flow particles (k)<input id="bgN" type="range" min="1" max="30" step="1" value="8"><span></span></div>
+    </div>
+    <label class="chk"><input id="grad" type="checkbox"> gradient light (instead of the point lights)</label>
+    <div id="grRows" style="display:none">
+      <div class="row">Gradient glow<input id="grg" type="range" min="0.2" max="3" step="0.05" value="1"><span></span></div>
+      <div class="row">Gradient backdrop<input id="grb" type="range" min="0" max="0.6" step="0.01" value="0.07"><span></span></div>
+      <div class="row">Gradient size (m)<input id="grs" type="range" min="0.4" max="2.5" step="0.05" value="0.8"><span></span></div>
+    </div>
+    <label class="chk"><input id="cores" type="checkbox"> show the light cores</label>
+    <label class="chk"><input id="dust" type="checkbox" checked> spores in the air</label>
+    <div class="k" id="info" style="margin-top:8px;color:#666;font-size:11px"></div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
+
+// ---------- venue: PoC main canvas 4 x 2.5 m (config/venue_poc.json) ----------
+// world: x = floor x - 2, z = floor y - 1.25 (back wall at -1.25), y = height
+const CW = 4, CD = 2.5, VH = 0.95;
+const KS_FLOOR = [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
+// 7 Dec: the keystones hang; their nodes sit at the top of the volume, right under the stones' bottoms
+const KS = KS_FLOOR.map(([x, y]) => [x - CW / 2, VH, y - CD / 2]);
+const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
+const GR = {gt: [0, 0, 0, 0], ph: [0, .27, .55, .8]};   // growth option state (see growUpdate)
+const MAXL = 21;                       // lights in the shader: idle (<=10) + 4 stones + 4 visitors + 3 zone stones (18-20)
+
+// ---------- small vector helpers (arrays) ----------
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const len = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const lerp3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function makeNoise(r) {                // smooth 3D vector field (sums of warped sines)
+  const f = []; for (let i = 0; i < 9; i++) f.push([r() * 2 + .6, r() * 2 + .6, r() * 2 + .6, r() * 6.283]);
+  return (x, y, z) => { const o = [0, 0, 0];
+    for (let c = 0; c < 3; c++) { let s = 0; for (let j = 0; j < 3; j++) { const q = f[c * 3 + j];
+      s += Math.sin(x * q[0] + y * q[1] * 1.3 + z * q[2] + q[3] + Math.sin(y * q[0] * .7 + z * q[1] - x * .5 + q[3]) * .9); }
+      o[c] = s / 3; }
+    return o; };
+}
+
+// ---------- network generation ----------
+function generate(seed, dens, nPer, under, edge = 1, zone = 1) {
+  // v10 pass 3 (7 Dec, Halim: "kind of creepy for our audience; increase the connections but remove the
+  // spider-like webbing"): no junction mesh, no sagging cords, no bridges, no tufts. Every PAIR of stones
+  // is joined by a braided band of strands that leave from under the stones, sink to their own height,
+  // flow across and part / merge like a river delta. Root-like explorers reach from each stone toward
+  // the edges and fade (they fill the space without closing cells). Fine vein fans along the strands.
+  let r = mulberry32(seed); const noise = makeNoise(r), flow = makeNoise(r);   // r: let, step 7 swaps in its own stream
+  const rv = () => { let v; do { v = [r() * 2 - 1, r() * 2 - 1, r() * 2 - 1]; } while (dot(v, v) > 1 || dot(v, v) < 1e-4); return norm(v); };
+  const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // 1. strands per pair: a shared bowed base curve, each strand with its own height and lateral lane
+  const strands = [];
+  PAIRS.forEach(([a, b], pi) => {
+    const A = KS[a], B = KS[b], L0 = Math.hypot(B[0] - A[0], B[2] - A[2]);
+    const dir = norm([B[0] - A[0], 0, B[2] - A[2]]), side = [-dir[2], 0, dir[0]];
+    const bow = (r() - .5) * .35 * L0, ofs = r() * 50;
+    const m = nPer + Math.floor(r() * 3) - 1;
+    for (let j = 0; j < m; j++) {
+      const lane = ((j + .5) / m - .5) * 2 * (.12 + .1 * r()) * L0;     // spread across the band
+      // 7 Dec (Halim: use the whole volume): each strand has its own deepest point anywhere in the depth,
+      // leaves the stone at a shallow angle (q >= 1), rises and falls along the way; the band is a tube
+      const h = .04 + Math.pow(r(), 1.5) * .8, q = 1 + r() * .6, kq = 2 + r() * 3, pq = r() * 6.283, o2 = r() * 50;
+      const und = (.05 + r() * .15) * Math.min(1, L0), ku = 1 + r() * 1.5, pu = r() * 6.283, vlane = (r() - .5) * .25 * Math.min(1, L0);
+      const n = Math.ceil(L0 * 1.3 / .012), pts = [];
+      for (let i = 0; i <= n; i++) {
+        const s = i / n, env = Math.pow(Math.sin(Math.PI * s), .8);
+        const merge = .5 + .5 * Math.sin(s * kq * Math.PI + pq);          // lanes part and merge
+        const lat = (bow * 4 * s * (1 - s)) + lane * env * (.35 + .65 * merge);
+        const prof = Math.pow(Math.sin(Math.PI * s), q);                    // gradual descent, deepest mid-way
+        const y = VH - (VH - h) * prof + (und * Math.sin(2 * Math.PI * s * ku + pu) + vlane * (.35 + .65 * merge)) * env;
+        let p = [A[0] + (B[0] - A[0]) * s + side[0] * lat, y, A[2] + (B[2] - A[2]) * s + side[2] * lat];
+        const nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs);
+        p = add(p, mul(nz, .07 * env));
+        p[1] = Math.min(VH, Math.max(.06, p[1]));
+        pts.push(p);
+      }
+      const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+      strands.push({pi, a, b, pts, arc, L: arc[arc.length - 1]});
+    }
+  });
+  // 2. network distances between the stones: nominal = mean strand length per pair, shortest over pairs
+  const DK = KS.map((_, i) => KS.map((_, j) => i === j ? 0 : 1e3));
+  PAIRS.forEach(([a, b], pi) => {
+    const ss = strands.filter(s => s.pi === pi), m = ss.reduce((t, s) => t + s.L, 0) / ss.length;
+    DK[a][b] = DK[b][a] = m;
+  });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) DK[i][j] = Math.min(DK[i][j], DK[i][k] + DK[k][j]);
+  const pairD = PAIRS.map(([a, b]) => DK[a][b]);
+  // along a strand of pair (a, b): da + db = D exactly (every strand of the pair lights for the route)
+  for (const s of strands) {
+    const D0 = DK[s.a][s.b];
+    s.d = s.arc.map(x => { const f = x / s.L, da = f * D0, db = (1 - f) * D0; return KS.map((_, k) => Math.min(DK[k][s.a] + da, DK[k][s.b] + db)); });
+    const n = s.pts.length;
+    s.T = s.pts.map((p, i) => norm(sub(s.pts[Math.min(n - 1, i + 1)], s.pts[Math.max(0, i - 1)])));
+    s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
+  }
+  let P = [], D = [], Wt = [], R = [], G = [], DA = [];             // let: the zone (step 8) writes its own geometry
+  let segs = 0, rr = 0; const CAP = 600000;
+  let YLO = .04, ZLO = -1.3, ZHI = 1.3;                                 // where the walkers stop (the zone: floor level, in front)
+  // growth data (9 Dec, fourth take; own random stream so the geometry is unchanged): per vertex the
+  // clock it lives on (gC), where it sits along its main strand / root 0..1 (u), kind (gK: 0 = main
+  // strand or root, grows; 1 = fine hypha, fades in and out with its parent) and the network distance at
+  // the point where it hangs off its parent (gDA)
+  const rg = mulberry32(seed ^ 0x5bd1e995);
+  let gC = 0, gK = 0, gU = 0, gDA = null;
+  const seg = (p0, p1, d0, d1, w0, w1, u0 = gU, u1 = gU) => {
+    if (segs >= CAP) return; segs++;
+    P.push(p0[0], p0[1], p0[2], p1[0], p1[1], p1[2]);
+    D.push(d0[0], d0[1], d0[2], d0[3], d1[0], d1[1], d1[2], d1[3]);
+    Wt.push(w0, w1); R.push(rr, rr);
+    G.push(gC, u0, gK, gC, u1, gK);
+    const a0 = gK ? gDA : d0, a1 = gK ? gDA : d1;
+    DA.push(a0[0], a0[1], a0[2], a0[3], a1[0], a1[1], a1[2], a1[3]);
+  };
+  for (const s of strands) {                 // each strand grows out from one of its two stones
+    s.gc = rg(); const fromA = rg() < .5;
+    s.u = s.arc.map(x => fromA ? x / s.L : 1 - x / s.L);
+  }
+  // edge reaches (step 7) fade out toward the canvas border; everything else keeps its weight (x 1)
+  // edge reaches: lighter than a band, fading out at the border - except the front ones (open), which carry on
+  // into the zone's routes; those come in at the reach's weight (.7) and reach full weight 30 cm in (zf)
+  const fd = (s, i) => s.fade ? s.fade * (s.open ? 1 : 1 - sstep(.72, 1, s.arc[i] / s.L)) : s.zf ? .7 + .3 * (1 - sstep(s.zf, 1, s.arc[i] / s.L)) : 1;
+  // 3. each strand: a slim braided bundle (3-6 fibres), gathered tight, opening a little now and then
+  const bundles = list => { for (const s of list) {
+    const m = 3 + Math.floor(r() * 4), rb = .006, n = s.pts.length;
+    for (let j = 0; j < m; j++) {
+      const ph = r() * 6.283, rad = rb * (.3 + .7 * r()), tw = (r() < .5 ? -1 : 1) * (2 + r() * 3) * 6.283;
+      const kp = 2 + r() * 4, pp = r() * 6.283, wj = .85 * (.7 + .3 * r());
+      let prev = null, pd = null; rr = r();
+      for (let i = 0; i < n; i++) {
+        const a = s.arc[i], part = .6 + .8 * (.5 + .5 * Math.sin(a * kp + pp));
+        const open = 1 + 1.5 * ((s.fade ? 0 : Math.exp(-a / .05)) + (s.open || s.zf ? 0 : Math.exp(-(s.L - a) / .05)));   // edge reaches don't flare where they leave their band; no flare at the canvas-zone seam
+        const ang = ph + tw * a, [Nn, Bn] = s.F[i], rq = rad * part * open;
+        const p = add(s.pts[i], add(mul(Nn, Math.cos(ang) * rq), mul(Bn, Math.sin(ang) * rq)));
+        gC = s.gc; gK = 0;
+        if (prev) seg(prev, p, pd, s.d[i], wj * fd(s, i - 1), wj * fd(s, i), s.u[i - 1], s.u[i]);
+        prev = p; pd = s.d[i];
+      }
+    }
+  } };
+  bundles(strands);
+  // 4. walker for fans and explorers: forks in one plane, smooth flow, optional target height
+  const walk = (p0, dir0, fn0, L, d0, w0, o) => {
+    const stack = [[p0, dir0, fn0, L, 0, d0, w0, 0]];
+    while (stack.length && segs < CAP) {
+      let [p, dir, fn, Lb, gen, d, w, pl] = stack.pop();
+      rr = r();
+      const step = o.step || .01;
+      let t = 0;
+      while (t < Lb) {
+        const fl = flow(p[0] * 2.2, p[1] * 2.2, p[2] * 2.2);
+        dir = norm(add(add(dir, mul(rv(), o.jit)), add(mul(fl, o.flow), [0, o.lvl != null ? (o.lvl - p[1]) * o.lvlK : -o.grav, 0])));
+        let q = add(p, mul(dir, step));
+        if (q[1] > VH) { q[1] = VH; dir[1] = -Math.abs(dir[1]); }
+        if (q[1] < YLO || Math.abs(q[0]) > 2.05 || q[2] < ZLO || q[2] > ZHI) break;
+        t += step;
+        const dq = d.map(x => x + step);
+        const f0 = w * Math.pow(Math.max(0, 1 - (t - step) / Lb), .5), f1 = w * Math.pow(Math.max(0, 1 - t / Lb), .5);
+        if (o.trunk) seg(p, q, d, dq, f0, f1, (pl + t - step) / L, (pl + t) / L); else seg(p, q, d, dq, f0, f1);
+        if (gen < o.maxGen && Lb - t > .08 && r() < o.fork) {
+          const a = (16 + r() * 14) * Math.PI / 180, perp = norm(cross(dir, fn));
+          const cd = norm(add(mul(dir, Math.cos(a)), mul(perp, Math.sin(a))));
+          dir = norm(add(mul(dir, Math.cos(a * .6)), mul(perp, -Math.sin(a * .6))));
+          stack.push([q, cd, fn, (Lb - t) * (.7 + .2 * r()), gen + 1, dq, w * .85, pl + t]);
+        }
+        p = q; d = dq;
+      }
+    }
+  };
+  const FAN = {jit: .04, flow: .07, grav: .01, fork: .045, maxGen: 3, step: .01};
+  const SHEATH = {jit: .02, flow: .01, grav: 0, fork: 0, maxGen: 0, step: .01};
+  const dress = list => { for (const s of list) {
+    const n = s.pts.length;
+    for (let h = 0, cnt = Math.round(s.L * 12 * dens); h < cnt; h++) {      // a light coat, lying along
+      const i = Math.floor(r() * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
+      const rad = add(mul(Nn, Math.cos(a)), mul(Bn, Math.sin(a)));
+      gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
+      walk(add(s.pts[i], mul(rad, .008 * r())), norm(add(mul(s.T[i], r() < .5 ? -1 : 1), mul(rad, .15))), rad, .03 + r() * .06, s.d[i], .2 * fd(s, i), SHEATH);
+    }
+    for (let h = 0, cnt = Math.round(s.L * 6 * dens); h < cnt; h++) {       // vein fans off the strand
+      const i = Math.floor(.1 * n + r() * .8 * n), [Nn, Bn] = s.F[i], a = r() * 6.283;
+      const rad = add(mul(Nn, Math.cos(a) * 1.4), mul(Bn, Math.sin(a) * .4));   // mostly sideways, not down
+      const dir = norm(add(rad, mul(s.T[i], (r() - .5) * 1.2)));
+      gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
+      walk(s.pts[i], dir, norm(cross(dir, s.T[i])), .1 + Math.pow(r(), 1.4) * .35, s.d[i], (.32 + .12 * r()) * fd(s, i), {...FAN, lvl: s.pts[i][1], lvlK: .4});
+    }
+  } };
+  dress(strands);
+  // 5. explorers: root-like branches from under each stone toward open space and the edges
+  KS.forEach((kp, k) => {
+    const d0 = KS.map((_, j) => DK[j][k]);
+    const others = KS.filter((_, j) => j !== k).map(q => Math.atan2(q[2] - kp[2], q[0] - kp[0]));
+    const cnt = Math.round(9 * dens);
+    for (let i = 0; i < cnt; i++) {
+      let ang, tries = 0;                                                   // away from the other stones
+      do { ang = r() * 6.283; tries++; } while (tries < 20 && others.some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .5));
+      const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85]);   // out, then down
+      gC = rg(); gK = 0;
+      walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .6 + r() * 1.2, d0, .55,
+        {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15, trunk: 1});
+    }
+  });
+  // 6. deep dark option (7 Dec): undergrowth - fine branches hanging from the bands down into the lower
+  // volume, so the bottom fills up; dim, only seen where a light passes low
+  const UNDER = {jit: .035, flow: .1, grav: 0, fork: .05, maxGen: 3, step: .012, lvlK: .25};
+  const hang = list => { for (const s of list) {
+      const n = s.pts.length;
+      for (let h = 0, cnt = Math.round(s.L * 9 * dens * under); h < cnt; h++) {
+        const i = Math.floor(.08 * n + r() * .84 * n), a = r() * 6.283;
+        const dir = norm([Math.cos(a) * .6, -.8 - r() * .4, Math.sin(a) * .6]);
+        gC = s.gc; gK = 1; gU = s.u[i]; gDA = s.d[i];
+        walk(s.pts[i], dir, norm(cross(dir, [0, 1, 0])), .25 + Math.pow(r(), 1.2) * .7, s.d[i], (.28 + .1 * r()) * fd(s, i),
+          {...UNDER, lvl: .04 + Math.pow(r(), 1.5) * .3});
+      }
+  } };
+  if (under > 0) {
+    hang(strands);
+    KS.forEach((kp, k) => {                                               // more low roots from each stone
+      const d0 = KS.map((_, j) => DK[j][k]);
+      for (let i = 0, cnt = Math.round(10 * dens * under); i < cnt; i++) {
+        const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
+        gC = rg(); gK = 0;
+        walk([kp[0] + out[0] * .04, VH - .01, kp[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, d0, .4,
+          {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12, trunk: 1});
+      }
+    });
+  }
+  // 7. edge reach (8 Dec, Halim: "branches mostly toward the centre; they should cover the whole volume,
+  // the canvas edges are empty from the top"): side branches off the bands out to points evenly around the
+  // canvas border. Each leaves its band at the nearest band point (not from the stones, which made star
+  // bursts) as 1-2 strands, lighter than a band (.7) so it never clumps brighter than the band it leaves,
+  // drifts to its own height anywhere in the depth and fades out at the edge, with its own coat, vein fans
+  // and bottom branches. It lives on its band's clock and grows on at the band's pace as the band's front
+  // passes. Own random stream: everything above stays as it was.
+  const reach = [], docks = [];
+  if (edge > 0) {
+    r = mulberry32(seed ^ 0x27d4eb2f);
+    const hx = CW / 2 - .04, hz = CD / 2 - .04, per = 2 * (CW + CD), nT = Math.round(per / .45 * edge), off = r();
+    for (let t = 0; t < nT; t++) {
+      let u = (t + off) / nT * per, bx, bz;                                 // a point on the border, clockwise
+      if (u < CW) { bx = u - CW / 2; bz = -hz; }
+      else if ((u -= CW) < CD) { bx = hx; bz = u - CD / 2; }
+      else if ((u -= CD) < CW) { bx = CW / 2 - u; bz = hz; }
+      else { u -= CW; bx = -hx; bz = CD / 2 - u; }
+      bx = Math.min(hx, Math.max(-hx, bx)); bz = Math.min(hz, Math.max(-hz, bz));
+      // the nearest band point (seen from the top) with enough of its band's growth still ahead to grow the
+      // reach at the band's own pace (else the reach's front shoots out like a spark); the nearest at all if none
+      let ps = strands[0], ia = 0, L0 = 1e9, ps2 = strands[0], ia2 = 0, L2 = 1e9;
+      for (const s0 of strands) for (let i = 0; i < s0.pts.length; i += 4) {
+        const f = s0.arc[i] / s0.L; if (f < .06 || f > .94) continue;
+        const dd = Math.hypot(s0.pts[i][0] - bx, s0.pts[i][2] - bz);
+        if (dd < L2) { L2 = dd; ps2 = s0; ia2 = i; }
+        if (dd < L0 && (1 - s0.u[i]) * s0.L >= 1.3 * dd) { L0 = dd; ps = s0; ia = i; }
+      }
+      if (L0 > 1e8) { L0 = L2; ps = ps2; ia = ia2; }
+      const A = ps.pts[ia], dir = norm([bx - A[0], 0, bz - A[2]]), side = [-dir[2], 0, dir[0]];
+      const bow = (r() - .5) * .3 * L0, ofs = r() * 50, hEnd = .06 + Math.pow(r(), 1.2) * .75;
+      const m = 1 + Math.floor(r() * 2);
+      // front border (9 Dec, Halim: "make it read as one network"): these reaches carry on into the zone, so they
+      // cross the border low (<= .15 m: the two projectors see a low thread at the same floor spot), calm down
+      // toward it and don't fade (open). Same random draws as before.
+      const front = bz > hz - 1e-6;
+      for (let j = 0; j < m; j++) {
+        const lane = ((j + .5) / m - .5) * 2 * (.08 + .08 * r()) * L0;     // the delta: lanes spread toward the edge
+        const h0 = Math.min(.9, Math.max(.06, hEnd + (r() - .5) * .2)), h = front ? .06 + (h0 - .06) * .1 : h0, q = 1 + r() * .6, o2 = r() * 50;
+        const und = (.04 + r() * .1) * Math.min(1, L0), ku = 1 + r(), pu = r() * 6.283;
+        const n = Math.ceil(L0 * 1.3 / .012), pts = [];
+        for (let i = 0; i <= n; i++) {
+          const s = i / n, env = Math.pow(Math.sin(Math.PI * s * .5), .8) * (front ? 1 - .85 * sstep(.6, 1, s) : 1);
+          const lat = bow * 4 * s * (1 - s) + lane * s;
+          const y = A[1] + (h - A[1]) * Math.pow(Math.sin(Math.PI * s * .5), q) + und * Math.sin(2 * Math.PI * s * ku + pu) * env;
+          let p = [A[0] + (bx - A[0]) * s + side[0] * lat, y, A[2] + (bz - A[2]) * s + side[2] * lat];
+          const nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs);
+          p = add(p, mul(nz, .07 * env));
+          p = [Math.min(CW / 2, Math.max(-CW / 2, p[0])), Math.min(VH, Math.max(.06, p[1])), Math.min(CD / 2, Math.max(-CD / 2, p[2]))];
+          pts.push(p);
+        }
+        const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+        const s = {pts, arc, L: arc[arc.length - 1], fade: .7, open: front};
+        s.d = arc.map(x => ps.d[ia].map(v => v + x));
+        s.T = pts.map((p, i) => norm(sub(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)])));
+        s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
+        const u0 = ps.u[ia]; s.gc = ps.gc; s.u = arc.map(x => Math.min(1, u0 + x / ps.L));   // grows on at its band's pace as the front passes
+        reach.push(s);
+      }
+      if (front) {                       // front border: a dock for the interaction zone (no random draws); ends = where its reaches end
+        const s0 = reach[reach.length - m], e = s0.pts[s0.pts.length - 1], dE = s0.d[s0.d.length - 1];
+        const k = dE.indexOf(Math.min(...dE)), toA = ps.d[0][k] <= ps.d[ps.d.length - 1][k];
+        const band = toA ? ps.pts.slice(0, ia + 1).reverse() : ps.pts.slice(ia);   // along its band to the nearer end (a stone)
+        docks.push({p: e, k, d: dE, path: s0.pts.slice().reverse().concat(band), ends: reach.slice(-m).map(q => ({p: q.pts[q.pts.length - 1], d: q.d[q.d.length - 1]}))});
+      }
+    }
+    bundles(reach); dress(reach); if (under > 0) hang(reach);
+  }
+  const cords = strands;
+  const mk = () => { const q = new THREE.BufferGeometry();
+    q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('dist', new THREE.Float32BufferAttribute(D, 4));
+    q.setAttribute('wt', new THREE.Float32BufferAttribute(Wt, 1)); q.setAttribute('rnd', new THREE.Float32BufferAttribute(R, 1));
+    q.setAttribute('gro', new THREE.Float32BufferAttribute(G, 3)); q.setAttribute('dat', new THREE.Float32BufferAttribute(DA, 4)); return q; };
+  const geoC = mk(), canvasSegs = segs;
+  // 8. the interaction zone (8 Dec; Halim: "another network from the start (corridor side) towards the main
+  // canvas; visitors don't create branching, they light up the area, like our breathing lights", then "put a
+  // 'keystone' at the start of the interaction zone so it branches out from there; it doesn't look like the main
+  // canvas"): the tracked area in front of the canvas (z CD/2 .. CD/2 + 3 m) gets its own keystone (ZK) on the
+  // corridor side, hanging like the canvas stones, and the same kind of network: bands from under ZK to the docks
+  // (the edge reaches' ends on the canvas's front border) that sink to their own height, part and merge, and
+  // arrive loosely around the dock at its height; root-like explorers from ZK toward the open floor, bottom
+  // branches, coat and vein fans - all the canvas's own steps. They grow out from ZK on their own clocks.
+  // Network distances carry on from the docks, so a touch's ripple runs out into the zone.
+  // Its own geometry (another projector), its own random streams: the canvas network stays exactly as it was.
+  let zoneGeo = null, zoneSegs = 0;
+  // zone stones (8 Dec, Halim: "add some other keystones outside of the canvas, coming in towards the main canvas"):
+  // three hanging stones spread over the zone (left, corridor centre, right), every one branching toward the canvas
+  const Z1z = CD / 2 + 3, ZS = [[-1.3, VH, Z1z - .8], [.1, VH, Z1z - .4], [1.35, VH, Z1z - 1]], ZK = ZS[1];
+  if (zone > 0 && docks.length) {
+    P = []; D = []; Wt = []; R = []; G = []; DA = []; segs = 0;
+    r = mulberry32(seed ^ 0x51ed27);
+    const rz = mulberry32(seed ^ 0x3c6ef372), Z1 = Z1z, zs = [];
+    for (const st of ZS) { st[0] += (r() - .5) * .2; st[2] += (r() - .5) * .2; }
+    ZLO = CD / 2 - .1; ZHI = Z1;
+    // a band of m strands from A to B (the canvas's pair bands): leaves A gathered, sinks to its own height, parts
+    // and merges, arrives gathered at a knot or loosely around a dock (looseB). dOf(x) = network distances at arc x;
+    // u0 / uL = growth position at the start and per metre (grows out from the zone's stone).
+    const band = (A, B, m, looseA, looseB, dOf, uOf) => {
+      const L0 = Math.hypot(B[0] - A[0], B[2] - A[2]), bow = (r() - .5) * .45 * L0, ofs = r() * 50;
+      for (let j = 0; j < m; j++) {
+        const Bj = looseB === 2 ? [B[0] + (r() - .5) * .4, B[1], B[2]] : looseB ? [B[0] + (r() - .5) * .3, B[1] + (r() - .5) * .2, B[2] + (r() - .5) * .3] : B;
+        const Aj = looseA ? [A[0] + (r() - .5) * .3, A[1] + (r() - .5) * .2, A[2] + (r() - .5) * .3] : A;
+        const dir = norm([Bj[0] - Aj[0], 0, Bj[2] - Aj[2]]), side = [-dir[2], 0, dir[0]];
+        const lane = ((j + .5) / m - .5) * 2 * (.18 + .12 * r()) * L0 * .5;
+        const h = .04 + Math.pow(r(), 1.5) * .8, q = 1 + r() * .6, kq = 2 + r() * 3, pq = r() * 6.283, o2 = r() * 50;
+        const und = (.05 + r() * .15) * Math.min(1, L0), ku = 1 + r() * 1.5, pu = r() * 6.283, vlane = (r() - .5) * .25 * Math.min(1, L0);
+        const n = Math.ceil(L0 * 1.3 / .012), pts = [];
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, sn = Math.pow(Math.sin(Math.PI * t), .8);
+          const env = (looseB && t > .5) || (looseA && t < .5) ? .35 + .65 * sn : sn;
+          const merge = .5 + .5 * Math.sin(t * kq * Math.PI + pq);
+          const lat = bow * 4 * t * (1 - t) + lane * env * (.35 + .65 * merge);
+          const base = Aj[1] + (Bj[1] - Aj[1]) * sstep(.3, 1, t);
+          const y = base - (base - Math.min(h, base)) * Math.pow(Math.sin(Math.PI * t), q) + (und * Math.sin(2 * Math.PI * t * ku + pu) + vlane * (.35 + .65 * merge)) * env;
+          let p = [Aj[0] + (Bj[0] - Aj[0]) * t + side[0] * lat, y, Aj[2] + (Bj[2] - Aj[2]) * t + side[2] * lat];
+          const nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs);
+          p = add(p, mul(nz, .07 * env));
+          p = [Math.min(CW / 2, Math.max(-CW / 2, p[0])), Math.min(VH, Math.max(.06, p[1])), Math.min(Z1, Math.max(CD / 2 - .06, p[2]))];
+          pts.push(p);
+        }
+        const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+        const s = {pts, arc, L: arc[arc.length - 1]};
+        s.d = arc.map(x => dOf(s.L - x, s.L));
+        s.T = pts.map((p, i) => norm(sub(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)])));
+        s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
+        s.gc = rz(); s.u = arc.map(x => Math.min(1, uOf(x, s.L)));
+        zs.push(s);
+      }
+    };
+    // each dock hangs off the nearest stone (by x); a stone reaches its docks through 1-2 knots. Every strand
+    // runs the whole way, stone -> knot -> dock, like the canvas's strands run stone to stone (9 Dec, Halim:
+    // "branches that connect to nowhere or halfway cut"): the strands of a knot bundle into a trunk, pull in to a
+    // soft waist at the knot and part toward their docks - no loose ends in the air, one clock per strand. The
+    // routes land exactly on the end of one of the dock's canvas reaches (one network across the seam, 9 Dec), coming in at
+    // the reach's weight and reaching full weight 30 cm in (zf).
+    const route = (A, K, dk, m) => {
+      const B0 = dk.p, L1 = Math.hypot(K[0] - A[0], K[2] - A[2]), L2 = Math.hypot(B0[0] - K[0], B0[2] - K[2]), LT = L1 + L2, Tk = L1 / LT;
+      const d1 = norm([K[0] - A[0], 0, K[2] - A[2]]), d2 = norm([B0[0] - K[0], 0, B0[2] - K[2]]);
+      const bow = (r() - .5) * .3 * LT, ofs = r() * 50;
+      for (let j = 0; j < m; j++) {
+        const en = dk.ends[j % dk.ends.length], Kj = [K[0] + (r() - .5) * .16, K[2] + (r() - .5) * .16], Bj = en.p; r();   // lands on a reach's end (the draw keeps the stream)
+        const lane = ((j + .5) / m - .5) * 2 * (.18 + .12 * r()) * L1 * .5;
+        const h = .04 + Math.pow(r(), 1.5) * .8, q = 1 + r() * .6, kq = 2 + r() * 3, pq = r() * 6.283, o2 = r() * 50;
+        const und = (.05 + r() * .15) * Math.min(1, LT), ku = 1 + r() * 1.5, pu = r() * 6.283, vlane = (r() - .5) * .25 * Math.min(1, LT);
+        const n = Math.ceil(LT * 1.3 / .012), pts = [];
+        for (let i = 0; i <= n; i++) {
+          const t = i / n, sn = Math.pow(Math.sin(Math.PI * t), .8), w = sstep(Tk - .1, Tk + .1, t);
+          const bx = t < Tk ? A[0] + (Kj[0] - A[0]) * t / Tk : Kj[0] + (Bj[0] - Kj[0]) * (t - Tk) / (1 - Tk);
+          const bz = t < Tk ? A[2] + (Kj[1] - A[2]) * t / Tk : Kj[1] + (Bj[2] - Kj[1]) * (t - Tk) / (1 - Tk);
+          const side = norm([-(d1[2] + (d2[2] - d1[2]) * w), 0, d1[0] + (d2[0] - d1[0]) * w]);
+          const env = (t > .5 ? (.35 + .65 * sn) * (1 - sstep(.88, 1, t)) : sn) * (.35 + .65 * sstep(0, .12, Math.abs(t - Tk)));   // waist at the knot, loose toward the dock, gathering onto the reach's end
+          const merge = .5 + .5 * Math.sin(t * kq * Math.PI + pq);
+          const lat = bow * 4 * t * (1 - t) + lane * env * (.35 + .65 * merge);
+          const base = A[1] + (Bj[1] - A[1]) * sstep(.3, 1, t);
+          const y = base - (base - Math.min(h, base)) * Math.pow(Math.sin(Math.PI * t), q) + (und * Math.sin(2 * Math.PI * t * ku + pu) + vlane * (.35 + .65 * merge)) * env;
+          let p = [bx + side[0] * lat, y, bz + side[2] * lat];
+          const nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs);
+          p = add(p, mul(nz, .07 * env));
+          p = [Math.min(CW / 2, Math.max(-CW / 2, p[0])), Math.min(VH, Math.max(.06, p[1])), Math.min(Z1, Math.max(CD / 2 - .06, p[2]))];
+          pts.push(p);
+        }
+        const arc = [0]; for (let i = 1; i < pts.length; i++) arc.push(arc[i - 1] + len(sub(pts[i], pts[i - 1])));
+        const s = {pts, arc, L: arc[arc.length - 1]};
+        s.zf = Math.max(0, 1 - .3 / s.L);
+        s.d = arc.map(x => en.d.map(v => v + s.L - x));
+        s.T = pts.map((p, i) => norm(sub(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)])));
+        s.F = s.T.map(T => { let Nn = cross(T, [0, 1, 0]); Nn = len(Nn) < 1e-3 ? [1, 0, 0] : norm(Nn); return [Nn, cross(T, Nn)]; });
+        s.gc = rz(); s.u = arc.map(x => x / s.L);
+        zs.push(s);
+      }
+      return LT;
+    };
+    const sd = ZS.map(() => []); docks.forEach(dk => sd[ZS.reduce((bi, st, i) => Math.abs(st[0] - dk.p[0]) < Math.abs(ZS[bi][0] - dk.p[0]) ? i : bi, 0)].push(dk));
+    const dS = ZS.map(() => [1e3, 1e3, 1e3, 1e3]), aways = ZS.map(() => []);
+    ZS.forEach((st, si) => {
+      const my = sd[si].sort((p, q) => p.p[0] - q.p[0]); if (!my.length) return;
+      const nk = my.length >= 3 ? 2 : 1;
+      for (let ki = 0; ki < nk; ki++) {
+        const grp = my.slice(Math.floor(ki * my.length / nk), Math.floor((ki + 1) * my.length / nk));
+        const cx = grp.reduce((a, dk) => a + dk.p[0], 0) / grp.length, f = .4 + r() * .2;
+        const kn = [st[0] + (cx - st[0]) * f + (r() - .5) * .3, .45 + r() * .35, st[2] + (CD / 2 - st[2]) * f + (r() - .5) * .25];
+        for (const dk of grp) {
+          const LT = route(st, kn, dk, Math.max(1, Math.round((2 + r() * 2) * zone)));
+          dS[si] = dS[si].map((v, k) => Math.min(v, dk.d[k] + LT * 1.1));
+        }
+        aways[si].push(Math.atan2(kn[2] - st[2], kn[0] - st[0]));
+      }
+    });
+    // cross routes (9 Dec, Halim: "increase coverage in interaction zone"): every dock is also reached from the
+    // next-nearest stone, through its own knot - diagonal strands that fill the open floor between the fans and
+    // keep everything connected (each one is a whole route stone -> knot -> dock, like the others)
+    docks.forEach(dk => {
+      const own = ZS.reduce((bi, st, i) => Math.abs(st[0] - dk.p[0]) < Math.abs(ZS[bi][0] - dk.p[0]) ? i : bi, 0);
+      const si = ZS.reduce((bi, st, i) => i !== own && (bi < 0 || Math.abs(st[0] - dk.p[0]) < Math.abs(ZS[bi][0] - dk.p[0])) ? i : bi, -1);
+      const st = ZS[si], f = .45 + r() * .2;
+      const kn = [st[0] + (dk.p[0] - st[0]) * f + (r() - .5) * .4, .4 + r() * .35, st[2] + (CD / 2 - st[2]) * f + (r() - .5) * .3];
+      const LT = route(st, kn, dk, Math.max(1, Math.round((1 + r() * 1.5) * zone)));
+      dS[si] = dS[si].map((v, k) => Math.min(v, dk.d[k] + LT * 1.1));
+      aways[si].push(Math.atan2(kn[2] - st[2], kn[0] - st[0]));
+    });
+    // bands between the zone stones (like the canvas's stone pairs), growing from both stones; they cover the zone
+    const pr = []; for (let i = 0; i < ZS.length; i++) for (let j = i + 1; j < ZS.length; j++) pr.push([i, j, Math.hypot(ZS[i][0] - ZS[j][0], ZS[i][2] - ZS[j][2]) * 1.1]);
+    for (let it = 0; it < 3; it++) for (const [i, j, L] of pr) { dS[i] = dS[i].map((v, k) => Math.min(v, dS[j][k] + L)); dS[j] = dS[j].map((v, k) => Math.min(v, dS[i][k] + L)); }
+    for (const [i, j] of pr) {
+      band(ZS[i], ZS[j], Math.max(1, Math.round((2 + r() * 3) * zone)), false, false, (rem, L) => dS[i].map((v, k) => Math.min(v + L - rem, dS[j][k] + rem)), (x, L) => Math.min(x, L - x) / (L / 2));
+      aways[i].push(Math.atan2(ZS[j][2] - ZS[i][2], ZS[j][0] - ZS[i][0])); aways[j].push(Math.atan2(ZS[i][2] - ZS[j][2], ZS[i][0] - ZS[j][0]));
+    }
+    bundles(zs); dress(zs);
+    // explorers: root-like branches from under every stone toward the open floor, away from its bands
+    ZS.forEach((st, si) => {
+      for (let i = 0, cnt = Math.round(20 * dens); i < cnt; i++) {   // 20 (was 12) and longer: they cover the floor around and behind the stones
+        let ang, tries = 0;
+        do { ang = r() * 6.283; tries++; } while (tries < 20 && aways[si].some(o => Math.abs(Math.atan2(Math.sin(ang - o), Math.cos(ang - o))) < .25));
+        const out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .85, -.35 - r() * .3, out[2] * .85]);
+        gC = rz(); gK = 0;
+        walk([st[0] + out[0] * .04, VH - .01, st[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.6, dS[si], .6,
+          {jit: .025, flow: .09, grav: 0, fork: .03, maxGen: 3, step: .012, lvl: .08 + r() * .8, lvlK: .15, trunk: 1});
+      }
+    });
+    if (under > 0) {
+      hang(zs);
+      ZS.forEach((st, si) => {
+        for (let i = 0, cnt = Math.round(5 * dens * under); i < cnt; i++) {   // low roots from the stones
+          const ang = r() * 6.283, out = [Math.cos(ang), 0, Math.sin(ang)], dir = norm([out[0] * .6, -.7, out[2] * .6]);
+          gC = rz(); gK = 0;
+          walk([st[0] + out[0] * .04, VH - .01, st[2] + out[2] * .04], dir, norm(cross(dir, [0, 1, 0])), .9 + r() * 1.1, dS[si], .4,
+            {...UNDER, fork: .035, lvl: .05 + r() * .2, lvlK: .12, trunk: 1});
+        }
+      });
+    }
+    zoneGeo = mk(); zoneSegs = segs;
+  }
+  return {geo: geoC, zoneGeo, ZK, ZS, segs: canvasSegs, zoneSegs, pairD, cords: cords.length, reach: reach.length, docks};
+}
+
+// ---------- shaders: one lighting function, shared by filaments and spores ----------
+const LIGHT = /* glsl */`
+uniform vec4 uL[${MAXL}];        // xyz = position, w = intensity
+uniform float uLK[${MAXL}];      // reach per light (x Light reach; visitors reach wider)
+uniform vec3 uLC[${MAXL}];       // light colour (white unless the coloured flow light option is on)
+uniform float uR, uAmb, uTime, uExp, uVH, uFog, uSway, uTail, uDepthR;
+uniform vec4 uRip0[8];           // ripples: xyz = origin (a stone), w = age in s
+uniform float uRipA[8];          // ripple strength (0 = unused)
+uniform float uRipV, uRipW, uRipPush;   // speed m/s, band width m, push m
+float ripBand(vec3 p, int i){
+  if (uRipA[i] <= 0.) return 0.;
+  float r = length(p - uRip0[i].xyz), front = uRip0[i].w * uRipV;
+  return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front);
+}
+float rippleAt(vec3 p){ float s = 0.; for (int i = 0; i < 8; i++) s += ripBand(p, i); return s; }
+vec3 ripplePush(vec3 p){         // the wave nudges the threads outward and up as it passes (weight)
+  vec3 o = vec3(0.);
+  for (int i = 0; i < 8; i++){ float b = ripBand(p, i); vec3 d = p - uRip0[i].xyz; o += (normalize(d + vec3(0., .001, 0.)) * .7 + vec3(0., .5, 0.)) * b; }
+  return o * uRipPush;
+}
+vec3 sway(vec3 p){                  // a slight draft: the hanging ends move most (alive, and parallax from above)
+  float hang = clamp((uVH - p.y) / uVH, 0., 1.);
+  return p + vec3(sin(uTime * .23 + p.z * 2.3 + p.y * 3.1), 0., sin(uTime * .19 + p.x * 2.1 + p.y * 2.7)) * uSway * hang;
+}
+float lightAt(vec3 p){
+  float s = 0.;
+  for (int i = 0; i < ${MAXL}; i++){
+    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k * uLK[i]; float r2 = dot(d, d) / (rl * rl);
+    s += uL[i].w / k * (exp(-r2) + uTail / (1. + r2 * .5));   // soft core + faint tail (deep dark: lower lights reach wider and softer)
+  }
+  return s;
+}
+uniform vec4 uGP[5];             // gradient light: xy = blob position (x, z), z = size m, w = breath 0..1
+uniform vec3 uGC[5];             // blob colours
+uniform float uGr, uGG;          // gradient amount (0 = off), glow
+vec3 gradAt(vec3 p){             // a solid, soft gradient: colours blend everywhere, each blob breathes
+  vec2 q = p.xz + .22 * vec2(sin(p.z * 1.7 + uTime * .05), sin(p.x * 1.3 - uTime * .04));   // soft organic warp
+  vec3 c = vec3(0.); float ws = 0., b = 0.;
+  for (int i = 0; i < 5; i++){ vec2 d = q - uGP[i].xy; float w = exp(-dot(d, d) / (uGP[i].z * uGP[i].z)) + 1e-5; c += uGC[i] * w; b += uGP[i].w * w; ws += w; }
+  return c / ws * (b / ws);
+}
+vec3 lightColAt(vec3 p){         // the same falloff, each light in its own colour
+  vec3 s = vec3(0.);
+  for (int i = 0; i < ${MAXL}; i++){
+    vec3 d = p - uL[i].xyz; float k = 1. + uDepthR * (uVH - uL[i].y), rl = uR * k * uLK[i]; float r2 = dot(d, d) / (rl * rl);
+    s += uLC[i] * uL[i].w / k * (exp(-r2) + uTail / (1. + r2 * .5));
+  }
+  return s;
+}`;
+const lineVS = /* glsl */`
+attribute vec4 dist; attribute float wt; attribute float rnd;
+attribute vec3 gro;              // growth: clock, place along its main strand 0..1, kind (0 main, 1 fine hypha)
+attribute vec4 dat;              // growth: network distance where a hypha hangs off its strand
+${LIGHT}
+uniform vec4 uHold, uAge, uRip;  // per keystone: held amount, s since touch, ripple amount
+uniform vec2 uPair[6];           // per pair: x = route grown 0..1, y = route strength
+uniform float uPD[6];            // per pair: network distance between the two stones
+uniform float uTW;               // touch weight
+uniform vec4 uGT;                // growth option: touch front per stone (m along the network)
+uniform float uGrow, uGCyc;      // growth option amount, life cycle s
+uniform float uGAmt, uGSpd, uGGlow;   // growth: share of strands that grow, front speed, glow on growing tips
+uniform float uBandW[6];         // which bands the touch front may grow along (per pair, eased)
+uniform vec3 uKCol[4];           // optional colour per keystone (7 Dec)
+uniform float uColor, uCReach;   // colour amount (0 = black and white), reach in m along the network
+uniform vec3 uZS[3], uZC[3]; uniform float uZR, uZT;   // zone stones: position, colour; tint reach (m), amount
+varying vec3 vRGB;
+float rip(float d, float age, float amp, float hold){
+  float front = age * .75;                                   // a wide swell through the network (faster, 7 Dec)
+  float band = exp(-pow((d - front) / .18, 2.)) * exp(-age * .28) * amp * 1.0;
+  float flow = hold * exp(-d / .6) * (.7 + .3 * pow(.5 + .5 * sin(d * 5. - uTime * 1.1), 2.));
+  return band + flow * 1.2 + hold * .25 * exp(-d / 1.6);
+}
+float route(float da, float db, float D, vec2 g){
+  if (g.y < .001) return 0.;
+  float on = exp(-pow((da + db - D) / .045, 2.));
+  float reach = g.x * D * .5 + .05;                    // grows from both stones toward the middle
+  float grown = smoothstep(reach, reach - .08, min(da, db));
+  float pulse = pow(.5 + .5 * sin((da - uTime * .3) * 5.), 3.) + pow(.5 + .5 * sin((db - uTime * .3) * 5.), 3.);
+  return on * grown * g.y * (1. + .6 * pulse);
+}
+void main(){
+  vec3 p = sway(position);
+  float wave = rippleAt(p);
+  p += ripplePush(p);
+  vec3 lc = lightColAt(p) + gradAt(p) * uGr * uGG * .8;   // gradient light: the whole network sits in the colour field
+  float shade = .55 + .9 * rnd;                        // some strands catch more light
+  float sig = rip(dist.x, uAge.x, uRip.x, uHold.x) + rip(dist.y, uAge.y, uRip.y, uHold.y)
+            + rip(dist.z, uAge.z, uRip.z, uHold.z) + rip(dist.w, uAge.w, uRip.w, uHold.w);
+  sig += route(dist.x, dist.y, uPD[0], uPair[0]) + route(dist.x, dist.z, uPD[1], uPair[1])
+       + route(dist.x, dist.w, uPD[2], uPair[2]) + route(dist.y, dist.z, uPD[3], uPair[3])
+       + route(dist.y, dist.w, uPD[4], uPair[4]) + route(dist.z, dist.w, uPD[5], uPair[5]);
+  // colour: each stone tints the network around it, fading to white with the network distance
+  vec4 kw = exp(-dist / uCReach);
+  vec3 tint = uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w;
+  float ksum = kw.x + kw.y + kw.z + kw.w;
+  vec3 vCol = mix(vec3(1.), tint / max(ksum, 1e-4), clamp(ksum, 0., 1.) * uColor);
+#ifdef ZONE
+  // zone colour (8 Dec): each zone stone tints the threads around it, gently, fading out toward the canvas
+  vec2 q0 = p.xz - uZS[0].xz, q1 = p.xz - uZS[1].xz, q2 = p.xz - uZS[2].xz;
+  vec3 zw = exp(-vec3(dot(q0, q0), dot(q1, q1), dot(q2, q2)) / (uZR * uZR));
+  float zsum = zw.x + zw.y + zw.z;
+  vec3 zt = (uZC[0] * zw.x + uZC[1] * zw.y + uZC[2] * zw.z) / max(zsum, 1e-4);
+  vCol = mix(vCol, zt, clamp(zsum, 0., 1.) * uZT * uColor * smoothstep(${(CD / 2 + .2).toFixed(2)}, ${(CD / 2 + 1.2).toFixed(2)}, p.z));
+#endif
+  vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
+  // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
+  vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55);   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
+  // growth option (9 Dec, fourth take, Halim: "small branches look really bad"): only the main strands and
+  // the roots from the stones grow, each on its own slow clock: out from its stone (eased), hold, draw back
+  // into the stone, rest. The fine hyphae never grow on their own: they fade in softly once the front has
+  // passed the point where they hang off, and fade out before the front draws back past it
+  float cyc = uGCyc * (.75 + .5 * fract(gro.x * 7.13));
+  float ph = fract(uTime / cyc + gro.x * 13.7);
+  // Speed: how quickly the front travels (the grow and draw-back parts of the life get shorter, the hold longer)
+  float tg = clamp(.38 / uGSpd, .04, .6), tb = clamp(.29 / uGSpd, .03, .34);
+  float F = 1.08 * smoothstep(0., tg, ph) * (1. - smoothstep(.95 - tb, .95, ph));   // front 0..1 along the strand
+  float still = step(uGAmt, fract(gro.x * 37.13));                       // Growing strands: the rest stay fully grown
+  F = mix(F, 1.2, still);
+  float uu = gro.y * (.95 + .1 * rnd);                                       // fibres of a bundle slightly apart
+  float lifeM = smoothstep(F, F - .025, uu);
+  float lifeH = smoothstep(gro.y + .03, gro.y + .16, F);
+  float life = mix(lifeM, lifeH, gro.z);
+  float gw = .02 * (.6 + .6 * uGGlow);                                     // Growth glow: brighter and a little longer head
+  float tipG = exp(-pow((F - uu) / gw, 2.)) * (1. - smoothstep(tg * .8, tg, ph)) * step(ph, tg) * (1. - gro.z) * (1. - still) * .7 * uGGlow;
+  float tipD = 0.;
+  // touch: held stones grow their bands toward the other stones and keep them (as long as held);
+  // hyphae fade in with their strand there too
+  vec4 dq = mix(dist, dat, gro.z);
+  vec4 dT = dq * (.88 + .24 * rnd);
+  vec4 gT = smoothstep(uGT, uGT - mix(.03, .2, gro.z), dT);
+  float o0 = exp(-pow((dq.x + dq.y - uPD[0]) / .06, 2.)) * uBandW[0], o1 = exp(-pow((dq.x + dq.z - uPD[1]) / .06, 2.)) * uBandW[1],
+        o2 = exp(-pow((dq.x + dq.w - uPD[2]) / .06, 2.)) * uBandW[2], o3 = exp(-pow((dq.y + dq.z - uPD[3]) / .06, 2.)) * uBandW[3],
+        o4 = exp(-pow((dq.y + dq.w - uPD[4]) / .06, 2.)) * uBandW[4], o5 = exp(-pow((dq.z + dq.w - uPD[5]) / .06, 2.)) * uBandW[5];
+  gT *= vec4(max(o0, max(o1, o2)), max(o0, max(o3, o4)), max(o1, max(o3, o5)), max(o2, max(o4, o5)));
+  float touchG = max(max(gT.x, gT.y), max(gT.z, gT.w));
+  float grown = max(life, touchG);
+  vRGB = mix(vRGB, vRGB * grown + uExp * vCol * (tipG + tipD) * (1. - touchG) * .8 * max(wt, .3), uGrow);
+  vRGB *= mix(1. - uFog, 1., smoothstep(0., uVH, p.y));   // depth: low threads (far from the projector) dimmer
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+}`;
+const lineFS = /* glsl */`
+varying vec3 vRGB;
+void main(){
+  vec3 c = min(vRGB, vec3(3.)); float m = max(c.r, max(c.g, c.b));
+  gl_FragColor = vec4(mix(c / max(1., m), c, .12), 1.);   // bright parts keep their hue instead of clipping to white
+}`;
+const dustVS = /* glsl */`
+attribute float rnd;
+${LIGHT}
+uniform float uPx;
+varying vec3 vRGB;
+void main(){
+  vec3 p = position;
+  p += vec3(sin(uTime * .05 + rnd * 40.), sin(uTime * .037 + rnd * 23.) * .6, cos(uTime * .043 + rnd * 31.)) * .06;
+  vec3 li = lightColAt(p) + gradAt(p) * uGr * uGG * .6 + rippleAt(p) * 2.5;          // the ripple shows in the air too
+  vRGB = uExp * li * (.15 + .85 * rnd * rnd) * .22;
+  vec4 mv = modelViewMatrix * vec4(p, 1.);
+  gl_Position = projectionMatrix * mv;
+  gl_PointSize = uPx * (1. + rnd * 1.2);
+}`;
+const dustFS = /* glsl */`
+varying vec3 vRGB;
+void main(){ vec2 c = gl_PointCoord - .5; float a = smoothstep(.5, .0, length(c)); gl_FragColor = vec4(min(vRGB, vec3(2.)) * a, 1.); }`;
+const coreVS = /* glsl */`
+attribute float inten; uniform float uPx, uShow; varying float vI;
+void main(){ vI = inten * uShow; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = uPx * (6. + 22. * min(inten, 2.)); }`;
+const coreFS = /* glsl */`
+varying float vI;
+void main(){ vec2 c = gl_PointCoord - .5; float a = exp(-dot(c, c) * 30.); gl_FragColor = vec4(vec3(a * vI * .35), 1.); }`;
+
+// ---------- scene ----------
+const renderer = new THREE.WebGLRenderer({antialias: true, preserveDrawingBuffer: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x000000, 1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const persp = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .05, 50);
+persp.position.set(2.9, 2.4, 3.4);
+// projector view: a camera above the canvas (perspective, like a projector) that drifts slowly, so the
+// high threads shift against the low ones (the 3D reads from straight above)
+const ortho = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .1, 30);
+ortho.up.set(0, 0, -1);
+let cam = persp;
+const controls = new OrbitControls(persp, renderer.domElement);
+controls.target.set(0, .3, 0); controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = .25;
+controls.minDistance = 1.2; controls.maxDistance = 9;
+
+const U = {
+  uL: {value: Array.from({length: MAXL}, () => new THREE.Vector4(0, -50, 0, 0))},
+  uLC: {value: Array.from({length: MAXL}, () => new THREE.Color(1, 1, 1))}, uLK: {value: new Array(MAXL).fill(1)},
+  uR: {value: .36}, uAmb: {value: .02}, uTail: {value: .012}, uDepthR: {value: 0}, uDeep: {value: 0}, uTime: {value: 0}, uExp: {value: 1.4}, uVH: {value: VH}, uFog: {value: .55}, uSway: {value: .008},
+  uRip0: {value: Array.from({length: 8}, () => new THREE.Vector4(0, 0, 0, 99))}, uRipA: {value: new Array(8).fill(0)},
+  uKCol: {value: [0, 1, 2, 3].map(() => new THREE.Color())},
+  uColor: {value: 0}, uCReach: {value: 1.2},
+  uZS: {value: [0, 1, 2].map(() => new THREE.Vector3(0, -50, 0))}, uZC: {value: [0, 1, 2].map(() => new THREE.Color())}, uZR: {value: 1.3}, uZT: {value: .8},
+  uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
+  uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
+  uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
+  uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uGAmt: {value: 1}, uGSpd: {value: 1}, uGGlow: {value: 1}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
+  uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
+};
+const additive = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending};
+// filaments: MAX blending, so a pixel shows its brightest strand (additive summed hundreds of hyphae to white)
+const maxBlend = {transparent: true, depthWrite: false, depthTest: false, blending: THREE.CustomBlending,
+  blendEquation: THREE.MaxEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor};
+const lineMat = new THREE.ShaderMaterial({uniforms: U, vertexShader: lineVS, fragmentShader: lineFS, ...maxBlend});
+let lines = null, netInfo = null, seed = 7;
+const zoneMat = new THREE.ShaderMaterial({uniforms: U, defines: {ZONE: 1}, vertexShader: lineVS, fragmentShader: lineFS, ...maxBlend});   // same look + the zone tint
+const zoneNet = new THREE.LineSegments(new THREE.BufferGeometry(), zoneMat);   // the interaction zone's network (step 8)
+zoneNet.frustumCulled = false; scene.add(zoneNet);
+// ---------- style: lines, dashes along the strands, or dashes on a grid (vector field) ----------
+// Dashes: walk every polyline of the line geometry, every Spacing drop one short dash centred on the
+// strand, pointing along its direction there. Field: the dash centres snap to a grid (x, z, and 15 cm
+// height layers) and each cell keeps one dash, so it reads as a vector-field plot tracing the network.
+let style = 'lines';
+function makeDashes(geo, field, spacing, dlen) {
+  const P = geo.attributes.position.array, Dd = geo.attributes.dist.array, W = geo.attributes.wt.array, Rn = geo.attributes.rnd.array;
+  const oP = [], oD = [], oW = [], oR = [], seen = new Map(), n = P.length / 6;
+  const fsp = spacing, step = field ? spacing * .4 : spacing, h = dlen * .5;   // field: sample finer, then keep one per cell
+  const emit = (c, u, dd, w, r) => {
+    oP.push(c[0] - u[0] * h, c[1] - u[1] * h, c[2] - u[2] * h, c[0] + u[0] * h, c[1] + u[1] * h, c[2] + u[2] * h);
+    oD.push(...dd, ...dd); oW.push(w, w); oR.push(r, r);
+  };
+  let carry = 0, px = NaN, py = NaN, pz = NaN;
+  for (let i = 0; i < n; i++) {
+    const o = i * 6, ax = P[o], ay = P[o + 1], az = P[o + 2], bx = P[o + 3], by = P[o + 4], bz = P[o + 5];
+    if (Math.abs(ax - px) + Math.abs(ay - py) + Math.abs(az - pz) > 1e-6) carry = (field ? spacing * .4 : spacing) * .5 * Rn[i * 2] + .001;   // new strand
+    px = bx; py = by; pz = bz;
+    const dx = bx - ax, dy = by - ay, dz = bz - az, L = Math.hypot(dx, dy, dz);
+    if (L < 1e-6) continue;
+    const ux = dx / L, uy = dy / L, uz = dz / L;
+    let t = carry;
+    while (t <= L) {
+      const f = t / L;
+      let cx = ax + dx * f, cy = ay + dy * f, cz = az + dz * f;
+      const w = (W[i * 2] + (W[i * 2 + 1] - W[i * 2]) * f) * (field ? 1.6 : 1.25);   // dashes cover less: brighter
+      const dd = [0, 1, 2, 3].map(c => Dd[i * 8 + c] + (Dd[i * 8 + 4 + c] - Dd[i * 8 + c]) * f);
+      if (field) {                       // one dash per cell: the strongest strand through it wins
+        const ix = Math.round(cx / fsp), iz = Math.round(cz / fsp), iy = Math.round(cy / .15), k = ix + ',' + iz + ',' + iy;
+        const cur = seen.get(k);
+        if (w > .12 && (!cur || w > cur.w)) seen.set(k, {w, c: [ix * fsp, cy, iz * fsp], u: [ux, uy, uz], d: dd, r: Rn[i * 2]});
+      } else emit([cx, cy, cz], [ux, uy, uz], dd, w, Rn[i * 2]);
+      t += step;
+    }
+    carry = t - L;
+  }
+  for (const v of seen.values()) emit(v.c, v.u, v.d, v.w, v.r);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(oP, 3));
+  g.setAttribute('dist', new THREE.Float32BufferAttribute(oD, 4));
+  g.setAttribute('wt', new THREE.Float32BufferAttribute(oW, 1));
+  g.setAttribute('rnd', new THREE.Float32BufferAttribute(oR, 1));
+  return g;
+}
+// Flow: the network becomes a vector field and a field of particles drifts through it.
+// Every strand segment writes its direction (sign-aligned per cell), strength, height and network
+// distances into a 3D grid (3 cm across, 10 cm high), then one aligned 3x3 blur in x / z; seeds are
+// points on the strong strands (where particles are born).
+function makeField(geo) {
+  const P = geo.attributes.position.array, Dd = geo.attributes.dist.array, W = geo.attributes.wt.array;
+  const cs = .03, ch = .1, X0 = -2.06, Z0 = -1.33, NX = Math.ceil(4.12 / cs), NZ = Math.ceil(2.66 / cs), NY = Math.ceil((VH + .1) / ch);
+  const NC = NX * NY * NZ, V = new Float32Array(NC * 3), Wc = new Float32Array(NC), Yc = new Float32Array(NC), Dc = new Float32Array(NC * 4);
+  const cell = (x, y, z) => { const i = Math.floor((x - X0) / cs), j = Math.floor(y / ch), k = Math.floor((z - Z0) / cs);
+    return i < 0 || j < 0 || k < 0 || i >= NX || j >= NY || k >= NZ ? -1 : (j * NZ + k) * NX + i; };
+  const n = P.length / 6, seeds = [];
+  for (let s = 0; s < n; s++) {
+    const w = (W[s * 2] + W[s * 2 + 1]) * .5; if (w < .08) continue;
+    const o = s * 6, mx = (P[o] + P[o + 3]) * .5, my = (P[o + 1] + P[o + 4]) * .5, mz = (P[o + 2] + P[o + 5]) * .5;
+    let ux = P[o + 3] - P[o], uy = P[o + 4] - P[o + 1], uz = P[o + 5] - P[o + 2]; const l = Math.hypot(ux, uy, uz); if (l < 1e-6) continue;
+    ux /= l; uy /= l; uz /= l;
+    const c = cell(mx, my, mz); if (c < 0) continue;
+    if (V[c * 3] * ux + V[c * 3 + 1] * uy + V[c * 3 + 2] * uz < 0) { ux = -ux; uy = -uy; uz = -uz; }
+    V[c * 3] += ux * w; V[c * 3 + 1] += uy * w; V[c * 3 + 2] += uz * w; Wc[c] += w; Yc[c] += my * w;
+    for (let q = 0; q < 4; q++) Dc[c * 4 + q] += (Dd[s * 8 + q] + Dd[s * 8 + 4 + q]) * .5 * w;
+    if (w > .4) seeds.push([mx, my, mz]);
+  }
+  for (let c = 0; c < NC; c++) if (Wc[c] > 0) { Yc[c] /= Wc[c]; for (let q = 0; q < 4; q++) Dc[c * 4 + q] /= Wc[c]; }
+  // aligned blur in x / z (directions of neighbours flipped to agree with the cell)
+  const V2 = new Float32Array(NC * 3), W2 = new Float32Array(NC);
+  for (let j = 0; j < NY; j++) for (let k = 0; k < NZ; k++) for (let i = 0; i < NX; i++) {
+    const c = (j * NZ + k) * NX + i; let vx = 0, vy = 0, vz = 0, ws = 0;
+    const rx = V[c * 3], ry = V[c * 3 + 1], rz = V[c * 3 + 2];
+    for (let dk = -1; dk <= 1; dk++) for (let di = -1; di <= 1; di++) {
+      const ii = i + di, kk = k + dk; if (ii < 0 || kk < 0 || ii >= NX || kk >= NZ) continue;
+      const e = (j * NZ + kk) * NX + ii; if (!Wc[e]) continue;
+      const f = (di || dk) ? .5 : 1, sg = (rx * V[e * 3] + ry * V[e * 3 + 1] + rz * V[e * 3 + 2]) < 0 ? -1 : 1;
+      vx += V[e * 3] * f * sg; vy += V[e * 3 + 1] * f * sg; vz += V[e * 3 + 2] * f * sg; ws += Wc[e] * f;
+    }
+    V2[c * 3] = vx; V2[c * 3 + 1] = vy; V2[c * 3 + 2] = vz; W2[c] = ws / 3;
+    if (!Wc[c] && ws) { // empty cell next to the network: borrow height / distances from a neighbour
+      for (let dk = -1; dk <= 1 && !Yc[c]; dk++) for (let di = -1; di <= 1; di++) {
+        const ii = i + di, kk = k + dk; if (ii < 0 || kk < 0 || ii >= NX || kk >= NZ) continue;
+        const e = (j * NZ + kk) * NX + ii; if (Wc[e]) { Yc[c] = Yc[e]; for (let q = 0; q < 4; q++) Dc[c * 4 + q] = Dc[e * 4 + q]; break; }
+      }
+    }
+  }
+  const sw = makeNoise(mulberry32(seed + 11));
+  const sample = (p, prev) => {           // nearest cell in y, bilinear in x / z, sign kept along the line
+    const fx = (p[0] - X0) / cs - .5, fz = (p[2] - Z0) / cs - .5, j = Math.floor(p[1] / ch);
+    if (j < 0 || j >= NY) return null;
+    const i0 = Math.floor(fx), k0 = Math.floor(fz), tx = fx - i0, tz = fz - k0;
+    let vx = 0, vy = 0, vz = 0, w = 0, y = 0, yw = 0; const d = [0, 0, 0, 0];
+    for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) {
+      const i = i0 + a, k = k0 + b; if (i < 0 || k < 0 || i >= NX || k >= NZ) continue;
+      const c = (j * NZ + k) * NX + i, f = (a ? tx : 1 - tx) * (b ? tz : 1 - tz);
+      let ex = V2[c * 3], ey = V2[c * 3 + 1], ez = V2[c * 3 + 2];
+      if (ex * prev[0] + ey * prev[1] + ez * prev[2] < 0) { ex = -ex; ey = -ey; ez = -ez; }
+      vx += ex * f; vy += ey * f; vz += ez * f; w += W2[c] * f;
+      if (Yc[c]) { y += Yc[c] * f; yw += f; for (let q = 0; q < 4; q++) d[q] += Dc[c * 4 + q] * f; }
+    }
+    const l = Math.hypot(vx, vy, vz); if (l < 1e-5 || yw < 1e-3) return null;
+    for (let q = 0; q < 4; q++) d[q] /= yw;
+    return {v: [vx / l, vy / l, vz / l], w, y: y / yw, d};
+  };
+  return {sample, seeds, sw};
+}
+// particles: each drifts along the field at Speed, drawn as a short streak (its Trail behind it), fades
+// in and out over its life (4-10 s) and is reborn on a random strong strand when the field runs out
+const PT = {n: 0, pos: null, dir: null, age: null, life: null, rnd: null, geo: null, field: null};
+function initParticles(field, n) {
+  PT.field = field; PT.n = n;
+  PT.pos = new Float32Array(n * 3); PT.dir = new Float32Array(n * 3); PT.age = new Float32Array(n); PT.life = new Float32Array(n); PT.rnd = new Float32Array(n);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  g.setAttribute('dist', new THREE.BufferAttribute(new Float32Array(n * 8), 4));
+  g.setAttribute('wt', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  g.setAttribute('rnd', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  PT.geo = g;
+  for (let i = 0; i < n; i++) { spawn(i); PT.age[i] = Math.random() * PT.life[i]; }   // start spread over their lives
+  return g;
+}
+function spawn(i) {
+  const sd = PT.field.seeds, s0 = sd[Math.floor(Math.random() * sd.length)], j = .015;
+  PT.pos[i * 3] = s0[0] + (Math.random() - .5) * j; PT.pos[i * 3 + 1] = s0[1] + (Math.random() - .5) * j; PT.pos[i * 3 + 2] = s0[2] + (Math.random() - .5) * j;
+  const a = PT.field.sample([PT.pos[i * 3], PT.pos[i * 3 + 1], PT.pos[i * 3 + 2]], [1, 0, 0]);
+  const v = a ? a.v : [1, 0, 0], sg = Math.random() < .5 ? -1 : 1;       // either way along the strand
+  PT.dir[i * 3] = v[0] * sg; PT.dir[i * 3 + 1] = v[1] * sg; PT.dir[i * 3 + 2] = v[2] * sg;
+  PT.age[i] = 0; PT.life[i] = 4 + Math.random() * 6; PT.rnd[i] = Math.random();
+}
+let ptFrame = 0;
+function updateParticles(dt) {
+  if (!PT.geo) return;
+  const speed = +$('pspeed').value / 100, trail = +$('ptrail').value / 100, swirl = +$('swirl').value, f = PT.field;
+  const P = PT.geo.attributes.position.array, Dd = PT.geo.attributes.dist.array, W = PT.geo.attributes.wt.array, R = PT.geo.attributes.rnd.array;
+  ptFrame++;
+  for (let i = 0; i < PT.n; i++) {
+    const o = i * 3, p = [PT.pos[o], PT.pos[o + 1], PT.pos[o + 2]], dir = [PT.dir[o], PT.dir[o + 1], PT.dir[o + 2]];
+    PT.age[i] += dt;
+    const a = f.sample(p, dir);
+    if (!a || a.w < .1 || PT.age[i] > PT.life[i]) { spawn(i); W[i * 2] = W[i * 2 + 1] = 0; continue; }
+    let nz = [0, 0, 0];
+    if (swirl > 0 && (i + ptFrame) % 3 === 0) nz = f.sw(p[0] * 3, p[1] * 3 + PT.rnd[i], p[2] * 3);   // noise every 3rd frame per particle
+    const d = norm(add(add(a.v, mul(nz, swirl)), mul(dir, 2.5)));
+    const sp = speed * (.6 + .8 * PT.rnd[i]);
+    p[0] += d[0] * sp * dt; p[2] += d[2] * sp * dt; p[1] += d[1] * sp * dt + (a.y - p[1]) * Math.min(1, dt * 2);
+    PT.pos[o] = p[0]; PT.pos[o + 1] = p[1]; PT.pos[o + 2] = p[2]; PT.dir[o] = d[0]; PT.dir[o + 1] = d[1]; PT.dir[o + 2] = d[2];
+    const tl = trail * (.6 + .8 * PT.rnd[i]);
+    P[i * 6] = p[0] - d[0] * tl; P[i * 6 + 1] = p[1] - d[1] * tl; P[i * 6 + 2] = p[2] - d[2] * tl;
+    P[i * 6 + 3] = p[0]; P[i * 6 + 4] = p[1]; P[i * 6 + 5] = p[2];
+    for (let q = 0; q < 4; q++) { Dd[i * 8 + q] = a.d[q]; Dd[i * 8 + 4 + q] = a.d[q]; }
+    const t = PT.age[i] / PT.life[i], fade = Math.min(1, t * 5) * Math.min(1, (1 - t) * 4), w = Math.min(1, a.w) * .95 * fade;
+    W[i * 2] = w * .15; W[i * 2 + 1] = w;                                   // the head is bright, the tail fades out
+    R[i * 2] = R[i * 2 + 1] = PT.rnd[i];
+  }
+  for (const k of ['position', 'dist', 'wt', 'rnd']) PT.geo.attributes[k].needsUpdate = true;
+}
+function applyStyle() {
+  if (lines) { scene.remove(lines); if (lines.geometry !== netInfo.geo) lines.geometry.dispose(); }
+  if (style !== 'flow') PT.geo = null;
+  const geo = style === 'lines' || style === 'pixels' ? netInfo.geo
+    : style === 'flow' ? initParticles(makeField(netInfo.geo), +$('pcount').value * 1000)
+    : makeDashes(netInfo.geo, style === 'field', +$('dsp').value / 1000, +$('dlen').value / 1000);
+  lines = new THREE.LineSegments(geo, lineMat);
+  lines.frustumCulled = false;
+  scene.add(lines);
+  ['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).classList.toggle('on', ['lines', 'dashes', 'field', 'flow', 'pixels'][i] === style));
+  pixelPass.enabled = style === 'pixels'; $('pixRows').style.display = style === 'pixels' ? '' : 'none';
+  $('dashRows').style.display = style === 'dashes' || style === 'field' ? '' : 'none';
+  $('flowRows').style.display = style === 'flow' ? '' : 'none';
+  return geo.attributes.position.count / 2;
+}
+function build() {
+  if (lines) { scene.remove(lines); lines.geometry.dispose(); lines = null; }
+  const t0 = performance.now();
+  if (netInfo) netInfo.geo.dispose();
+  if (zoneNet.geometry) zoneNet.geometry.dispose();
+  netInfo = generate(seed, +$('dens').value, +$('conn').value, +$('under').value, +$('edge').value, +$('zden').value);
+  zoneNet.geometry = netInfo.zoneGeo || new THREE.BufferGeometry(); zoneNet.visible = !!netInfo.zoneGeo;
+  const shown = applyStyle();
+  U.uPD.value = netInfo.pairD.slice();
+  $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
+}
+// spores
+const dustN = 2200, dg = new THREE.BufferGeometry(), dp = new Float32Array(dustN * 3), dr = new Float32Array(dustN);
+{ const r = mulberry32(99); for (let i = 0; i < dustN; i++) { dp[i * 3] = (r() * 2 - 1) * 2; dp[i * 3 + 1] = r() * 1.0; dp[i * 3 + 2] = (r() * 2 - 1) * 1.25; dr[i] = r(); } }
+dg.setAttribute('position', new THREE.BufferAttribute(dp, 3)); dg.setAttribute('rnd', new THREE.BufferAttribute(dr, 1));
+const dust = new THREE.Points(dg, new THREE.ShaderMaterial({uniforms: U, vertexShader: dustVS, fragmentShader: dustFS, ...maxBlend}));
+dust.frustumCulled = false; scene.add(dust);
+// background flow (7 Dec, option): faint particles drifting through the whole volume on a slow swirling
+// current (time-varying noise field), drawn as short streaks; lit by the lights and ripples like the rest;
+// in colour mode they take the colour of the nearest stone (straight-line distance)
+const bgVS = /* glsl */`
+attribute float wt;
+${LIGHT}
+uniform float uBg, uColor, uCReach;
+uniform vec3 uKCol[4], uKPos[4];
+varying float vB; varying vec3 vCol, vLC;
+void main(){
+  vec3 p = position;
+  vB = uBg * wt * (.05 + rippleAt(p) * 1.2);
+  vLC = uBg * wt * (lightColAt(p) + gradAt(p) * uGr * uGG * .6) * .35;
+  vec4 kd = vec4(length(p - uKPos[0]), length(p - uKPos[1]), length(p - uKPos[2]), length(p - uKPos[3]));
+  vec4 kw = exp(-kd / uCReach);
+  float ks = kw.x + kw.y + kw.z + kw.w;
+  vCol = mix(vec3(1.), (uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w) / max(ks, 1e-4), clamp(ks, 0., 1.) * uColor);
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.);
+}`;
+const bgFS = /* glsl */`varying float vB; varying vec3 vCol, vLC; void main(){ gl_FragColor = vec4(min(vCol * vB + vLC, vec3(1.5)), 1.); }`;
+U.uBg = {value: 0}; U.uKPos = {value: KS.map(k => new THREE.Vector3(k[0], k[1], k[2]))};
+const BG = {n: 0, pos: null, age: null, life: null, spd: null, geo: null, noise: makeNoise(mulberry32(4242))};
+const bgLines = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({uniforms: U, vertexShader: bgVS, fragmentShader: bgFS, ...maxBlend}));
+bgLines.frustumCulled = false; bgLines.renderOrder = -1; scene.add(bgLines);
+// gradient light (7 Dec, option, replaces the coloured flow light): a solid soft gradient (pink, coral, violet, yellow)
+// that lights the network in its colours, each colour blob breathing like the idle lights; a dim backdrop on the floor
+U.uGP = {value: Array.from({length: 5}, () => new THREE.Vector4(0, 0, .8, 0))};
+U.uGC = {value: [[1, .27, .5], [.6, .42, .98], [.98, .82, .42], [.98, .5, .48], [.85, .35, .75]].map(c => new THREE.Color(c[0], c[1], c[2]))};
+U.uGr = {value: 0}; U.uGG = {value: 1}; U.uGB = {value: .07};
+const gradBack = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({uniforms: U, depthWrite: false, depthTest: false,
+  vertexShader: `varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }`,
+  fragmentShader: `${LIGHT}
+uniform float uGB; varying vec3 vW;
+void main(){ float e = smoothstep(2.3, 1.7, abs(vW.x)) * smoothstep(1.55, 1.0, abs(vW.z)); gl_FragColor = vec4(gradAt(vW) * uGr * uGB * e, 1.); }`}));
+gradBack.renderOrder = -2; gradBack.frustumCulled = false; scene.add(gradBack);
+function bgSpawn(i) {
+  BG.pos[i * 3] = (Math.random() * 2 - 1) * 2.05; BG.pos[i * 3 + 1] = Math.random() * VH; BG.pos[i * 3 + 2] = (Math.random() * 2 - 1) * 1.3;
+  BG.age[i] = 0; BG.life[i] = 6 + Math.random() * 8; BG.spd[i] = .6 + Math.random() * .8;
+}
+function bgInit(n) {
+  BG.n = n; BG.pos = new Float32Array(n * 3); BG.age = new Float32Array(n); BG.life = new Float32Array(n); BG.spd = new Float32Array(n);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 6), 3));
+  g.setAttribute('wt', new THREE.BufferAttribute(new Float32Array(n * 2), 1));
+  bgLines.geometry.dispose(); bgLines.geometry = g; BG.geo = g;
+  for (let i = 0; i < n; i++) { bgSpawn(i); BG.age[i] = Math.random() * BG.life[i]; }
+}
+let bgFrame = 0;
+function bgUpdate(dt, T) {
+  const on = $('bg').checked;
+  U.uBg.value = ease(U.uBg.value, on ? +$('bgS').value : 0, 1.5, dt);
+  bgLines.visible = U.uBg.value > .002;
+  if (!bgLines.visible) return;
+  const want = +$('bgN').value * 1000; if (BG.n !== want) bgInit(want);
+  const P = BG.geo.attributes.position.array, W = BG.geo.attributes.wt.array, sp = +$('bgV').value / 100, sc = 1.3, tr = .035, nz = BG.noise;
+  bgFrame++;
+  for (let i = 0; i < BG.n; i++) {
+    const o = i * 3; BG.age[i] += dt;
+    let x = BG.pos[o], y = BG.pos[o + 1], z = BG.pos[o + 2];
+    if (BG.age[i] > BG.life[i] || Math.abs(x) > 2.1 || Math.abs(z) > 1.35 || y < 0 || y > VH + .05) { bgSpawn(i); W[i * 2] = W[i * 2 + 1] = 0; continue; }
+    const n = nz(x * sc + T * .015, y * sc * .6, z * sc - T * .011);          // a slow, mostly level current
+    let dx = n[0], dy = n[1] * .25, dz = n[2]; const l = Math.hypot(dx, dy, dz) || 1; dx /= l; dy /= l; dz /= l;
+    const v = sp * BG.spd[i] * dt;
+    x += dx * v; y += dy * v; z += dz * v; BG.pos[o] = x; BG.pos[o + 1] = y; BG.pos[o + 2] = z;
+    P[i * 6] = x - dx * tr; P[i * 6 + 1] = y - dy * tr; P[i * 6 + 2] = z - dz * tr; P[i * 6 + 3] = x; P[i * 6 + 4] = y; P[i * 6 + 5] = z;
+    const t = BG.age[i] / BG.life[i], f = Math.min(1, t * 4) * Math.min(1, (1 - t) * 4);
+    W[i * 2] = f * .1; W[i * 2 + 1] = f;
+  }
+  BG.geo.attributes.position.needsUpdate = true; BG.geo.attributes.wt.needsUpdate = true;
+}
+// light cores (optional, to see where the lights are)
+const cg = new THREE.BufferGeometry(), cp = new Float32Array(MAXL * 3), ci = new Float32Array(MAXL);
+cg.setAttribute('position', new THREE.BufferAttribute(cp, 3)); cg.setAttribute('inten', new THREE.BufferAttribute(ci, 1));
+const cores = new THREE.Points(cg, new THREE.ShaderMaterial({uniforms: U, vertexShader: coreVS, fragmentShader: coreFS, ...additive}));
+cores.frustumCulled = false; scene.add(cores);
+// keystone rings on the floor (where the physical stones stand)
+const rings = KS.map(p => {
+  const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283; pts.push(new THREE.Vector3(p[0] + Math.cos(a) * .125, VH + .002, p[2] + Math.sin(a) * .125)); }
+  const m = new THREE.LineBasicMaterial({color: 0x333333, ...additive});
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), m); scene.add(l); return l;
+});
+// the zone stones (step 8): rings like the others, placed at netInfo.ZS every frame
+const ZBASE = [[.38, .85, .8], [1, .8, .45], [1, .55, .7]].map(c => new THREE.Color(c[0], c[1], c[2]));   // teal, gold, rose
+const zRings = [0, 1, 2].map(() => {
+  const pts = []; for (let i = 0; i <= 64; i++) { const a = i / 64 * 6.283; pts.push(new THREE.Vector3(Math.cos(a) * .125, VH + .002, Math.sin(a) * .125)); }
+  const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x333333, ...additive})); scene.add(l); return l;
+});
+// canvas outline (orbit view only)
+const frame = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2, -1.25], [2, -1.25], [2, 1.25], [-2, 1.25]].map(([x, z]) => new THREE.Vector3(x, 0, z))),
+  new THREE.LineBasicMaterial({color: 0x161616, ...additive}));
+scene.add(frame);
+
+// ---------- interaction zone (8 Dec, second approach, Halim: "another network from the corridor side towards
+// the main canvas; visitors don't create branching, they light up the area, similar to our breathing lights") ----------
+// The tracked area: 4 x 3 m of floor in front of the canvas (world z 1.25 .. 4.25). Its network is baked with
+// the canvas (generate(), step 8) and drawn with the same material, so it lives by the same lights. Each
+// visitor carries a light at their feet that breathes like the idle lights, a little wider, and never goes
+// fully out while they are there: walking through the zone reveals the network around you.
+const ZONE = {z0: CD / 2, z1: CD / 2 + 3, hx: CW / 2};
+const LANES = [-CW / 3, 0, CW / 3];
+const WALK = [[.15, 3.3, 4], [-.2, 2.3, 9], [.25, 2.05, 7], [0, 2.75, 5], [-.1, 1.75, 10], [.1, 4.8, 6]];   // dx from the lane, z, stop (s); the last leaves
+const Z = {W: [0, 1, 2, 3].map(i => ({i, on: false, x: i < 3 ? LANES[i] : 0, z: 4.8, tx: i < 3 ? LANES[i] : 0, tz: 4.8, wi: 0, wt: 0, delay: i * 7,
+  here: 0, pos: [0, .25, 4.8], bp: [.3, 2.2, 4.1, 5.3][i], bk: [1, 1.13, .91, 1.05][i]}))};
+const inZone = w => w.on && w.z < ZONE.z1 && w.z > ZONE.z0 - .05;
+// helpers: the zone outline and where the people stand
+const zoneLines = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2, ZONE.z0], [2, ZONE.z0], [2, ZONE.z1], [-2, ZONE.z1]].map(([x, z]) => new THREE.Vector3(x, 0, z))),
+  new THREE.LineBasicMaterial({color: 0x141414, ...additive}));
+scene.add(zoneLines);
+const people = Z.W.map(() => { const pts = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283; pts.push(new THREE.Vector3(Math.cos(a) * .16, .001, Math.sin(a) * .16)); }
+  const l = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({color: 0x2a2a2a, ...additive})); scene.add(l); return l; });
+function zoneUpdate(dt, T) {
+  const show = $('markers').checked, vl = +$('vli').value, vb = +$('vbr').value;
+  Z.W.forEach((w, i) => {
+    if (i < 3 && w.on) {                                  // simulated: follow the walk, stopping at each point
+      if (w.delay > 0) w.delay -= dt;
+      else { const st = WALK[w.wi % WALK.length]; w.tx = LANES[i] + st[0]; w.tz = st[1];
+        if (Math.hypot(w.tx - w.x, w.tz - w.z) < .02) { w.wt += dt; if (w.wt > st[2]) { w.wi++; w.wt = 0; } } }
+    }
+    if (!w.on) w.tz = 4.8;
+    const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz), sp = Math.min(d, .7 * dt);
+    if (d > 1e-4) { w.x += dx / d * sp; w.z += dz / d * sp; }
+    if (!w.on && i < 3 && w.z > 4.7) { w.wi = 0; w.wt = 0; w.x = w.tx = LANES[i]; }
+    // the light: follows the feet a little behind, eases in as they enter, breathes, eases out as they leave
+    w.here = ease(w.here, inZone(w) ? 1 : 0, inZone(w) ? 1.2 : .8, dt);
+    w.pos = lerp3(w.pos, [w.x, .28, Math.max(w.z, ZONE.z0 - .1)], 1 - Math.exp(-dt * 2));
+    const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (vb * w.bk) + w.bp), 2);
+    w.I = vl * w.here * (.3 + .7 * br);
+    people[i].visible = show && w.z < ZONE.z1 + .3; people[i].position.set(w.x, 0, w.z);
+  });
+  zoneLines.visible = show && VIEW !== 'top';
+  const n = Z.W.filter(inZone).length;
+  $('zoneHud').textContent = `zone · ${n} visitor${n === 1 ? '' : 's'} · ${netInfo && netInfo.zoneSegs ? (netInfo.zoneSegs / 1000).toFixed(0) + 'k segments' : 'no zone network'}`;
+}
+
+const composer = new EffectComposer(renderer);
+const rpass = new RenderPass(scene, cam); composer.addPass(rpass);
+// Pixels style: big blocks. Each block lights only if enough of the network shines inside it (mean of
+// 4 x 4 samples), filled with a flat grey stepped to 4 levels plus the real thread detail on top;
+// bright blocks split into halves and quarters (finer pixels where the light is), a 1 px gap between.
+const pixelPass = new ShaderPass({
+  uniforms: {tDiffuse: {value: null}, uRes: {value: new THREE.Vector2(1, 1)}, uCell: {value: 44}, uThr: {value: .012}, uGain: {value: 9}, uDetail: {value: .8}},
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform vec2 uRes; uniform float uCell, uThr, uGain, uDetail; varying vec2 vUv;
+    float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float cellMean(vec2 c0, float sz){ float s = 0.;
+      for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++){ vec3 t = texture2D(tDiffuse, (c0 + (vec2(i, j) + .5) / 4. * sz) / uRes).rgb; s += max(t.r, max(t.g, t.b)); }
+      return s / 16.; }
+    void main(){
+      vec2 px = vUv * uRes; float sz = uCell; vec2 c = floor(px / sz) * sz; float b = cellMean(c, sz);
+      for (int l = 0; l < 2; l++){ if (b > uThr * 2.5 && h(c + float(l) * 7.31) < .8){ sz *= .5; c = floor(px / sz) * sz; b = cellMean(c, sz); } }
+      float on = smoothstep(uThr, uThr * 2., b);
+      float lvl = (floor(min(1., b * uGain) * 4.) + 1.) / 5.;
+      vec2 f = px - c; float gap = step(1.5, f.x) * step(1.5, f.y);
+      vec3 det = texture2D(tDiffuse, vUv).rgb, avg = vec3(0.);
+      for (int i = 0; i < 4; i++) for (int j = 0; j < 4; j++) avg += texture2D(tDiffuse, (c + (vec2(i, j) + .5) / 4. * sz) / uRes).rgb;
+      vec3 hue = avg / max(max(avg.r, max(avg.g, avg.b)), 1e-4);          // the block's colour (white in black and white)
+      gl_FragColor = vec4(min(hue * lvl * .3 + det * uDetail, vec3(.9)) * on * gap, 1.);   // calm: never full white
+    }`,
+});
+pixelPass.enabled = false; composer.addPass(pixelPass);
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .45, .35, .35); composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+let topH = 5, zoneH = 8;
+function fitOrtho() {
+  const a = innerWidth / innerHeight, hh = Math.max(1.3, 2.06 / a);
+  ortho.aspect = a; ortho.updateProjectionMatrix();
+  topH = hh / Math.tan(ortho.fov * Math.PI / 360);          // height where the floor canvas fills the view
+  zoneH = Math.max(2.85, 2.1 / a) / Math.tan(ortho.fov * Math.PI / 360);   // canvas + zone (5.5 m deep)
+}
+function placeTop(T) {
+  const dr = +$('drift').value, zc = VIEW === 'zone' ? (ZONE.z1 - CD / 2) / 2 : 0;
+  ortho.position.set(Math.sin(T * .045) * dr, VIEW === 'zone' ? zoneH : topH, zc + Math.sin(T * .031 + 1) * dr * .7);
+  ortho.lookAt(ortho.position.x * .2, 0, zc + (ortho.position.z - zc) * .2);
+}
+function resize() {
+  renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+  persp.aspect = innerWidth / innerHeight; persp.updateProjectionMatrix(); fitOrtho();
+  U.uPx.value = renderer.getPixelRatio() * Math.max(.7, innerHeight / 900);
+}
+addEventListener('resize', resize);
+
+// ---------- interaction state ----------
+const S = {
+  held: [false, false, false, false], hold: [0, 0, 0, 0], age: [99, 99, 99, 99], rip: [0, 0, 0, 0], flash: [0, 0, 0, 0],
+  pairG: [0, 0, 0, 0, 0, 0], pairS: [0, 0, 0, 0, 0, 0], pairF: [0, 0, 0, 0, 0, 0],
+  vis: Z.W, attract: 0, lastRip: [0, 0, 0, 0], rips: [],
+};
+function ripple(k, amp) {          // a spherical wave from stone k through the volume
+  S.rips.push({k, age: 0, amp: amp * +$('ripA').value}); if (S.rips.length > 8) S.rips.shift();
+}
+function press(k) {
+  if (S.held[k]) return;
+  const others = S.held.some(h => h);
+  S.held[k] = true; S.age[k] = 0; S.rip[k] = others ? .6 : 1; S.flash[k] = 1; S.lastRip[k] = 0;
+  ripple(k, 1);
+}
+function release(k) { S.held[k] = false; }
+const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
+
+// growth option (8 Dec, as v9 in TouchDesigner): per stone an idle cycle (grow out along the network, hold,
+// die back from the root, rest; stones out of phase) plus a touch front: held = grows to half of the
+// longest link to another stone (two stones held meet in the middle), release = shrinks back
+const smooth01 = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+function growUpdate(dt, T) {
+  U.uGrow.value = ease(U.uGrow.value, $('grow').checked ? 1 : 0, 2, dt);
+  U.uGCyc.value = +$('gcyc').value; U.uGAmt.value = +$('gamt').value; U.uGSpd.value = +$('gspd2').value; U.uGGlow.value = +$('gglow').value;
+  const sp = +$('gspd').value;
+  // bands the touch front may use: with 2+ stones held only the bands between held stones; with one, all its bands
+  const nHeld = S.held.filter(h => h).length;
+  PAIRS.forEach(([a, b], i) => { const w = nHeld >= 2 ? (S.held[a] && S.held[b] ? 1 : 0) : (S.held[a] || S.held[b] ? 1 : 0);
+    if (nHeld) U.uBandW.value[i] = ease(U.uBandW.value[i], w, 3, dt); });   // nobody holding: keep the bands so they shrink back along them
+  for (let k = 0; k < 4; k++) {
+    let reach = 0; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) reach = Math.max(reach, netInfo.pairD[i] * .5 + .06); });
+    const tgt = S.held[k] ? reach * 1.15 : 0, old = GR.gt[k];   // x1.15: the slowest strands reach the middle too
+    GR.gt[k] = tgt > old ? Math.min(tgt, old + sp * dt) : Math.max(tgt, old - sp * .6 * dt);   // grows, then shrinks back more slowly
+    U.uGT.value['xyzw'[k]] = GR.gt[k];
+  }
+}
+// keystone colours (8 Dec, client: "not disco, but colour is good"): soft, muted hues; Colour strength
+// mixes each toward its own grey (0 = grey, 1 = this palette)
+const KBASE = [[.36, .56, 1], [1, .58, .36], [.42, .84, .55], [.7, .5, 1]].map(c => new THREE.Color(c[0], c[1], c[2]));
+// idle lights: each drifts on its own slow path and breathes with its own phase
+const idle = Array.from({length: 10}, (_, i) => {
+  const r = mulberry32(500 + i);
+  return {f: [0, 1, 2, 3, 4, 5].map(() => .02 + r() * .05), ph: [0, 1, 2, 3, 4, 5].map(() => r() * 6.283),
+          bp: r() * 6.283, bk: .75 + r() * .5, base: .7 + r() * .5, pos: [0, .4, 0]};
+});
+function wanderPos(L, t) {
+  return [Math.sin(t * L.f[0] + L.ph[0]) * 1.5 + Math.sin(t * L.f[3] * 2.1 + L.ph[3]) * .35,
+          .42 + Math.sin(t * L.f[1] + L.ph[1]) * .3 + Math.sin(t * L.f[4] * 1.7 + L.ph[4]) * .08,
+          Math.sin(t * L.f[2] + L.ph[2]) * .9 + Math.sin(t * L.f[5] * 2.3 + L.ph[5]) * .2];
+}
+
+// ---------- auto demo: one visit, about a minute, loops ----------
+const DEMO = [[8, () => S.vis[0].on = true], [13, () => S.vis[2].on = true], [19, () => press(0)], [25, () => release(0)],
+  [28, () => press(0)], [30, () => press(2)], [40, () => { release(0); release(2); }], [44, () => press(1)], [47, () => press(3)],
+  [55, () => { release(1); release(3); }], [58, () => { S.vis[0].on = false; S.vis[2].on = false; }], [72, null]];
+let demoOn = false, demoT = 0, demoI = 0;
+function setDemo(on) {
+  demoOn = on; demoT = 0; demoI = 0; $('demo').classList.toggle('on', on);
+  if (!on) { [0, 1, 2, 3].forEach(release); Z.W.forEach((w, i) => w.on = i < 3 && $('walkers').checked); }
+}
+
+// ---------- input ----------
+function $(id) { return document.getElementById(id); }
+const KEYS = {'1': 0, '2': 1, '3': 2, '4': 3}, VKEYS = {q: 0, w: 1, e: 2};
+addEventListener('keydown', e => {
+  if (e.repeat || e.target.tagName === 'INPUT') return;
+  if (e.key in KEYS) press(KEYS[e.key]);
+  else if (e.key.toLowerCase() in VKEYS) { const v = Z.W[VKEYS[e.key.toLowerCase()]]; v.on = !v.on; }
+  else if (e.key.toLowerCase() === 'r') Z.W[3].on = false;          // your visitor walks out
+  else if (e.key === ' ') { e.preventDefault(); setDemo(!demoOn); }
+});
+addEventListener('keyup', e => { if (e.key in KEYS) release(KEYS[e.key]); });
+const ray = new THREE.Raycaster(), floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), -VH), floor0 = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);   // the stones' bottoms / the floor
+let mouseK = -1;
+renderer.domElement.addEventListener('pointerdown', e => {
+  const ndc = new THREE.Vector2(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1);
+  ray.setFromCamera(ndc, cam); const hit = new THREE.Vector3();
+  if (!ray.ray.intersectPlane(floor, hit)) return;
+  let best = -1, bd = .3;
+  KS.forEach((p, k) => { const d = Math.hypot(hit.x - p[0], hit.z - p[2]); if (d < bd) { bd = d; best = k; } });
+  if (best >= 0) { mouseK = best; controls.enabled = false; press(best); return; }
+  if (cam === persp) return;
+  const fh = new THREE.Vector3();                                    // the zone: your visitor walks to the click
+  if (ray.ray.intersectPlane(floor0, fh) && fh.z > ZONE.z0 && fh.z < ZONE.z1 && Math.abs(fh.x) < ZONE.hx) {
+    const w = Z.W[3]; if (!w.on) { w.x = fh.x; w.z = 4.8; } w.on = true; w.tx = fh.x; w.tz = fh.z;
+  }
+}, true);
+addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
+
+// panel
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow', 'zden', 'zcol', 'vli', 'vrc', 'vbr'];
+const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
+sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
+$('dens').addEventListener('change', build); $('zden').addEventListener('change', build); $('under').addEventListener('change', build); $('edge').addEventListener('change', build);
+$('deep').addEventListener('change', () => { if ($('deep').checked && +$('under').value === 0) { $('under').value = 1; showVal('under'); build(); } });   // deep dark brings the bottom branches (1) unless set
+$('conn').addEventListener('change', build);
+['sLines', 'sDash', 'sField', 'sFlow', 'sPix'].forEach((id, i) => $(id).onclick = () => { style = ['lines', 'dashes', 'field', 'flow', 'pixels'][i]; build(); });
+['dlen', 'dsp', 'pcount'].forEach(id => $(id).addEventListener('change', build));
+if (['#dashes', '#field', '#flow', '#pixels'].includes(location.hash)) style = location.hash.slice(1);
+$('regen').onclick = () => { seed = Math.floor(Math.random() * 1e6); build(); };
+$('demo').onclick = () => setDemo(!demoOn);
+$('ptitle').onclick = () => $('panel').classList.toggle('min');
+let VIEW = 'orbit';
+const setView = v => {                                                // true / 'top' = projector, 'zone' = canvas + zone from above
+  VIEW = v === true ? 'top' : v === false ? 'orbit' : v; const top = VIEW !== 'orbit';
+  cam = top ? ortho : persp; rpass.camera = cam; controls.enabled = !top; frame.visible = VIEW !== 'top';
+  $('vTop').classList.toggle('on', VIEW === 'top'); $('vOrbit').classList.toggle('on', VIEW === 'orbit'); $('vZone').classList.toggle('on', VIEW === 'zone');
+};
+$('vTop').onclick = () => setView('top'); $('vOrbit').onclick = () => setView('orbit'); $('vZone').onclick = () => setView('zone');
+if (location.hash === '#top') setView('top'); if (location.hash === '#zone') setView('zone');
+$('walkers').addEventListener('change', () => Z.W.forEach((w, i) => { if (i < 3) w.on = $('walkers').checked; }));
+Z.W.forEach((w, i) => { if (i < 3) w.on = $('walkers').checked; });
+
+// ---------- frame ----------
+let last = performance.now(), T = 0, fpsN = 0, fpsT = 0, fps = 0;
+function tick(now, manual) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
+  fpsN++; fpsT += dt; if (fpsT > 1) { fps = fpsN / fpsT; fpsN = 0; fpsT = 0; }
+  if (demoOn) { demoT += dt; while (demoI < DEMO.length && demoT >= DEMO[demoI][0]) { const a = DEMO[demoI][1]; if (a) a(); else { demoT = 0; demoI = -1; } demoI++; } }
+  // keystones: quick attack, slow release (the weight is in the release)
+  for (let k = 0; k < 4; k++) {
+    S.hold[k] = ease(S.hold[k], S.held[k] ? 1 : 0, S.held[k] ? 2.4 : .3, dt);   // quick attack, long calm release
+    S.age[k] += dt; S.flash[k] *= Math.exp(-dt * 1.2);
+  }
+  PAIRS.forEach(([a, b], i) => {
+    const both = S.held[a] && S.held[b];
+    if (both) {
+      const was = S.pairG[i]; S.pairG[i] = Math.min(1, S.pairG[i] + dt / 1.5);
+      if (was < 1 && S.pairG[i] >= 1) S.pairF[i] = 1;            // the fronts meet: a soft swell (ripples only on touch, Halim 7 Dec)
+      S.pairS[i] = ease(S.pairS[i], 1, 3, dt);
+    } else {
+      S.pairS[i] = ease(S.pairS[i], 0, .25, dt);
+      if (S.pairS[i] < .01) S.pairG[i] = 0;
+    }
+    S.pairF[i] *= Math.exp(-dt * .7);
+    U.uPair.value[i].set(S.pairG[i], S.pairS[i] * (1 + S.pairF[i] * .8));
+  });
+  U.uHold.value.set(...S.hold); U.uAge.value.set(...S.age); U.uRip.value.set(...S.rip);
+  S.rips = S.rips.filter(r => (r.age += dt) < 6);
+  for (let i = 0; i < 8; i++) { const r = S.rips[i];
+    if (r) { U.uRip0.value[i].set(KS[r.k][0], KS[r.k][1] - .05, KS[r.k][2], r.age); U.uRipA.value[i] = r.amp; } else U.uRipA.value[i] = 0; }
+  U.uRipV.value = +$('ripV').value; U.uRipPush.value = +$('ripP').value / 100;
+  // visitors in the interaction zone (zoneUpdate: walking, their growths, the light into the canvas)
+  zoneUpdate(dt, T);
+  const visIn = Z.W.filter(inZone);
+  const anyHeld = S.held.some(h => h);
+  S.attract = ease(S.attract, anyHeld ? .6 : visIn.length ? .15 : 0, anyHeld ? .5 : .25, dt);
+  // lights
+  const nL = +$('nL').value, P = +$('breath').value, L = U.uL.value, deepOn = $('deep').checked;
+  const heldK = [0, 1, 2, 3].filter(k => S.held[k] || S.hold[k] > .3);
+  const dimIdle = 1 - .3 * Math.min(1, Math.max(...S.hold) + Math.max(...S.pairS));   // contrast while touching
+  idle.forEach((Li, i) => {
+    let p = wanderPos(Li, T);
+    let tgt = null;
+    if (heldK.length) {
+      const k = heldK.reduce((b, k) => Math.hypot(p[0] - KS[k][0], p[2] - KS[k][2]) < Math.hypot(p[0] - KS[b][0], p[2] - KS[b][2]) ? k : b, heldK[0]);
+      const a = T * .18 + i * 2.1;
+      tgt = [KS[k][0] + Math.cos(a) * .4, VH - .3 + .1 * Math.sin(T * .3 + i), KS[k][2] + Math.sin(a) * .4];
+    } else if (visIn.length) {
+      const v = visIn[i % visIn.length]; tgt = [v.x, .3, 1.05];
+    }
+    const brNow = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
+    if (deepOn) {                                                  // deep dark: a random place in the volume per breath
+      if (!Li.rp || (brNow < .015 && !Li.moved)) {
+        const lowB = +$('deepLow').value, y = Math.random() < lowB ? .05 + Math.random() * .35 : .35 + Math.random() * .55;
+        Li.rp = [(Math.random() * 2 - 1) * 1.9, y, (Math.random() * 2 - 1) * 1.15]; Li.moved = true;
+        if (brNow < .015) Li.pos = Li.rp.slice();                  // jumps while it is dark (unseen)
+      }
+      if (brNow > .1) Li.moved = false;
+      p = [Li.rp[0] + Math.sin(T * Li.f[0] * 2 + Li.ph[0]) * .08, Li.rp[1] + Math.sin(T * Li.f[1] * 2 + Li.ph[1]) * .03, Li.rp[2] + Math.sin(T * Li.f[2] * 2 + Li.ph[2]) * .08];
+    }
+    if (tgt) p = lerp3(p, tgt, S.attract);
+    Li.pos = lerp3(Li.pos, p, 1 - Math.exp(-dt * 1.5));
+    const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
+    const I = i < nL ? Li.base * ((deepOn ? 0 : .08) + (deepOn ? .8 : .92) * br) * dimIdle : 0;   // deep dark: fully out between breaths
+    L[i].set(Li.pos[0], Li.pos[1], Li.pos[2], I);
+  });
+  // stone glow (8 Dec): a low, slowly breathing light under every stone says "something is here"; the touch swell adds to it
+  const sg = +$('sglow').value;
+  for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2],
+    sg * (.7 + .3 * Math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * S.hold[k]) + (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
+  { const cs = +$('csat').value; KBASE.forEach((c, k) => { const g = .3 * c.r + .59 * c.g + .11 * c.b; U.uKCol.value[k].setRGB(g, g, g).lerp(c, cs); }); }
+  for (let k = 0; k < 3; k++) { const st = netInfo && netInfo.ZS && zoneNet.visible ? netInfo.ZS[k] : null;   // the zone stones breathe like the others
+    if (st) L[18 + k].set(st[0], VH - .15, st[2], sg * (.7 + .3 * Math.sin(6.283 * T / 7 + (4 + k) * 1.7))); else L[18 + k].w = 0; }
+  { const cs = +$('csat').value; ZBASE.forEach((c, k) => { const g = .3 * c.r + .59 * c.g + .11 * c.b; U.uZC.value[k].setRGB(g, g, g).lerp(c, cs);
+    if (netInfo && netInfo.ZS) U.uZS.value[k].set(...netInfo.ZS[k]); }); U.uZT.value = +$('zcol').value; }
+  Z.W.forEach((w, i) => { L[14 + i].set(w.pos[0], w.pos[1], w.pos[2], w.I); U.uLK.value[14 + i] = +$('vrc').value; });   // visitors: a breathing light at their feet
+  // gradient light (option): the point lights fade out, the gradient's blobs wander and breathe the same way
+  const gr = U.uGr.value = ease(U.uGr.value, $('grad').checked ? 1 : 0, 3, dt);
+  for (let i = 0; i < 10; i++) L[i].w *= 1 - gr;
+  U.uGG.value = +$('grg').value * dimIdle; U.uGB.value = +$('grb').value;
+  for (let i = 0; i < 5; i++) { const Li = idle[i], p = wanderPos(Li, T * .7);
+    const br = Math.pow(.5 + .5 * Math.sin(6.283 * T / (P * Li.bk) + Li.bp), 2);
+    U.uGP.value[i].set(p[0], p[2], +$('grs').value, .08 + .92 * br); }
+  $('grRows').style.display = $('grad').checked ? '' : 'none';
+  for (let i = 0; i < MAXL; i++) { cp[i * 3] = L[i].x; cp[i * 3 + 1] = L[i].y; cp[i * 3 + 2] = L[i].z; ci[i] = L[i].w; }
+  cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
+  zRings.forEach((zr, k) => { const st = netInfo && netInfo.ZS ? netInfo.ZS[k] : [0, 0, 0]; zr.position.set(st[0], 0, st[2]); zr.visible = zoneNet.visible;
+    zr.material.color.setRGB(1, 1, 1).lerp(U.uZC.value[k], U.uColor.value * U.uZT.value).multiplyScalar(.12 * (1 - .85 * U.uDeep.value)); });
+  rings.forEach((rg, k) => { const v = .12 * (1 - .85 * U.uDeep.value) + .9 * S.hold[k] + S.flash[k]; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
+  // uniforms from the panel
+  U.uTime.value = T; U.uR.value = +$('reach').value * (1 - .3 * U.uDeep.value); U.uDeep.value = ease(U.uDeep.value, $('deep').checked ? 1 : 0, 2, dt); const dk = U.uDeep.value;
+  U.uAmb.value = +$('amb').value * (1 - dk * .97); U.uTail.value = .012 * (1 - dk * .85); U.uDepthR.value = dk * +$('deepR').value;
+  $('deepRows').style.display = $('deep').checked ? '' : 'none'; U.uExp.value = +$('exp').value; U.uFog.value = +$('fog').value;
+  U.uColor.value = ease(U.uColor.value, $('colour').checked ? 1 : 0, 3, dt); U.uCReach.value = +$('creach').value;
+  $('creachRow').style.display = $('colour').checked ? '' : 'none';
+  $('bgRows').style.display = $('bg').checked ? '' : 'none';
+  $('growRows').style.display = $('grow').checked ? '' : 'none'; growUpdate(dt, T);
+  bgUpdate(dt, T);
+  { const pu = pixelPass.uniforms, pr = renderer.getPixelRatio(); renderer.getDrawingBufferSize(pu.uRes.value);
+    pu.uCell.value = +$('pcell').value * pr; pu.uThr.value = +$('pthr').value; pu.uGain.value = +$('pgain').value; pu.uDetail.value = +$('pdet').value; } U.uSway.value = +$('sway').value / 1000; U.uTW.value = +$('tw').value;
+  U.uShow.value = $('cores').checked ? 1 : 0; dust.visible = $('dust').checked; bloom.strength = +$('bloom').value * (style === 'pixels' ? .35 : 1);   // blocks would bloom into glare
+  // experience state (as StateExt)
+  const nH = S.held.filter(h => h).length, act = Math.max(...S.hold, ...S.pairS);
+  $('state').textContent = (nH >= 2 ? 'network' : nH === 1 ? 'interacting' : act > .05 ? 'leaving' : visIn.length ? 'approaching' : 'idle')
+    + (demoOn ? ' · auto demo' : '') + ` · ${fps.toFixed(0)} fps`;
+  if (style === 'flow') updateParticles(dt);
+  if (cam === persp) controls.update(); else placeTop(T);
+  if (manual) return;
+  composer.render(dt);
+  requestAnimationFrame(tick);
+}
+resize(); build(); requestAnimationFrame(tick);
+window.__v10 = {S, U, Z, setStyle(st) { style = st; build(); }, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
+  // debug: advance the simulation by n frames of dt without waiting for the browser, then measure
+  step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { last = performance.now() - dt * 1000; tick(performance.now(), true); } },
+  measure() { const gl = renderer.getContext(), t0 = performance.now(); for (let i = 0; i < 10; i++) composer.render(); gl.finish();
+    const ms = (performance.now() - t0) / 10, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+    composer.render(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    let sum = 0, white = 0, dark = 0; for (let i = 0; i < px.length; i += 4) { sum += px[i]; if (px[i] > 245) white++; if (px[i] < 8) dark++; }
+    const N = w * h; return {ms: +ms.toFixed(2), mean: +(sum / N).toFixed(1), whitePct: +(100 * white / N).toFixed(1), darkPct: +(100 * dark / N).toFixed(1)}; }};
+</script>
+</body>
+</html>

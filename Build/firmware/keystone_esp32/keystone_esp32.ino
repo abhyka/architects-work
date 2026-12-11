@@ -79,6 +79,9 @@ const int RECAL_PIN = 0;                                     // the BOOT button:
 const float TOUCH_ON  = 0.15;    // touched when the reading moved 15 % from the baseline
 const float TOUCH_OFF = 0.07;    // released again below 7 % (wide gap: no flicker, 26 Nov)
 const uint32_t DEBOUNCE_MS = 80; // a change has to last this long before it counts
+// 3 Dec: a hand on crumpled foil flickers (K4: +1.5 -> under +0.45 for a moment -> +1.2), which
+// released and touched again mid-hold. A RELEASE has to last this long; a touch still 80 ms.
+const uint32_t RELEASE_MS = 250;
 // release relative to the touch (3 Dec): a hand on bare foil reads +3.7, but a body standing
 // next to the stone (or a hand hovering) still reads +0.1-0.2, above TOUCH_OFF: the stone
 // stayed "touched" until the 60 s limit. Now it also releases once the reading falls below
@@ -362,7 +365,7 @@ void loop() {
     bool t = touched[k] ? (change[k] > off) : (change[k] > max(TOUCH_ON, rearm[k]));
     if (k == 0 && button) { t = true; change[k] = VALUE_FULL; }
     if (t == touched[k]) pendingSince[k] = now;  // debounce: only a change that lasts counts
-    else if (now - pendingSince[k] < DEBOUNCE_MS) t = touched[k];
+    else if (now - pendingSince[k] < (touched[k] ? RELEASE_MS : DEBOUNCE_MS)) t = touched[k];
     if (t != touched[k]) {                       // changed: tell TD right away
       touched[k] = t;
       if (!t) rearm[k] = off;

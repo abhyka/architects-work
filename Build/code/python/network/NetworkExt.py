@@ -17,17 +17,12 @@ Output (docs/contracts.md):
   null_out_connections   a, b, kind, strength, age
                          kind = pair | reach (reach grows from a toward b only);
                          strength 0..1 = how far it has grown; age = seconds since it began
-  null_out_network       connection visual layer for the main canvas (glsl_network)
+  (render_v10 draws the connections; the old debug visual glsl_network was removed 9 Dec 2026)
 
-Promoted: Tick() (every frame), OnCook(scriptOp) (script_netdata), Connections, Reset().
+Promoted: Tick() (every frame), Connections, Reset().
 """
 
 import math
-
-import numpy as np
-
-MAX_KEYS = 32
-MAX_CONN = 128
 
 
 class NetworkExt:
@@ -40,7 +35,6 @@ class NetworkExt:
 
     def Reset(self):
         self.conns = {}       # (a, b, kind) -> dict(strength, age)
-        self.data = self._empty()
         self._write([])
 
     @property
@@ -89,11 +83,6 @@ class NetworkExt:
                     del self.conns[key]
 
         self._write(touched)
-        self.data = self._pack(keys, set(touched))
-        self.ownerComp.op('script_netdata').cook(force=True)
-
-    def OnCook(self, scriptOp):
-        scriptOp.copyNumpyArray(self.data)
 
     # ------------------------------------------------------------ rules
 
@@ -136,25 +125,3 @@ class NetworkExt:
         t.appendRow(['a', 'b', 'kind', 'strength', 'age'])
         for c in self.Connections:
             t.appendRow([c['a'], c['b'], c['kind'], c['strength'], c['age']])
-
-    @staticmethod
-    def _empty():
-        a = np.zeros((3, MAX_CONN, 4), np.float32)
-        a[2, :, 0] = -1.0          # connection list end marker
-        a[1, :, 3] = -1.0          # keystone list end marker
-        return a
-
-    def _pack(self, keys, touched):
-        """Data image for glsl_network:
-             row 0: per connection ax, ay, bx, by           (metres)
-             row 1: per keystone   x, y, touched, valid      (valid < 0 ends the list)
-             row 2: per connection strength, kind (1 = pair, 0 = reach), 0, 0  (strength < 0 ends)"""
-        a = self._empty()
-        for i, (k, (x, y)) in enumerate(list(keys.items())[:MAX_KEYS]):
-            a[1, i] = (x, y, 1.0 if k in touched else 0.0, 1.0)
-        for i, ((ka, kb, kind), c) in enumerate(sorted(self.conns.items())[:MAX_CONN]):
-            if ka in keys and kb in keys:
-                a[0, i] = (*keys[ka], *keys[kb])
-                a[2, i] = (c['strength'], 1.0 if kind == 'pair' else 0.0, 0.0, 0.0)
-        # copyNumpyArray needs one plain contiguous float32 block
-        return np.ascontiguousarray(a, dtype=np.float32)
