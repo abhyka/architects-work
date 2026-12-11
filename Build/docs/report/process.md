@@ -354,7 +354,7 @@ That is about 210,000 thread segments for the canvas and about 210,000 for the z
 - **Touch:** the stone's light swells; a ripple runs outward along the network distance; its threads grow toward the other stones.
 - **Two stones held:** the band between them grows from both ends until the fronts meet, flashes, then pulses gently both ways.
 - **Visitors in the zone:** each brings a breathing light that follows their feet and lights the zone's threads around them.
-- **Glow** is built from TouchDesigner nodes, after the study's bloom.
+- **Glow** is TouchDesigner's Bloom TOP, tuned until it matches the study's bloom (first rebuilt by hand from 18 nodes, then matched with one Bloom TOP: 11 Dec).
 
 ### 7.5 Performance
 
