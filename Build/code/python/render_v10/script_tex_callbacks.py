@@ -10,8 +10,11 @@ def onSetupParameters(scriptOp):
 
 
 def onCook(scriptOp):
-    try:
-        parent.RenderV10.OnCookTex(scriptOp)
-    except td.tdError:              # the extension is still starting; V10Ext cooks us right after
-        pass
+    # The extension can be missing for a moment (file opened, V10Ext reloaded); then skip this
+    # cook (V10Ext cooks us again once it is ready). getattr only covers 'not there yet', so a
+    # real error inside OnCookTex still shows. (11 Dec 2026: the old except td.tdError never
+    # caught TouchDesigner's tdAttributeError, so a stale error stayed on this DAT.)
+    fn = getattr(parent.RenderV10, 'OnCookTex', None)
+    if fn is not None:
+        fn(scriptOp)
     return

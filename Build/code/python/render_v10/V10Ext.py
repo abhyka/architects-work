@@ -9,7 +9,6 @@ with its defaults (Halim, 8 Dec). Two jobs:
      seg_p1  end x y z, weight       seg_d1  network distance to K1-K4 at the end
      seg_da  distance where a hypha hangs off its strand
      seg_g   growth clock, u at start, u at end, 2 x kind + rnd
-     spores  x y z rnd (2200, the study's mulberry32(99) list)
    RGBA32F, 1024 wide, texel i = segment i. The interaction zone (study step 8, 9 Dec) follows the canvas in
    the same textures: segments nCanvas .. nCanvas + nZone (table_info rows 'segments' / 'zone'); geo_zone +
    mat_zone draw them for the zone projector (render_zone -> null_out_zone). Bake (pulse) runs network_v10.generate() in TD's Python
@@ -35,7 +34,7 @@ import sys
 import numpy as np
 
 W = 1024
-TEX = ('seg_p0', 'seg_p1', 'seg_d0', 'seg_d1', 'seg_da', 'seg_g', 'spores')
+TEX = ('seg_p0', 'seg_p1', 'seg_d0', 'seg_d1', 'seg_da', 'seg_g')
 PAIRS = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 KBASE = [(.36, .56, 1.0), (1.0, .58, .36), (.42, .84, .55), (.7, .5, 1.0)]
 ZBASE = [(.38, .85, .8), (1.0, .8, .45), (1.0, .55, .7)]          # zone stones: teal, gold, rose
@@ -103,27 +102,38 @@ class V10Ext:
         A['seg_d1'] = D[1::2]
         A['seg_da'] = DA[0::2]
         A['seg_g'] = np.column_stack([G[0::2, 0], G[0::2, 1], G[1::2, 1], 2 * G[0::2, 2] + R[0::2]])
-        A['spores'] = self._spores()
         self.Arrays = A
         self.pairD = [float(x) for x in d['pairD']]
         self.KS = [list(map(float, k)) for k in d['KS']]
+        self.mid = self._meetPoints(P[:nC * 2], D[:nC * 2])
         self.VH = float(self.KS[0][1])
         self.CW, self.CD = _gen().venue(self.ownerComp.par.Venue.eval())[:2]
         self.Info = {'segments': nC, 'zone': nZ, 'file': os.path.relpath(full, project.folder), 'pairD': self.pairD}
         info = self.ownerComp.op('table_info')
         if info is not None:
             info.clear()
-            for k, v in (('segments', nC), ('zone', nZ), ('file', self.Info['file']), ('spores', len(A['spores']))):
+            for k, v in (('segments', nC), ('zone', nZ), ('file', self.Info['file'])):
                 info.appendRow([k, v])
         if cook:
             self.CookTextures()
         return self.Info
 
-    def _spores(self):
-        r = _gen().mulberry32(99)
-        out = np.zeros((2200, 4), np.float32)
-        for i in range(2200):
-            out[i] = ((r() * 2 - 1) * 2, r() * 1.0, (r() * 2 - 1) * 1.25, r())
+    def _meetPoints(self, P, D):
+        """Clear connections: where the two fronts of each stone pair meet (the middle of its route), the
+        study's netInfo.mid: canvas vertices weighted by how close they are to the route (da + db = pair
+        distance) and to its middle (da = db)."""
+        out = []
+        for i, (a, b) in enumerate(PAIRS):
+            L = self.pairD[i]
+            da, db = D[:, a].astype(np.float64), D[:, b].astype(np.float64)
+            w = np.exp(-((da + db - L) / .04) ** 2 - ((da - db) / .08) ** 2)
+            w[w <= 1e-3] = 0
+            sw = w.sum()
+            if sw > 0:
+                out.append([float(x) for x in (P * w[:, None]).sum(0) / sw])
+            else:
+                ka, kb = self.KS[a], self.KS[b]
+                out.append([(ka[0] + kb[0]) / 2, self.KS[0][1] - .2, (ka[2] + kb[2]) / 2])
         return out
 
     def Bake(self, load=True):
@@ -169,6 +179,10 @@ class V10Ext:
         self.bandW = [0.0] * 6
         self.gt = [0.0] * 4
         self.rips = []
+        self.inv = [0.0] * 4
+        self.invP = [0.0] * 4
+        self.clear = 1.0 if self.ownerComp.par.Clearconnections else 0.0
+        self.mid = getattr(self, 'mid', None)
         self.attract = 0.0
         self.deep = 0.0
         self.color = 0.0
@@ -205,7 +219,14 @@ class V10Ext:
         self.age[k] = 0.0
         self.rip[k] = .6 if others else 1.0
         self.flash[k] = 1.0
-        self.rips.append(dict(k=k, age=0.0, amp=float(self.ownerComp.par.Ripple)))
+        if self.ownerComp.par.Clearconnections:          # clear connections: a touch is a local event
+            self._ripple(k, .6, reach=1.0)
+        else:
+            self._ripple(k, 1.0)
+
+    def _ripple(self, k, amp, at=None, reach=99.0):
+        """A spherical wave from stone k (or from a point: at) through the volume, fading out past reach (m)."""
+        self.rips.append(dict(k=k, at=at, reach=reach, age=0.0, amp=amp * float(self.ownerComp.par.Ripple)))
         if len(self.rips) > 8:
             self.rips.pop(0)
 
@@ -294,6 +315,8 @@ class V10Ext:
                 self.pairG[i] = min(1.0, self.pairG[i] + dt / 1.5)
                 if was < 1 and self.pairG[i] >= 1:
                     self.pairF[i] = 1.0
+                    if p.Clearconnections and self.mid:      # clear: the meeting is the event, a wave from where they met
+                        self._ripple(a, 1.2, at=self.mid[i], reach=3.0)
                 self.pairS[i] = ease(self.pairS[i], 1, 3, dt)
             else:
                 self.pairS[i] = ease(self.pairS[i], 0, .25, dt)
@@ -341,11 +364,17 @@ class V10Ext:
             Li['pos'] = lerp3(Li['pos'], pp, 1 - math.exp(-dt * 1.5))
             I = Li['base'] * ((0 if deepOn else .08) + (.8 if deepOn else .92) * br) * dimIdle if i < nL else 0.0
             self.L[i] = [Li['pos'][0], Li['pos'][1], Li['pos'][2], I]
-        # stone glow: a low breathing light under every stone; the touch swell adds to it
+        # clear connections: the untouched stones invite while someone holds a stone (a soft pulse at their base)
+        self.clear = ease(self.clear, 1 if p.Clearconnections else 0, 3, dt)
+        for k in range(4):
+            self.inv[k] = ease(self.inv[k], 1 if anyHeld and not self.held[k] else 0, 1.5 if anyHeld else .8, dt)
+        iv = float(p.Invitation)
+        self.invP = [self.inv[k] * self.clear * iv * math.pow(.5 + .5 * math.sin(6.283 * T / 2.4 - k * 1.3), 2) for k in range(4)]
+        # stone glow: a low breathing light under every stone; the touch swell adds to it (+ the invitation)
         sg, tw = float(p.Stoneglow), float(p.Touchweight)
         for k in range(4):
             self.L[10 + k] = [KS[k][0], VH - .15, KS[k][2],
-                              sg * (.7 + .3 * math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * self.hold[k]) + (self.hold[k] * .8 + self.flash[k] * .9) * tw]
+                              sg * (.7 + .3 * math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * self.hold[k]) + (self.hold[k] * .8 + self.flash[k] * .9) * tw + self.invP[k] * .6]
         # zone stones: breathe like the canvas stones (slots 18-20)
         for k in range(3):
             if k < len(self.ZS):
@@ -373,6 +402,8 @@ class V10Ext:
             [self.grow, float(p.Branchlife), float(p.Growingstrands), float(p.Growthspeed)],
             [float(p.Growthglow), float(p.Ripplespeed), .055, float(p.Ripplepush) / 100],
             [1.3, float(p.Zonecolour), cd / 2, 0],          # zone tint: reach (m), amount, canvas front edge z
+            [self.clear, float(p.Linklight), self.clear * float(p.Focus) * max(self.pairS), 0],   # clear connections
+            [float(p.Linkcolourr), float(p.Linkcolourg), float(p.Linkcolourb), 0],
         ]
         self._camera(T)
         for n in ('lights', 'rips', 'stones', 'zstones', 'pairs', 'globals'):
@@ -387,15 +418,27 @@ class V10Ext:
                 math.sin(t * f[2] + ph[2]) * .9 + math.sin(t * f[5] * 2.3 + ph[5]) * .2]
 
     def _growUpdate(self, dt):
-        sp = float(self.ownerComp.par.Touchgrowth)
+        p = self.ownerComp.par
+        sp = float(p.Touchgrowth)
         nHeld = sum(1 for h in self.held if h)
+        clear, anyHeld, soloR, iv = bool(p.Clearconnections), nHeld > 0, float(p.Soloreach), float(p.Invitation)
         for i, (a, b) in enumerate(PAIRS):
-            w = (1 if self.held[a] and self.held[b] else 0) if nHeld >= 2 else (1 if self.held[a] or self.held[b] else 0)
+            w = (1 if self.held[a] and self.held[b] else (1 if clear and (self.held[a] or self.held[b]) else 0)) if nHeld >= 2 else (1 if self.held[a] or self.held[b] else 0)
             if nHeld:
                 self.bandW[i] = ease(self.bandW[i], w, 3, dt)
         for k in range(4):
             reach = max([self.pairD[i] * .5 + .06 for i, (a, b) in enumerate(PAIRS) if a == k or b == k] or [0])
-            tgt = reach * 1.15 if self.held[k] else 0
+            # clear connections (11 Dec, client feedback "it looks like all 4 stones connect when I press one"): a stone
+            # held alone only reaches Solo reach of the way toward the others, the full half only toward another held
+            # stone; the untouched stones reach out a little while someone holds a stone (the invitation)
+            if not clear:
+                tgt = reach * 1.15 if self.held[k] else 0
+            elif self.held[k]:
+                partner = any((a == k and self.held[b]) or (b == k and self.held[a]) for a, b in PAIRS)
+                solo = max([self.pairD[i] * soloR for i, (a, b) in enumerate(PAIRS) if a == k or b == k] or [0])
+                tgt = reach * 1.15 if partner else solo
+            else:
+                tgt = .15 * iv if anyHeld else 0
             old = self.gt[k]
             self.gt[k] = min(tgt, old + sp * dt) if tgt > old else max(tgt, old - sp * .6 * dt)
 
@@ -439,22 +482,24 @@ class V10Ext:
                 if i < len(self.rips):
                     r = self.rips[i]
                     k = self.KS[r['k']]
-                    rows.append([k[0], k[1] - .05, k[2], r['age'], r['amp']])
+                    o = r.get('at') or [k[0], k[1] - .05, k[2]]
+                    rows.append([o[0], o[1], o[2], r['age'], r['amp'], r.get('reach', 99.0)])
                 else:
-                    rows.append([0, 0, 0, 99, 0])
-            names = 'x y z age amp'
+                    rows.append([0, 0, 0, 99, 0, 99])
+            names = 'x y z age amp reach'
         elif n == 'stones':
             # + the keystone rings on the floor (geo_rings instances): position kx kz, colour cr cg cb =
             # white toward the stone colour, x (.12 idle, nearly off in deep dark) + hold + flash
-            names = 'hold age rip gt r g b kx kz cr cg cb'
+            names = 'hold age rip gt r g b kx kz cr cg cb inv'
             rows = []
             for k in range(4):
-                v = .12 * (1 - .85 * self.deep) + .9 * self.hold[k] + self.flash[k]
+                v = .12 * (1 - .85 * self.deep) + .9 * self.hold[k] + self.flash[k] + self.invP[k] * .5
                 col = [(1 + (c - 1) * self.color) * .2 * v for c in self.kcol[k]]   # 0x333333 in the study
-                rows.append([self.hold[k], self.age[k], self.rip[k], self.gt[k]] + self.kcol[k] + [self.KS[k][0], self.KS[k][2]] + col)
+                rows.append([self.hold[k], self.age[k], self.rip[k], self.gt[k]] + self.kcol[k] + [self.KS[k][0], self.KS[k][2]] + col + [self.invP[k]])
         elif n == 'pairs':
-            names = 'g s pd bw'
-            rows = [[self.pairG[i], self.pairS[i] * (1 + self.pairF[i] * .8), self.pairD[i], self.bandW[i]] for i in range(6)]
+            names = 'g s pd bw meet'
+            rows = [[self.pairG[i], self.pairS[i] * (1 + self.pairF[i] * .8 * (1 - self.clear)), self.pairD[i], self.bandW[i],
+                     self.pairF[i] * self.clear] for i in range(6)]
         else:
             names, rows = 'x y z w', self.G
         scriptOp.clear()

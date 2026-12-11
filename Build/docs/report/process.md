@@ -354,7 +354,7 @@ That is about 210,000 thread segments for the canvas and about 210,000 for the z
 - **Touch:** the stone's light swells; a ripple runs outward along the network distance; its threads grow toward the other stones.
 - **Two stones held:** the band between them grows from both ends until the fronts meet, flashes, then pulses gently both ways.
 - **Visitors in the zone:** each brings a breathing light that follows their feet and lights the zone's threads around them.
-- **Glow** is built from TouchDesigner nodes, after the study's bloom.
+- **Glow** is TouchDesigner's Bloom TOP, tuned until it matches the study's bloom (first rebuilt by hand from 18 nodes, then matched with one Bloom TOP: 11 Dec).
 
 ### 7.5 Performance
 
@@ -367,7 +367,7 @@ Every room is different: where the projectors hang, where the camera looks from,
 **1. Projectors: the image on the floor.**
 - **Overhead projector (main canvas):** it looks straight down, so it needs no mapping. The window opens by itself on the first screen that isn't the laptop's.
 - **Main canvas in the projector's own shape:** the canvas uses the projector's aspect ratio (16:10), so no part of the image is cropped or wasted.
-- **Angled projector (test room only):** in the real installation every projector hangs overhead, but in our test room the zone's projector had to stand to the side, so its image lands on the floor as a stretched, slanted shape. We switch on an **alignment grid** (a frame, a square and a centre cross) and move the four corners of a **corner pin** until the grid's frame sits on the real corners of the zone. A flip setting corrects a projector that hangs upside down.
+- **Angled projector (test room only):** in the real installation every projector hangs overhead, but in our test room the zone's projector had to stand to the side, so its image lands on the floor as a stretched, slanted shape. We switch on an **alignment grid** (a frame, a square and a centre cross) and move the four corners of a **corner pin** until the grid's frame sits on the real corners of the zone. A flip setting corrects a projector that hangs upside down. *(Removed on 11 Dec 2026: the canvas and the zone each get their own overhead projector.)*
 - **Edges:** both images fade out softly at their borders (a vignette), so the projection doesn't stop at a hard line. On the edge where the canvas and the zone meet, **Join Seam** leaves the fade off, and the two projections are lined up so the threads run across.
 
 **2. The depth camera: where people are.** We use a Kinect (depth camera); in the show this would be overhead IR / depth tracking.

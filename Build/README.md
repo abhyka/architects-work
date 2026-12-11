@@ -28,7 +28,7 @@ Everything also runs without hardware (see Quick start below).
 1. Open **`polishing.toe`**, the working file.
 2. Open the parameters of **`/project1/controls`**, the control panel (select it and press P).
 3. Page **Inputs** → turn on **Dummy Run**. Simulated visitors walk in, touch stones and leave, in a loop.
-4. Watch `output/null_out_test` (both surfaces to scale, with a live info panel), or the two projector images: `output/null_out_main_canvas` and `output/null_out_tracked_area`.
+4. Watch `output/null_out_joined` (canvas + zone as one image, what the projector shows), or the two images on their own: `output/null_out_main_canvas` and `output/null_out_tracked_area`.
 
 Testing by hand:
 
@@ -47,17 +47,13 @@ Every setting you need during setup and the show lives on one COMP. The values a
 |---|---|
 | **Main canvas v10** | Look (darkness, glow, exposure, line width, colour per keystone), growth, touch and ripples, view (projector top view or orbit). Network (seed, connections, hyphae, bottom branches, edge reach, zone network), then **Bake** for a new network (~4 s); **Place Keystones** opens the drag editor for the stone positions. |
 | **Interaction zone** | Zone render on/off, zone colour, visitor light, its reach and breathing speed |
-| **Projectors** | Edge fades, **Join Seam**, both projector windows (Display, Open, Close, Alignment Grid). For the angled projector: **Corner Pin** and its four corners, flips, brightness and a white fix. |
+| **Projectors** | Edge fades, **Join Seam**, the projector window: Show (Canvas + zone / Canvas / Zone), Display, Open, Close, Resolution, Alignment Grid, Rotate, Flip, Corner Pin, Brightness |
 | **Inputs** | Dummy Run, tracking source and Kinect background, **Kinect calibration**, keystone inputs (keyboard, USB serial ports, OSC) |
 
 ## Setting up the room (calibration)
 
 1. **Projectors:**
-   - **Overhead projector (main canvas):** Projectors → Display (-1 = the first external screen) → **Open on Display**. No mapping is needed: it looks straight down.
-   - **Angled projector (interaction zone):**
-     - Open it the same way, then turn on **Alignment Grid**.
-     - Turn on **Corner Pin** and move the four corners until the grid's frame sits on the real corners of the zone on the floor.
-     - Turn the grid off again. The corners are saved with the file.
+   - **One projector** straight above the model shows the canvas and the zone as one image (Show: Canvas + zone). Projectors → Display (-1 = the first external screen) → **Open on Display**; line it up with **Alignment Grid**, **Rotate** / **Flip** and, if needed, **Corner Pin**.
    - **Join Seam** (on by default) leaves the edge where the two images meet unfaded, so threads run across from the canvas into the zone. Line up the two projections at that edge.
 2. **Kinect** (Inputs page):
    - Source **depth**. With the zone empty, press **Capture Background** (saved to `config/depth_background.npy`).
@@ -78,26 +74,24 @@ Every setting you need during setup and the show lives on one COMP. The values a
 ## How it works
 
 ```
-inputs                      logic                     visuals                       outputs
-tracking  (people)   ──┐    state   (idle → ...)  ─┐   render_v10                    output
-touch     (keystones) ─┼──▶ network (connections) ─┼─▶  main canvas  → loop ───────▶ main canvas projector
-config    (venue)    ──┘                            └─▶  zone         ─────────────▶ interaction zone projector
+inputs                        visuals                       outputs
+tracking  (people)   ──┐      render_v10                    output
+touch     (keystones) ─┼──▶    main canvas  → loop ───────▶ projector (canvas + zone
+config    (venue)    ──┘       zone         ─────────────▶  as one image)
 ```
 
 - **Inputs:**
   - `config` reads the venue (`config/venue_*.json`: canvas size, keystone positions, tracked area).
   - `tracking` turns the Kinect (or simulated walkers, mouse, keyboard) into people in floor metres.
   - `touch` turns the boards (USB serial or OSC), the keyboard or random touches into keystone touches.
-- **Logic:**
-  - `network` decides which keystones grow toward each other.
-  - `state` derives the mood: idle, approaching, interacting, network or leaving.
+- **Logic:** lives in `render_v10` (`V10Ext`): what a touch does, how two held stones connect, the visitor lights. (The separate `network` and `state` components were removed 11 Dec 2026: the visual never read them. The experience states idle → approaching → interacting → network → leaving stay part of the concept and the client documentation.)
 - **Visuals:**
   - `render_v10` is the hanging mycelium. The network is generated once (**Bake**) by `code/python/growth/network_v10.py` and stored as data textures.
   - Every thread is an instanced quad drawn by one GLSL material (`code/glsl/render_v10/`).
   - Lights, touches, ripples and growth are updated every frame in `V10Ext`.
-  - The glow is TouchDesigner nodes.
+  - The glow is one TouchDesigner Bloom TOP per image.
   - The canvas and the zone are **one network**: the zone's routes end exactly where the canvas's edge branches end.
-- **Outputs:** `output` makes one image per projector, plus the test view, and opens the projector windows.
+- **Outputs:** `output` makes one image per area, the joined image (canvas + zone), and the projector window.
 
 The data formats between components are fixed in [docs/contracts.md](docs/contracts.md).
 
@@ -121,13 +115,13 @@ Then go to `http://localhost:8765/mycelium-3d.html`, or add `#zone` to the addre
 |---|---|
 | `polishing.toe` | the working file (v10). `visual.toe` = the v9 version, `functionality.toe` = the functionality phase, kept for reference |
 | `code/python/<comp>/`, `code/glsl/<comp>/` | every extension, callback and shader, synced with the operators in TouchDesigner |
-| `code/python/growth/` | the network generators (`network_v10.py`, `network_v9.py`), runnable outside TouchDesigner |
+| `code/python/growth/` | the network generator `network_v10.py`, runnable outside TouchDesigner |
 | `config/` | the venue (`venue_poc.json`: canvas 4 × 2.5 m, interaction zone 4 × 3 m) and room-specific calibration |
 | `reference/` | the browser studies (`mycelium-3d.html` = v10, `volumetric-mycelium.html` = v1–v9) |
 | `firmware/keystone_esp32/` | the keystone sketch. Wi-Fi details go in `secrets.h` (git-ignored; copy `secrets.h.example`) |
 | `docs/` | decisions log, port plans, contracts, two-Mac setup, performance |
 | `media/` | stills and test footage. `media/renders/` (git-ignored) holds the 60 s recordings; the recorders are in the root's Tools box |
-| `tools/`, `code/tools/` | helper scripts: v9 network export, visual test collection, `osc_send.py` (fake keystone OSC for testing) |
+| `tools/`, `code/tools/` | helper scripts: visual test collection, `osc_send.py` (fake keystone OSC for testing) |
 
 ## Recording
 

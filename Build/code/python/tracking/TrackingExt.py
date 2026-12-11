@@ -9,9 +9,6 @@ Sources (custom par Source):
   stub    - random WALKERS that enter at the corridor edge of the tracked area, wander
             to a few spots inside it and walk back out (spawn / despawn), plus the MOUSE
             as one extra person (Mouse: off / while left button held / always).
-  webcam  - camera -> Blob Track TOP (background subtraction against a captured empty
-            frame) -> blob pixels mapped onto the tracked area (Flip X / Flip Y / Swap XY
-            for however the camera is mounted). Non-Commercial TD tracks max 2 blobs.
   depth   - Kinect depth in METRES (Depth TOP par, e.g. a Render Select on a Freenect TOP
             with Depth Output = Meters) -> null_depth (160 x 120) -> depthblobs: pixels at
             least Height Threshold nearer than the captured empty room (Capture Background,
@@ -101,9 +98,7 @@ class TrackingExt:
         self.time += dt
         area = self._area()
         src = p.Source.eval()
-        if src == 'webcam':
-            obs = self._webcam(area)
-        elif src == 'depth':
+        if src == 'depth':
             obs = self._depth(area)
         else:
             obs = self._stub(dt, area)
@@ -379,44 +374,6 @@ class TrackingExt:
             return ((b['u'] - 0.5) * 2.0 * hx * b['z'], b['z'])
         hy = math.tan(math.radians(float(p.Vfov.eval()) * 0.5))
         return ((b['u'] - 0.5) * 2.0 * hx * b['z'], (b['v'] - 0.5) * 2.0 * hy * b['z'])
-
-    # ------------------------------------------------------------ webcam
-
-    def _webcam(self, area):
-        """Blobs from info_blobs (pixels) mapped onto the tracked area."""
-        p = self.ownerComp.par
-        info = self.ownerComp.op('info_blobs')
-        bt = self.ownerComp.op('blobtrack_people')
-        if info is None or bt is None or info.numRows < 2:
-            return []
-        head = [c.val.lower() for c in info.row(0)]
-
-        def col(*names):
-            for n in names:
-                if n in head:
-                    return head.index(n)
-            return -1
-        ci, cx, cy = col('id'), col('u', 'x', 'tx'), col('v', 'y', 'ty')
-        if ci < 0 or cx < 0 or cy < 0:
-            return []
-        W, H = max(bt.width, 1), max(bt.height, 1)
-        ax, ay, aw, ah = area
-        obs = []
-        for r in info.rows()[1:]:
-            try:
-                u, v = float(r[cx].val), float(r[cy].val)
-            except ValueError:
-                continue
-            if u > 1.5 or v > 1.5:                           # pixels -> 0..1
-                u, v = u / W, v / H
-            if p.Swapxy.eval():
-                u, v = v, u
-            if p.Flipx.eval():
-                u = 1.0 - u
-            if p.Flipy.eval():
-                v = 1.0 - v
-            obs.append(('b' + r[ci].val, ax + u * aw, ay + v * ah))
-        return obs
 
     # ------------------------------------------------------------ depth (Kinect)
 

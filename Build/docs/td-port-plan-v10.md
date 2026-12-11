@@ -44,7 +44,7 @@ Source: the browser study `reference/mycelium-3d.html` at commit dc4ef55 (growth
 | Drawing | `geo_lines`: one 1 × 1 Rectangle SOP instanced per segment; `mat_lines` GLSL MAT | GLSL is needed: a quad has to be stretched between the two ends that live in textures, with a fixed pixel width (same reason as v9). The study's line vertex shader is ported almost as is. |
 | Per-frame state (lights, touch, ripples, pairs, growth fronts) | `V10StateExt`, ticked by an Execute DAT; writes CHOPs | Small: 18 lights, 8 ripples, 4 stones, 6 pairs. Numbers only, no geometry. |
 | Uniform arrays | GLSL MAT **Arrays** page, fed from those CHOPs (one sample = one array element, channels r g b a) | Node-based, no Python per uniform. |
-| Bloom, output | Render TOP → the study's UnrealBloom from TD nodes (threshold, 5 half-size blur levels, weighted add) → sRGB lookup → `null_out_v10` | TD nodes. |
+| Bloom, output | Render TOP → Bloom TOP tuned to the study's UnrealBloom (11 Dec; was threshold + 5 half-size blur levels + weighted add) → sRGB lookup → `null_out_v10` | TD nodes. |
 
 ### Data textures (per segment, from the .npz)
 
@@ -119,7 +119,8 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Draw:** `geo_lines` (230,415 instanced quads) + `mat_lines` (the study's line shader), MAX blending, Render TOP 1280 × 800, 4× antialias, 16-bit float. `cam_top` is the study's projector view (perspective 30° vertical, height so the canvas fills the frame, View drift).
   - **State:** `V10Ext.Tick` (execute_tick) ports the study's tick: touch, ripples, routes, idle lights with deep dark, stone glow, visitor lights, colours, growth fronts. It writes 5 Script CHOPs → the MATs' Arrays page.
   - **Look:**
-    - Bloom = the study's UnrealBloom from TD nodes (8 Dec): half resolution, luminance > .35, 5 levels each half the size (Level TOP + Gaussian Blur sizes 4 / 8 / 11 / 14 / 18), weights .72 / .66 / .6 / .54 / .48 × Glow, added onto the render. Replaced a Bloom TOP, which gave no glow around small bright points (growing heads).
+    - Bloom (11 Dec): one Bloom TOP per image (`bloom_v10`, `bloom_zone`), tuned to match the 18-node version below within ~1 / 255 on average: Pre-Black Level .353, Pre-Gamma .841, radius .112–.8, Threshold 0, S-Curve .438, Fill .625, Intensity = Glow × 1.411. The first Bloom TOP (8 Dec) failed because its Pre-Black Level stayed at .6.
+    - Before (8–11 Dec), the study's UnrealBloom from TD nodes: half resolution, luminance > .35, 5 levels each half the size (Level TOP + Gaussian Blur sizes 4 / 8 / 11 / 14 / 18), weights .72 / .66 / .6 / .54 / .48 × Glow, added onto the render. Replaced a Bloom TOP, which gave no glow around small bright points (growing heads).
     - Line width .67 px at 1280 = the study's 1 px at 1920.
     - Orbit view (8 Dec): `cam_orbit` circling (0, .3, 0) like the study's auto-rotating orbit camera, canvas outline `geo_frame`; Look page View / Orbit speed / distance / height.
     - Edge reach (8 Dec): generator step 7 adds side branches from the bands out to the canvas border so the edges are not empty from the top; V10 par Edge reach (0–2, default 1, on Bake); 0 = the old network.
@@ -142,7 +143,10 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Output:** `op.Output` par **Tracked Area Source** (v10 zone network, default / render_feet); only the selected one renders. Controls: Feet page (source + zone settings), Main canvas v10 page (Zone network).
   - **Checked:** zone renders like the study's lit view; stub walkers light their patches; 60 fps with both renders (zone ~1.2 ms GPU, canvas ~1.8 ms).
 - **Still open:**
-  - The zone with real people (Kinect) and on the angled feet projector (Mac B: corner pin in `op.Output`).
+  - The zone with real people (Kinect), through the single projector (`output/projector`, Show: Canvas + zone; 11 Dec).
   - Visitor lights with real tracking (the code reads `op.Tracking` `null_out_people`, not yet tested with people in the zone).
   - Side-by-side check against the study's 20 s clip.
   - Performance on the show Macs.
+
+## Clear connections (11 Dec 2026, client feedback)
+Ported from the study (switch **clear connections**): `V10Ext` (touch growth rules, invitation, meeting points per pair `_meetPoints`, ripple reach, meeting ripple) and `mat_v10_lines.glsl` (`uRipL`, `uMeet`, `uInv`, `uG[6..7]`: clear, link light, focus, link colour). Parameters on render_v10's Touch page and the control panel's Main canvas v10 page. Off = the old behaviour.
