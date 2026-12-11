@@ -89,6 +89,14 @@ label.chk{display:flex;gap:6px;align-items:center;margin-top:8px;font-size:12px;
     <div class="row">Ripple<input id="ripA" type="range" min="0" max="2.5" step="0.05" value="1"><span></span></div>
     <div class="row">Ripple speed<input id="ripV" type="range" min="0.2" max="2" step="0.05" value="0.7"><span></span></div>
     <div class="row">Ripple push (cm)<input id="ripP" type="range" min="0" max="10" step="0.5" value="3"><span></span></div>
+    <label class="chk"><input id="clear" type="checkbox" checked> clear connections (one touch stays near its stone and the other stones invite; a connection meets in the middle, turns colour and carries light between the two stones)</label>
+    <div id="clearRows">
+      <div class="row">Solo reach<input id="soloR" type="range" min="0" max="0.5" step="0.05" value="0.25"><span></span></div>
+      <div class="row">Invitation<input id="inv" type="range" min="0" max="1" step="0.05" value="0.2"><span></span></div>
+      <div class="row">Link colour<input id="lcol" type="color" value="#7fe0ff"><span></span></div>
+      <div class="row">Link light<input id="lsig" type="range" min="0" max="4" step="0.05" value="2"><span></span></div>
+      <div class="row">Focus<input id="focus" type="range" min="0" max="0.9" step="0.05" value="0.5"><span></span></div>
+    </div>
     <div class="row">Exposure<input id="exp" type="range" min="0.2" max="4" step="0.05" value="1.4"><span></span></div>
     <div class="row">Glow<input id="bloom" type="range" min="0" max="2" step="0.05" value="0.45"><span></span></div>
     <div class="row">Depth fade<input id="fog" type="range" min="0" max="0.9" step="0.01" value="0.55"><span></span></div>
@@ -602,11 +610,12 @@ uniform vec3 uLC[${MAXL}];       // light colour (white unless the coloured flow
 uniform float uR, uAmb, uTime, uExp, uVH, uFog, uSway, uTail, uDepthR;
 uniform vec4 uRip0[8];           // ripples: xyz = origin (a stone), w = age in s
 uniform float uRipA[8];          // ripple strength (0 = unused)
+uniform float uRipL[8];          // ripple reach in m (clear connections: a single touch stays near its stone)
 uniform float uRipV, uRipW, uRipPush;   // speed m/s, band width m, push m
 float ripBand(vec3 p, int i){
   if (uRipA[i] <= 0.) return 0.;
   float r = length(p - uRip0[i].xyz), front = uRip0[i].w * uRipV;
-  return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front);
+  return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front) * exp(-r / uRipL[i]);
 }
 float rippleAt(vec3 p){ float s = 0.; for (int i = 0; i < 8; i++) s += ripBand(p, i); return s; }
 vec3 ripplePush(vec3 p){         // the wave nudges the threads outward and up as it passes (weight)
@@ -649,7 +658,11 @@ attribute vec3 gro;              // growth: clock, place along its main strand 0
 attribute vec4 dat;              // growth: network distance where a hypha hangs off its strand
 ${LIGHT}
 uniform vec4 uHold, uAge, uRip;  // per keystone: held amount, s since touch, ripple amount
-uniform vec2 uPair[6];           // per pair: x = route grown 0..1, y = route strength
+uniform vec4 uPair[6];           // per pair: x = route grown 0..1, y = route strength, z = meeting burst (clear connections)
+uniform float uClear;            // clear connections (11 Dec) 0..1: one touch stays local, a connection looks different
+uniform vec4 uInv;               // per stone: invitation (the untouched stones pulse while another is held)
+uniform vec3 uLinkC;             // colour of a connected route
+uniform float uLSig, uFocus;     // link light amount; how much the rest dims while a connection is live (not near the held stones)
 uniform float uPD[6];            // per pair: network distance between the two stones
 uniform float uTW;               // touch weight
 uniform vec4 uGT;                // growth option: touch front per stone (m along the network)
@@ -662,17 +675,21 @@ uniform vec3 uZS[3], uZC[3]; uniform float uZR, uZT;   // zone stones: position,
 varying vec3 vRGB;
 float rip(float d, float age, float amp, float hold){
   float front = age * .75;                                   // a wide swell through the network (faster, 7 Dec)
-  float band = exp(-pow((d - front) / .18, 2.)) * exp(-age * .28) * amp * 1.0;
+  float band = exp(-pow((d - front) / .18, 2.)) * exp(-age * .28) * amp * 1.0 * mix(1., exp(-d / .9), uClear);   // clear: the swell stays near the stone
   float flow = hold * exp(-d / .6) * (.7 + .3 * pow(.5 + .5 * sin(d * 5. - uTime * 1.1), 2.));
-  return band + flow * 1.2 + hold * .25 * exp(-d / 1.6);
+  return band + flow * 1.2 + hold * .25 * exp(-d / mix(1.6, .6, uClear));
 }
-float route(float da, float db, float D, vec2 g){
+float route(float da, float db, float D, vec4 g){
   if (g.y < .001) return 0.;
   float on = exp(-pow((da + db - D) / .045, 2.));
   float reach = g.x * D * .5 + .05;                    // grows from both stones toward the middle
   float grown = smoothstep(reach, reach - .08, min(da, db));
   float pulse = pow(.5 + .5 * sin((da - uTime * .3) * 5.), 3.) + pow(.5 + .5 * sin((db - uTime * .3) * 5.), 3.);
-  return on * grown * g.y * (1. + .6 * pulse);
+  // clear connections: packets of light travelling both ways between the two stones (0.8 m apart),
+  // and a burst where the two fronts met
+  float pk = pow(.5 + .5 * sin((da - uTime * .35) * 7.85), 10.) + pow(.5 + .5 * sin((db - uTime * .35) * 7.85), 10.);
+  float meet = exp(-pow((da - db) / .3, 2.)) * g.z * 2.5;
+  return on * grown * g.y * mix(1. + .6 * pulse, .7 + 2.4 * pk + meet, uClear);
 }
 void main(){
   vec3 p = sway(position);
@@ -682,9 +699,10 @@ void main(){
   float shade = .55 + .9 * rnd;                        // some strands catch more light
   float sig = rip(dist.x, uAge.x, uRip.x, uHold.x) + rip(dist.y, uAge.y, uRip.y, uHold.y)
             + rip(dist.z, uAge.z, uRip.z, uHold.z) + rip(dist.w, uAge.w, uRip.w, uHold.w);
-  sig += route(dist.x, dist.y, uPD[0], uPair[0]) + route(dist.x, dist.z, uPD[1], uPair[1])
+  float link = route(dist.x, dist.y, uPD[0], uPair[0]) + route(dist.x, dist.z, uPD[1], uPair[1])
        + route(dist.x, dist.w, uPD[2], uPair[2]) + route(dist.y, dist.z, uPD[3], uPair[3])
        + route(dist.y, dist.w, uPD[4], uPair[4]) + route(dist.z, dist.w, uPD[5], uPair[5]);
+  sig += dot(uInv, exp(-dist / .3));                 // clear: the untouched stones invite (a soft pulse at their base)
   // colour: each stone tints the network around it, fading to white with the network distance
   vec4 kw = exp(-dist / uCReach);
   vec3 tint = uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w;
@@ -700,7 +718,9 @@ void main(){
 #endif
   vec3 gh = gradAt(p); vCol = mix(vCol, gh / max(max(gh.r, max(gh.g, gh.b)), 1e-3), uGr * .85);   // gradient light: the threads take its hue
   // the light keeps its own colour (white, or the flow light's colour); touch signals take the stone colour
-  vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55);   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
+  float nearHeld = clamp(dot(uHold, exp(-dist / .5)), 0., 1.);   // focus dims the network away from the held stones only
+  vRGB = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * mix(vCol, vec3(1.), uGr) * shade * .55) * (1. - uFocus * (1. - nearHeld))
+       + uExp * wt * mix(vCol, uLinkC, uClear) * link * uTW * .55 * mix(1., uLSig, uClear);   // a connected route: its own colour (clear), the rest dims   // the light takes the stone colours too (gradient light brings its own)   // the ripple front: a thin bright ring travelling through the threads
   // growth option (9 Dec, fourth take, Halim: "small branches look really bad"): only the main strands and
   // the roots from the stones grow, each on its own slow clock: out from its stone (eased), hold, draw back
   // into the stone, rest. The fine hyphae never grow on their own: they fade in softly once the front has
@@ -792,7 +812,9 @@ const U = {
   uZS: {value: [0, 1, 2].map(() => new THREE.Vector3(0, -50, 0))}, uZC: {value: [0, 1, 2].map(() => new THREE.Color())}, uZR: {value: 1.3}, uZT: {value: .8},
   uRipV: {value: .7}, uRipW: {value: .055}, uRipPush: {value: .03},
   uHold: {value: new THREE.Vector4()}, uAge: {value: new THREE.Vector4(99, 99, 99, 99)}, uRip: {value: new THREE.Vector4()},
-  uPair: {value: Array.from({length: 6}, () => new THREE.Vector2())},
+  uPair: {value: Array.from({length: 6}, () => new THREE.Vector4())},
+  uClear: {value: 1}, uInv: {value: new THREE.Vector4()}, uLinkC: {value: new THREE.Color(.5, .88, 1)}, uLSig: {value: 1}, uFocus: {value: 0},
+  uRipL: {value: new Array(8).fill(99)},
   uGT: {value: new THREE.Vector4()}, uGrow: {value: 0}, uGCyc: {value: 40}, uGAmt: {value: 1}, uGSpd: {value: 1}, uGGlow: {value: 1}, uBandW: {value: [0, 0, 0, 0, 0, 0]}, uPD: {value: [1, 1, 1, 1, 1, 1]},
   uTW: {value: 1.2}, uPx: {value: 1}, uShow: {value: 0},
 };
@@ -985,6 +1007,13 @@ function build() {
   zoneNet.geometry = netInfo.zoneGeo || new THREE.BufferGeometry(); zoneNet.visible = !!netInfo.zoneGeo;
   const shown = applyStyle();
   U.uPD.value = netInfo.pairD.slice();
+  { // where the two fronts of each pair meet: the middle of its route (clear connections: the meeting ripple starts there)
+    const P = netInfo.geo.attributes.position.array, D = netInfo.geo.attributes.dist.array, n = P.length / 3;
+    netInfo.mid = PAIRS.map(([a, b], i) => { let sx = 0, sy = 0, sz = 0, sw = 0; const L = netInfo.pairD[i];
+      for (let v = 0; v < n; v++) { const da = D[v * 4 + a], db = D[v * 4 + b], w = Math.exp(-(((da + db - L) / .04) ** 2) - ((da - db) / .08) ** 2);
+        if (w > 1e-3) { sx += P[v * 3] * w; sy += P[v * 3 + 1] * w; sz += P[v * 3 + 2] * w; sw += w; } }
+      return sw > 0 ? [sx / sw, sy / sw, sz / sw] : [(KS[a][0] + KS[b][0]) / 2, VH - .2, (KS[a][2] + KS[b][2]) / 2]; });
+  }
   $('info').textContent = `seed ${seed} · ${netInfo.cords} strands between the stones · ${(shown / 1000).toFixed(0)}k ${style === 'lines' || style === 'pixels' ? 'segments' : style === 'flow' ? 'particles' : 'dashes'} · built in ${(performance.now() - t0).toFixed(0)} ms`;
 }
 // spores
@@ -1179,16 +1208,17 @@ addEventListener('resize', resize);
 const S = {
   held: [false, false, false, false], hold: [0, 0, 0, 0], age: [99, 99, 99, 99], rip: [0, 0, 0, 0], flash: [0, 0, 0, 0],
   pairG: [0, 0, 0, 0, 0, 0], pairS: [0, 0, 0, 0, 0, 0], pairF: [0, 0, 0, 0, 0, 0],
-  vis: Z.W, attract: 0, lastRip: [0, 0, 0, 0], rips: [],
+  vis: Z.W, attract: 0, lastRip: [0, 0, 0, 0], rips: [], inv: [0, 0, 0, 0],
 };
-function ripple(k, amp) {          // a spherical wave from stone k through the volume
-  S.rips.push({k, age: 0, amp: amp * +$('ripA').value}); if (S.rips.length > 8) S.rips.shift();
+function ripple(k, amp, at, reach = 99) {   // a spherical wave from stone k (or from a point: at) through the volume
+  S.rips.push({k, at, reach, age: 0, amp: amp * +$('ripA').value}); if (S.rips.length > 8) S.rips.shift();
 }
 function press(k) {
   if (S.held[k]) return;
   const others = S.held.some(h => h);
   S.held[k] = true; S.age[k] = 0; S.rip[k] = others ? .6 : 1; S.flash[k] = 1; S.lastRip[k] = 0;
-  ripple(k, 1);
+  if ($('clear').checked) ripple(k, .6, null, 1.0);   // clear connections: a touch is a local event
+  else ripple(k, 1);
 }
 function release(k) { S.held[k] = false; }
 const ease = (v, t, rate, dt) => v + (t - v) * (1 - Math.exp(-dt * rate));
@@ -1203,11 +1233,18 @@ function growUpdate(dt, T) {
   const sp = +$('gspd').value;
   // bands the touch front may use: with 2+ stones held only the bands between held stones; with one, all its bands
   const nHeld = S.held.filter(h => h).length;
-  PAIRS.forEach(([a, b], i) => { const w = nHeld >= 2 ? (S.held[a] && S.held[b] ? 1 : 0) : (S.held[a] || S.held[b] ? 1 : 0);
+  PAIRS.forEach(([a, b], i) => { const w = nHeld >= 2 ? (S.held[a] && S.held[b] ? 1 : $('clear').checked && (S.held[a] || S.held[b]) ? 1 : 0) : (S.held[a] || S.held[b] ? 1 : 0);
     if (nHeld) U.uBandW.value[i] = ease(U.uBandW.value[i], w, 3, dt); });   // nobody holding: keep the bands so they shrink back along them
+  const clear = $('clear').checked, anyHeld = nHeld > 0;
   for (let k = 0; k < 4; k++) {
     let reach = 0; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) reach = Math.max(reach, netInfo.pairD[i] * .5 + .06); });
-    const tgt = S.held[k] ? reach * 1.15 : 0, old = GR.gt[k];   // x1.15: the slowest strands reach the middle too
+    // clear connections (11 Dec, client feedback: "it looks like all 4 stones connect when I press one"): a stone held
+    // alone only reaches Solo reach of the way toward the others; the full half only toward another held stone;
+    // the untouched stones reach out a little while someone holds a stone (the invitation)
+    let solo = 0; PAIRS.forEach(([a, b], i) => { if (a === k || b === k) solo = Math.max(solo, netInfo.pairD[i] * +$('soloR').value); });
+    const partner = PAIRS.some(([a, b]) => (a === k && S.held[b]) || (b === k && S.held[a]));
+    const tgt = !clear ? (S.held[k] ? reach * 1.15 : 0)
+      : S.held[k] ? (partner ? reach * 1.15 : solo) : anyHeld ? .15 * +$('inv').value : 0, old = GR.gt[k];   // x1.15: the slowest strands reach the middle too
     GR.gt[k] = tgt > old ? Math.min(tgt, old + sp * dt) : Math.max(tgt, old - sp * .6 * dt);   // grows, then shrinks back more slowly
     U.uGT.value['xyzw'[k]] = GR.gt[k];
   }
@@ -1266,7 +1303,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
 
 // panel
-const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow', 'zden', 'zcol', 'vli', 'vrc', 'vbr'];
+const sliders = ['nL', 'breath', 'reach', 'amb', 'tw', 'exp', 'bloom', 'fog', 'sway', 'drift', 'conn', 'dens', 'dlen', 'dsp', 'pcount', 'pspeed', 'ptrail', 'swirl', 'pcell', 'pthr', 'pgain', 'pdet', 'ripA', 'ripV', 'ripP', 'creach', 'bgS', 'bgV', 'bgN', 'grg', 'grb', 'grs', 'deepR', 'deepLow', 'csat', 'sglow', 'under', 'edge', 'gcyc', 'gspd', 'gamt', 'gspd2', 'gglow', 'zden', 'zcol', 'vli', 'vrc', 'vbr', 'soloR', 'inv', 'lsig', 'focus'];
 const showVal = id => { $(id).nextElementSibling.textContent = (+$(id).value).toFixed(id === 'amb' ? 3 : id === 'nL' ? 0 : 2).replace(/\.?0+$/, m => m.length > 1 && id !== 'amb' ? '' : m); };
 sliders.forEach(id => { showVal(id); $(id).addEventListener('input', () => showVal(id)); });
 $('dens').addEventListener('change', build); $('zden').addEventListener('change', build); $('under').addEventListener('change', build); $('edge').addEventListener('change', build);
@@ -1304,19 +1341,30 @@ function tick(now, manual) {
     const both = S.held[a] && S.held[b];
     if (both) {
       const was = S.pairG[i]; S.pairG[i] = Math.min(1, S.pairG[i] + dt / 1.5);
-      if (was < 1 && S.pairG[i] >= 1) S.pairF[i] = 1;            // the fronts meet: a soft swell (ripples only on touch, Halim 7 Dec)
+      if (was < 1 && S.pairG[i] >= 1) {                          // the fronts meet: a soft swell (ripples only on touch, Halim 7 Dec)
+        S.pairF[i] = 1;
+        if ($('clear').checked && netInfo.mid) ripple(a, 1.2, netInfo.mid[i], 3);   // clear: the meeting is the event, a wave from where they met
+      }
       S.pairS[i] = ease(S.pairS[i], 1, 3, dt);
     } else {
       S.pairS[i] = ease(S.pairS[i], 0, .25, dt);
       if (S.pairS[i] < .01) S.pairG[i] = 0;
     }
     S.pairF[i] *= Math.exp(-dt * .7);
-    U.uPair.value[i].set(S.pairG[i], S.pairS[i] * (1 + S.pairF[i] * .8));
+    U.uPair.value[i].set(S.pairG[i], S.pairS[i] * (1 + S.pairF[i] * .8 * (1 - U.uClear.value)), S.pairF[i] * U.uClear.value, 0);
   });
   U.uHold.value.set(...S.hold); U.uAge.value.set(...S.age); U.uRip.value.set(...S.rip);
   S.rips = S.rips.filter(r => (r.age += dt) < 6);
   for (let i = 0; i < 8; i++) { const r = S.rips[i];
-    if (r) { U.uRip0.value[i].set(KS[r.k][0], KS[r.k][1] - .05, KS[r.k][2], r.age); U.uRipA.value[i] = r.amp; } else U.uRipA.value[i] = 0; }
+    if (r) { const o = r.at || [KS[r.k][0], KS[r.k][1] - .05, KS[r.k][2]];
+      U.uRip0.value[i].set(o[0], o[1], o[2], r.age); U.uRipA.value[i] = r.amp; U.uRipL.value[i] = r.reach; } else U.uRipA.value[i] = 0; }
+  // clear connections: the untouched stones invite while someone holds a stone; the rest dims while a connection is live
+  { const cl = U.uClear.value = ease(U.uClear.value, $('clear').checked ? 1 : 0, 3, dt), any = S.held.some(h => h);
+    $('clearRows').style.display = $('clear').checked ? '' : 'none';
+    for (let k = 0; k < 4; k++) S.inv[k] = ease(S.inv[k], any && !S.held[k] ? 1 : 0, any ? 1.5 : .8, dt);
+    const ip = k => S.inv[k] * cl * +$('inv').value * Math.pow(.5 + .5 * Math.sin(6.283 * T / 2.4 - k * 1.3), 2);
+    U.uInv.value.set(ip(0), ip(1), ip(2), ip(3)); S.invP = [0, 1, 2, 3].map(ip);
+    U.uFocus.value = cl * +$('focus').value * Math.max(...S.pairS); U.uLSig.value = +$('lsig').value; U.uLinkC.value.set($('lcol').value); }
   U.uRipV.value = +$('ripV').value; U.uRipPush.value = +$('ripP').value / 100;
   // visitors in the interaction zone (zoneUpdate: walking, their growths, the light into the canvas)
   zoneUpdate(dt, T);
@@ -1356,7 +1404,7 @@ function tick(now, manual) {
   // stone glow (8 Dec): a low, slowly breathing light under every stone says "something is here"; the touch swell adds to it
   const sg = +$('sglow').value;
   for (let k = 0; k < 4; k++) L[10 + k].set(KS[k][0], VH - .15, KS[k][2],
-    sg * (.7 + .3 * Math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * S.hold[k]) + (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value);   // calm: a swell, no flash
+    sg * (.7 + .3 * Math.sin(6.283 * T / 7 + k * 1.7)) * (1 - .5 * S.hold[k]) + (S.hold[k] * .8 + S.flash[k] * .9) * U.uTW.value + S.invP[k] * .6);   // calm: a swell, no flash; + the invitation
   { const cs = +$('csat').value; KBASE.forEach((c, k) => { const g = .3 * c.r + .59 * c.g + .11 * c.b; U.uKCol.value[k].setRGB(g, g, g).lerp(c, cs); }); }
   for (let k = 0; k < 3; k++) { const st = netInfo && netInfo.ZS && zoneNet.visible ? netInfo.ZS[k] : null;   // the zone stones breathe like the others
     if (st) L[18 + k].set(st[0], VH - .15, st[2], sg * (.7 + .3 * Math.sin(6.283 * T / 7 + (4 + k) * 1.7))); else L[18 + k].w = 0; }
@@ -1375,7 +1423,7 @@ function tick(now, manual) {
   cg.attributes.position.needsUpdate = true; cg.attributes.inten.needsUpdate = true;
   zRings.forEach((zr, k) => { const st = netInfo && netInfo.ZS ? netInfo.ZS[k] : [0, 0, 0]; zr.position.set(st[0], 0, st[2]); zr.visible = zoneNet.visible;
     zr.material.color.setRGB(1, 1, 1).lerp(U.uZC.value[k], U.uColor.value * U.uZT.value).multiplyScalar(.12 * (1 - .85 * U.uDeep.value)); });
-  rings.forEach((rg, k) => { const v = .12 * (1 - .85 * U.uDeep.value) + .9 * S.hold[k] + S.flash[k]; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
+  rings.forEach((rg, k) => { const v = .12 * (1 - .85 * U.uDeep.value) + .9 * S.hold[k] + S.flash[k] + S.invP[k] * .5; rg.material.color.setRGB(1, 1, 1).lerp(U.uKCol.value[k], U.uColor.value).multiplyScalar(v); });
   // uniforms from the panel
   U.uTime.value = T; U.uR.value = +$('reach').value * (1 - .3 * U.uDeep.value); U.uDeep.value = ease(U.uDeep.value, $('deep').checked ? 1 : 0, 2, dt); const dk = U.uDeep.value;
   U.uAmb.value = +$('amb').value * (1 - dk * .97); U.uTail.value = .012 * (1 - dk * .85); U.uDepthR.value = dk * +$('deepR').value;
