@@ -919,3 +919,11 @@
 - **Fixed:** the grid rectangles were fixed at 1280 × 800, which squeezed the 4:3 zone image to 16:10 with the grid on; both projectors' grids now take their size from their image.
 - **No corner pin / flip / brightness** on the canvas and zone windows (those were on the angled page): both projectors hang straight down. The client manual says so; the model projector keeps its own.
 - Checked: zone image 1280 × 960 with and without the grid, panel → output binding, no errors. Not tested: opening the windows on real projectors (one screen at the desk).
+
+## 11 Dec 2026: clear connections ported to TouchDesigner
+- **Ported from the study** (Halim: "Clear connections" first): `V10Ext` (a stone held alone reaches Solo reach of the way; the full half only toward another held stone; the untouched stones invite; a touch ripple stays within ~1 m; when two fronts meet, a ripple from the meeting point, which `_meetPoints` finds per pair from the network at load) and `mat_v10_lines.glsl` (ripple reach, local swell and glow, light packets and meeting burst on a connected route in Link colour, Focus dims the rest away from the held stones). New MAT arrays `uRipL` / `uMeet` / `uInv` (channels on the rips / pairs / stones CHOPs) and `uG[6..7]`.
+- **Parameters:** render_v10 Touch page and the control panel (Main canvas v10, after Ripple): Clear connections (on), Solo reach .25, Invitation .2, Link colour #7fe0ff, Link light 2, Focus .5. Off = the old behaviour.
+- **Measured in TD** (raw render, idle lights / growth / stone glow / view drift off; mean brightness 0-255 around K1 K2 K3 K4, route middle K1-K2, K1-K3):
+  - one touch K1, old → clear: 23.8 8.4 4.6 1.6 4.2 7.1 → 23.0 5.0 2.1 0.3 2.7 5.5 (the touch stays at K1, everything else 25-80 % darker)
+  - K1 + K2 held, old → clear: 27.7 46.9 5.4 5.5 20.5 8.0 → 28.8 49.5 2.1 1.0 23.2 3.2 (the route a bit brighter and cyan, the rest 2.5-5× darker)
+  - Same pattern as the study. No errors; still `media/stills/v10/td_clear_connection_k1k2.png` (untracked).

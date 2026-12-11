@@ -15,10 +15,13 @@ uniform vec4 uL[21];         // lights: xyz, intensity (0-9 idle, 10-13 stones, 
 uniform float uLK[21];       // reach per light (x Light reach; visitors reach wider)
 uniform vec4 uRip0[8];       // ripples: origin xyz, age s
 uniform float uRipA[8];      // ripple strength (0 = unused)
+uniform float uRipL[8];      // ripple reach in m (clear connections: a single touch stays near its stone; 99 = everywhere)
 uniform vec4 uStone[4];      // per keystone: held amount, s since touch, ripple amount, growth touch front (m)
 uniform vec3 uKCol[4];       // colour per keystone
 uniform vec4 uPairs[6];      // per pair: route grown 0-1, route strength, network distance, band weight
-uniform vec4 uG[6];          // packed scalars, see the defines
+uniform float uMeet[6];      // per pair: burst where the two fronts met (clear connections)
+uniform float uInv[4];       // per stone: invitation, the untouched stones pulse while another is held (clear connections)
+uniform vec4 uG[8];          // packed scalars, see the defines
 uniform vec4 uLine;          // x = line width px, y = gain, zw = render resolution px
 uniform vec4 uZone;          // x = first segment, y = zone tint on, z = segment count (zone only)
 uniform vec3 uZS[3];         // zone stones: xyz
@@ -46,11 +49,15 @@ uniform vec3 uZC[3];         // zone stone colours
 #define uZR     uG[5].x
 #define uZT     uG[5].y
 #define uCD2    uG[5].z
+#define uClear  uG[6].x     // clear connections 0-1 (11 Dec, client feedback): one touch stays local, a connection looks different
+#define uLSig   uG[6].y     // link light
+#define uFocus  uG[6].z     // how much the network away from the held stones dims while a connection is live
+#define uLinkC  uG[7].xyz   // colour of a connected route
 
 float ripBand(vec3 p, int i){
   if (uRipA[i] <= 0.) return 0.;
   float r = length(p - uRip0[i].xyz), front = uRip0[i].w * uRipV;
-  return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front);
+  return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front) * exp(-r / uRipL[i]);
 }
 // one pass over the ripples: the push that moves the point, and (out) the ripple glow at it
 vec3 ripples(vec3 p, out float wave){
@@ -73,18 +80,21 @@ float lightAt(vec3 p){
 }
 float rip(float d, float age, float amp, float hold){
   float front = age * .75;
-  float band = exp(-pow((d - front) / .18, 2.)) * exp(-age * .28) * amp;
+  float band = exp(-pow((d - front) / .18, 2.)) * exp(-age * .28) * amp * mix(1., exp(-d / .9), uClear);   // clear: the swell stays near the stone
   float flow = hold * exp(-d / .6) * (.7 + .3 * pow(.5 + .5 * sin(d * 5. - uTime * 1.1), 2.));
-  return band + flow * 1.2 + hold * .25 * exp(-d / 1.6);
+  return band + flow * 1.2 + hold * .25 * exp(-d / mix(1.6, .6, uClear));
 }
-float route(float da, float db, vec4 pr){
+float route(float da, float db, vec4 pr, float meet){
   if (pr.y < .001) return 0.;
   float D = pr.z;
   float on = exp(-pow((da + db - D) / .045, 2.));
   float reach = pr.x * D * .5 + .05;
   float grown = smoothstep(reach, reach - .08, min(da, db));
   float pulse = pow(.5 + .5 * sin((da - uTime * .3) * 5.), 3.) + pow(.5 + .5 * sin((db - uTime * .3) * 5.), 3.);
-  return on * grown * pr.y * (1. + .6 * pulse);
+  // clear connections: packets of light travelling both ways between the two stones (0.8 m apart), and a burst where the fronts met
+  float pk = pow(.5 + .5 * sin((da - uTime * .35) * 7.85), 10.) + pow(.5 + .5 * sin((db - uTime * .35) * 7.85), 10.);
+  float mb = exp(-pow((da - db) / .3, 2.)) * meet * 2.5;
+  return on * grown * pr.y * mix(1. + .6 * pulse, .7 + 2.4 * pk + mb, uClear);
 }
 
 #ifdef TD_VERTEX_SHADER
@@ -129,8 +139,9 @@ void main(){
   vec4 uGT   = vec4(uStone[0].w, uStone[1].w, uStone[2].w, uStone[3].w);
   float sig = rip(dist.x, uAge.x, uRp.x, uHold.x) + rip(dist.y, uAge.y, uRp.y, uHold.y)
             + rip(dist.z, uAge.z, uRp.z, uHold.z) + rip(dist.w, uAge.w, uRp.w, uHold.w);
-  sig += route(dist.x, dist.y, uPairs[0]) + route(dist.x, dist.z, uPairs[1]) + route(dist.x, dist.w, uPairs[2])
-       + route(dist.y, dist.z, uPairs[3]) + route(dist.y, dist.w, uPairs[4]) + route(dist.z, dist.w, uPairs[5]);
+  float link = route(dist.x, dist.y, uPairs[0], uMeet[0]) + route(dist.x, dist.z, uPairs[1], uMeet[1]) + route(dist.x, dist.w, uPairs[2], uMeet[2])
+             + route(dist.y, dist.z, uPairs[3], uMeet[3]) + route(dist.y, dist.w, uPairs[4], uMeet[4]) + route(dist.z, dist.w, uPairs[5], uMeet[5]);
+  sig += dot(vec4(uInv[0], uInv[1], uInv[2], uInv[3]), exp(-dist / .3));   // clear: the untouched stones invite (a soft pulse at their base)
   // colour: each stone tints the network around it, fading to white with the network distance
   vec4 kw = exp(-dist / uCReach);
   vec3 tint = uKCol[0] * kw.x + uKCol[1] * kw.y + uKCol[2] * kw.z + uKCol[3] * kw.w;
@@ -143,7 +154,9 @@ void main(){
     vec3 zt = (uZC[0] * zw.x + uZC[1] * zw.y + uZC[2] * zw.z) / max(zsum, 1e-4);
     vCol = mix(vCol, zt, clamp(zsum, 0., 1.) * uZT * uColor * smoothstep(uCD2 + .2, uCD2 + 1.2, p.z));
   }
-  vec3 rgb = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * vCol * shade * .55);
+  float nearHeld = clamp(dot(uHold, exp(-dist / .5)), 0., 1.);   // focus dims the network away from the held stones only
+  vec3 rgb = uExp * wt * (vCol * (uAmb + sig * uTW * .55 + wave * uTW * 1.8) + lc * vCol * shade * .55) * (1. - uFocus * (1. - nearHeld))
+           + uExp * wt * mix(vCol, uLinkC, uClear) * link * uTW * .55 * mix(1., uLSig, uClear);   // a connected route: its own colour (clear)
 
   // growth (fourth take): main strands and roots grow out from their stone and draw back; fine
   // hyphae fade in once the front has passed where they hang off, and out before it draws back

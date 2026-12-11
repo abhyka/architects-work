@@ -142,7 +142,10 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Output:** `op.Output` par **Tracked Area Source** (v10 zone network, default / render_feet); only the selected one renders. Controls: Feet page (source + zone settings), Main canvas v10 page (Zone network).
   - **Checked:** zone renders like the study's lit view; stub walkers light their patches; 60 fps with both renders (zone ~1.2 ms GPU, canvas ~1.8 ms).
 - **Still open:**
-  - The zone with real people (Kinect) and on the angled feet projector (Mac B: corner pin in `op.Output`).
+  - The zone with real people (Kinect), on its own overhead projector (`window_zoneproj`; the angled projector was removed 11 Dec).
   - Visitor lights with real tracking (the code reads `op.Tracking` `null_out_people`, not yet tested with people in the zone).
   - Side-by-side check against the study's 20 s clip.
   - Performance on the show Macs.
+
+## Clear connections (11 Dec 2026, client feedback)
+Ported from the study (switch **clear connections**): `V10Ext` (touch growth rules, invitation, meeting points per pair `_meetPoints`, ripple reach, meeting ripple) and `mat_v10_lines.glsl` (`uRipL`, `uMeet`, `uInv`, `uG[6..7]`: clear, link light, focus, link colour). Parameters on render_v10's Touch page and the control panel's Main canvas v10 page. Off = the old behaviour.
