@@ -37,10 +37,9 @@ interaction zone 4 × 3 m in front of it (set by one Kinect v1 at 5 m tracking a
 
 | Output | Columns |
 | --- | --- |
-| `null_out_venue` (table) | `key, value` — version, hall, space_width, space_depth, rig_height, `led_*` (corridor_m, corridor_each_side_m, corridor_exit_gap_m, keystones, hanging_stones) |
+| `null_out_venue` (table) | `key, value` — version, hall, units, space_width, space_depth, rig_height, coordinates (the `led_*` keys were removed 11 Dec 2026, with LEDs out of the PoC) |
 | `null_out_surfaces` (table) | `name, kind, x, y, w, h, output_w, output_h, projectors, layers` — floor versions: `main_canvas` (loop, network) and `tracked_area` (feet) |
 | `null_out_keystones` (table) | `id, x, y, height, size, label` — static keystone positions; any number of keystones; `size` = radius in m (default 0.25) |
-| `null_out_hanging` (table) | `id, x, y, drop` |
 | `null_out_tracked` (table) | `x, y, w, h` — the tracked area |
 
 ## F1 Overhead tracking — `op.Tracking`

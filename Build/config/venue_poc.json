@@ -77,14 +77,6 @@
       "label": "K4"
     }
   ],
-  "hanging_stones": [],
-  "leds": {
-    "corridor_m": 2.0,
-    "corridor_each_side_m": 1.0,
-    "corridor_exit_gap_m": 0.5,
-    "keystones": true,
-    "hanging_stones": false
-  },
   "tracking": {
     "sensor": "Kinect v1 (Freenect TOP)",
     "mount": "overhead",

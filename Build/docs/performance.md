@@ -1,6 +1,6 @@
 # Performance log (v9 P8)
 
-Frame budget at 60 fps: **16.7 ms**. Monitor in `visual.toe`: `/project1/perform_frame` → `null_perf`
+Frame budget at 60 fps: **16.7 ms**. Monitor: TouchDesigner's Performance Monitor (Dialogs menu) or a Perform CHOP (the `perform_frame` → `null_perf` readout was removed from `polishing.toe` 11 Dec 2026)
 (Tools box): `msec` (frame time), `cpumsec` (CPU frame time), `fps`, `dropped_frames`, `gpu_mem_used`.
 To log a run: record `null_perf` (e.g. a Trail CHOP, or TDMCP `inspect_values` with `record_seconds`).
 

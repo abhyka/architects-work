@@ -958,3 +958,12 @@
 - Nothing changed in the project yet: the test nodes were removed.
 - **Capture (same day, Halim: "do a comparison capture first"):** 24 s, both versions from the same frames (non-real-time, 1 / 60 s per frame): idle, K1 touched, K1 + K2 connected, released. Mean difference on the projector image 0.02 / 0.28 / 1.0 / 0.66 (0–255); pixels more than 8 apart 0 / 0.03 / 0.7 / 0.4 %. `media/renders/v10_bloom_compare/bloom_ours_vs_bloomtop_24s.mp4` (git-ignored).
 - **Swapped (Halim: "yes, swap them"):** `bloom_v10` and `bloom_zone` (Bloom TOPs, the settings above, Intensity = Glow × 1.411) replace the 36 hand-built nodes; render_v10 went from 101 to 67 operators. The Glow slider works as before. Checked: no errors, both outputs and the joined projector image render with the glow, ~2.1 ms GPU per image.
+
+## 11 Dec 2026: redundancy pass (Halim: "keep media files but otherwise remove the recommended items")
+- **Checked:** every operator (outputs, references in parameters, DATs and code), every custom parameter, the control panel's bindings and pulses, code on disk vs what polishing.toe loads. All panel bindings and pulses work; every custom parameter is read somewhere.
+- **Removed:**
+  - config: hanging stones (`table_hanging`, `null_out_hanging`, `hanging_stones` in `venue_poc.json`) and the LED settings (`leds` block, `led_*` rows in `null_out_venue`): nothing read them (LEDs out of the PoC since 3 Dec).
+  - `/project1/perform_frame` → `null_perf`: a frame-time readout nothing read (TouchDesigner's Performance Monitor does the same).
+  - Code on disk only kept for `visual.toe` (which already no longer loads its v9 / growth parts): `code/python/render_v9/`, `code/glsl/render_v9/`, `code/glsl/render_feet/` (16 files, in git history).
+  - Old files outside git, moved to the macOS Trash (`~/.Trash/OrganicConnections-cleanup-2026-12-11`, 647 MB): `Backup/` (TouchDesigner's numbered backups), old `.toe` copies (`polishing.1/.6/.14`, `visual.1/.6`, `functionality.1`, `start.1`, `CrashAutoSave.functionality`), the `f1_*.bin` files, the old network banks `code/data/networks/poc` and `v9`.
+- **Kept:** media (renders, raw frames, stills); `network` + `state` and the output test view (nothing visual reads them, only the test view's info panel, but the experience states are part of the concept; Halim's call later); orbit view, recorders, Dummy Run, keyboard / mouse visitors, Kinect debug image, shader info DATs.
