@@ -101,7 +101,6 @@ There is one projector window. It hangs straight above the model and shows the m
 
 Other settings on this page:
 - **Edge Fade (main canvas)** and **Zone Vignette**: how softly the images fade out at their outer edges.
-- **Info Panel**: adds live status text to the test view (Section 7.1). It never goes to the projectors.
 
 ### 5.2 Depth camera (where people are)
 
@@ -175,13 +174,12 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 
 | Tool | Where | What it tells you |
 |---|---|---|
-| **Test view** | `/project1/output/null_out_test` (view the node in TouchDesigner) | both areas to scale where they sit on the floor, with an **Info Panel** (Projectors page) showing the current state, how many people are tracked, which stones are touched and which are connected |
+| **Projector image** | `/project1/output/null_out_joined` (view the node in TouchDesigner) | the canvas and the zone as one image, exactly what the projector gets |
 | **Dummy Run** | Inputs page | simulated visitors walk in, touch stones and leave, in a loop. If the projection reacts, the visuals and logic work, and any problem is in the real inputs. **Dummy: Visitors Only** simulates people but leaves touch to the real stones |
 | **Test touch K1–K4** | Main canvas v10 page | touches a stone without the hardware |
 | **Keyboard** | while TouchDesigner is focused | **1 2 3 4** (hold) touch K1–K4; **q w e r** add or remove a visitor at one of four spots in front of the canvas |
 | **Touch output** | `/project1/touch/null_out_touch` | `touched` per stone, as the system sees it |
 | **People output** | `/project1/tracking/null_out_people` | every tracked person with position in metres |
-| **State output** | `/project1/state/null_out_state` | idle, approaching, interacting, network or leaving |
 | **Errors** | red or yellow marks on nodes; *Dialogs → Textport* | operator errors (red), warnings (yellow), Python messages |
 | **Frame rate** | TouchDesigner's top bar (FPS) | should stay at 60. Lower means the computer is overloaded |
 | **Fake keystone message** | Terminal: `python3 code/tools/osc_send.py /keystone/K1/touch 1` | tests the OSC input without a board |

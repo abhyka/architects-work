@@ -68,7 +68,7 @@ interaction zone 4 × 3 m in front of it (set by one Kinect v1 at 5 m tracking a
 - Show input: ESP32 OSC `/keystone/<id>/touch` (0/1) and `/keystone/<id>/value` (0–1 raw level).
 - Desk input (26 Nov): the same addresses as text lines over USB serial, 115200 (`/keystone/K1/touch 1`), read by `touch/serial_keystones`. Back over the same cable: corridor LED frames `0xA5 0x5A n (r g b)×n checksum` from `leds` (USB Strip).
 
-## F4 Networking — `op.Network`
+## F4 Networking — `op.Network` (removed 11 Dec 2026: render_v10 has its own connection logic; kept here as the original contract)
 
 | Output | Columns / what |
 | --- | --- |
@@ -97,7 +97,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 | --- | --- |
 | `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque. Source: **v10** (default: `op.RenderV10` `null_out_v10` live) or off (black). The noise and movie sources were removed 11 Dec 2026. Brightness 1 |
 
-## Experience states — `op.State`
+## Experience states — `op.State` (removed 11 Dec 2026: nothing visual read it; kept here as the original contract)
 
 The installation's mood, read by visuals and LEDs. Computed from people (F1), touch (F3)
 and connections (F4); rules and timings live in one Python extension with custom pars.
@@ -192,4 +192,4 @@ The loop stays darker / lower in contrast so the network reads.
 | --- | --- |
 | `null_out_main_canvas` (TOP) | projector image for the main canvas: `null_out_network` over `null_out_loop` |
 | `null_out_tracked_area` (TOP) | projector image for the tracked area: `null_out_feet` over the zone strands (`op.RenderV2` `null_out_zone`) |
-| `null_out_test` (TOP, 1280 × 1280) | test / demo view: every surface to scale where it sits on the floor, the corridor LED strip (`op.Leds` preview) along the bottom, and a panel with the live state, counts, touched keystones, connections and LED / Art-Net status. Not for projection |
+| `null_out_test` (TOP, 1280 × 1280) | test / demo view: every surface to scale where it sits on the floor, the corridor LED strip (`op.Leds` preview) along the bottom, and a panel with the live state, counts, touched keystones, connections and LED / Art-Net status. Not for projection (removed 11 Dec 2026, with its info panel) |
