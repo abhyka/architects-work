@@ -142,7 +142,7 @@ The most-used values also go on the `controls` panel (bound, as for v9).
   - **Output:** `op.Output` par **Tracked Area Source** (v10 zone network, default / render_feet); only the selected one renders. Controls: Feet page (source + zone settings), Main canvas v10 page (Zone network).
   - **Checked:** zone renders like the study's lit view; stub walkers light their patches; 60 fps with both renders (zone ~1.2 ms GPU, canvas ~1.8 ms).
 - **Still open:**
-  - The zone with real people (Kinect), on its own overhead projector (`projector_zone`, a clone of `projector_canvas`; the angled projector was removed 11 Dec).
+  - The zone with real people (Kinect), through the single projector (`output/projector`, Show: Canvas + zone; 11 Dec).
   - Visitor lights with real tracking (the code reads `op.Tracking` `null_out_people`, not yet tested with people in the zone).
   - Side-by-side check against the study's 20 s clip.
   - Performance on the show Macs.

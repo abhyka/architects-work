@@ -47,14 +47,13 @@ Every setting you need during setup and the show lives on one COMP. The values a
 |---|---|
 | **Main canvas v10** | Look (darkness, glow, exposure, line width, colour per keystone), growth, touch and ripples, view (projector top view or orbit). Network (seed, connections, hyphae, bottom branches, edge reach, zone network), then **Bake** for a new network (~4 s); **Place Keystones** opens the drag editor for the stone positions. |
 | **Interaction zone** | Zone render on/off, zone colour, visitor light, its reach and breathing speed |
-| **Projectors** | Edge fades, **Join Seam**, the two overhead projector windows, Canvas and Zone (Display, Open, Close, Alignment Grid each) |
+| **Projectors** | Edge fades, **Join Seam**, the projector window: Show (Canvas + zone / Canvas / Zone), Display, Open, Close, Resolution, Alignment Grid, Rotate, Flip, Corner Pin, Brightness |
 | **Inputs** | Dummy Run, tracking source and Kinect background, **Kinect calibration**, keystone inputs (keyboard, USB serial ports, OSC) |
 
 ## Setting up the room (calibration)
 
 1. **Projectors:**
-   - **Canvas projector (main canvas):** Projectors → Canvas Display (-1 = the first external screen) → **Canvas Open on Display**. No mapping is needed: it looks straight down.
-   - **Zone projector (interaction zone):** the same with the Zone controls (-1 = the second external screen). Also straight down; line it up with **Zone Alignment Grid**.
+   - **One projector** straight above the model shows the canvas and the zone as one image (Show: Canvas + zone). Projectors → Display (-1 = the first external screen) → **Open on Display**; line it up with **Alignment Grid**, **Rotate** / **Flip** and, if needed, **Corner Pin**.
    - **Join Seam** (on by default) leaves the edge where the two images meet unfaded, so threads run across from the canvas into the zone. Line up the two projections at that edge.
 2. **Kinect** (Inputs page):
    - Source **depth**. With the zone empty, press **Capture Background** (saved to `config/depth_background.npy`).
@@ -77,8 +76,8 @@ Every setting you need during setup and the show lives on one COMP. The values a
 ```
 inputs                      logic                     visuals                       outputs
 tracking  (people)   ──┐    state   (idle → ...)  ─┐   render_v10                    output
-touch     (keystones) ─┼──▶ network (connections) ─┼─▶  main canvas  → loop ───────▶ main canvas projector
-config    (venue)    ──┘                            └─▶  zone         ─────────────▶ interaction zone projector
+touch     (keystones) ─┼──▶ network (connections) ─┼─▶  main canvas  → loop ───────▶ projector (canvas + zone
+config    (venue)    ──┘                            └─▶  zone         ─────────────▶  as one image)
 ```
 
 - **Inputs:**

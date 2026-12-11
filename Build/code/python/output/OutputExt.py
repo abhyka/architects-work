@@ -3,6 +3,7 @@
 Puts everything together. Per surface (docs/contracts.md "Layers per surface"):
   null_out_main_canvas    loop (F6) -> network (F4) on top     projector image
   null_out_tracked_area   feet (F2) on black                   projector image
+  null_out_joined         canvas on top of the zone, same scale (the jury's single projector)
 And one combined TEST VIEW (null_out_test, 1280 x 1280) for demos and recordings:
 every surface to scale where it sits on the floor (from op.Config), centred in the floor
 area, and a panel with the live state, counts and connections. (The LED corridor strip
@@ -56,25 +57,21 @@ class OutputExt:
     def Rect(self, name, i):
         return float(self._layout()[name][i])
 
-    # ------------------------------------------------------------ model projector (jury, 10 Dec 2026)
+    # ------------------------------------------------------------ joined image (jury, 10 / 11 Dec 2026)
 
-    def ModelPx(self, which):
-        """Pixel size of one part of the joined model image (canvas on top of the zone, same
-        pixels per metre). which: 'cw' canvas width, 'ch' canvas height, 'zh' zone height.
-        The scale is the largest that fits the projector (Model Resolution) in the chosen
-        orientation and stays within 1280 px (TouchDesigner Non-Commercial)."""
-        p = self.ownerComp.par
+    def JoinedPx(self, which):
+        """Pixel size of one part of null_out_joined (canvas on top of the zone, same pixels
+        per metre, the long side 1280 px = TouchDesigner Non-Commercial's limit).
+        which: 'cw' canvas width, 'ch' canvas height, 'zh' zone height, 'seam' the seam's
+        height as a fraction of the joined image measured from the bottom (= zone share).
+        The projector component fits, rotates and pins this image to the projector."""
         main = op.Config.Surface('main_canvas')
         surf = self._surfaces()
         W = float(main['w']); D1 = float(main['h'])
         D2 = surf['tracked_area'][3] if 'tracked_area' in surf else 0.0
-        D = D1 + D2
-        pw, ph = float(p.Modelresw), float(p.Modelresh)
-        if p.Modelrotate:                       # depth runs across the projector
-            s = min(pw / D, ph / W)
-        else:
-            s = min(pw / W, ph / D)
-        s = min(s, 1280 / max(W, D))
+        if which == 'seam':
+            return D2 / max(D1 + D2, 1e-6)
+        s = 1280 / max(W, D1 + D2)
         return int(round({'cw': W, 'ch': D1, 'zh': D2}[which] * s))
 
     # ------------------------------------------------------------ panel

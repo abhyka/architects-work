@@ -62,7 +62,7 @@ The full placement is in the Project Doc. The rules the software assumes:
 Do these in order, once per room. Each step is explained in more detail in Section 5.
 
 1. **Open the project.** Open `polishing.toe` in TouchDesigner. Select `/project1/controls` and press **P** to open the **control panel**. Everything in this manual is on that panel unless it says otherwise.
-2. **Projectors.** Connect the projectors and open each projector window (Projectors page). Line up the images on the floor using the alignment grid (Section 5.1).
+2. **Projectors.** Connect the projector and open the projector window (Projectors page). Line up the image on the floor using the alignment grid (Section 5.1).
 3. **Depth camera.** With the interaction zone empty, capture the background. Then run **Auto Calibrate** by standing on each corner marker in turn (Section 5.2).
 4. **Keystones.** Plug in the boards, switch on their input and touch each stone once (Section 5.3).
 5. **Stone positions.** Open **Place Keystones** and drag each stone to where it really stands. A new network grows around the stones in about four seconds (Section 5.4).
@@ -89,15 +89,15 @@ Calibration makes four things agree: the **projected image**, the **floor**, the
 
 **Page: Projectors**
 
-There are two projector windows, each with its own controls: **Canvas** (the main canvas) and **Zone** (the interaction zone). Both projectors hang straight above their area.
+There is one projector window. It hangs straight above the model and shows the main canvas and the interaction zone **as one image** (**Show: Canvas + zone**). Show can also be set to Canvas only or Zone only.
 
-1. **Display:** leave both at **-1**: the canvas opens on the first screen that isn't the computer's own, the zone on the second. If they land on the wrong projectors, set each number by hand. To list the screens, open the Textport (*Dialogs → Textport*) and type: `[(m.index, m.displayName) for m in monitors]`
-2. **Open on Display** opens a borderless, full-screen window on the projector, with no cursor. **Esc** (with that window focused) or **Close** closes it.
-3. Turn on the **Alignment Grid**: a frame, a half-size square and a centre cross are drawn on the image.
-4. Move or zoom the projector until the grid's **frame sits on the edges of the zone** on the floor.
-5. Hang each projector **straight above its area and the right way round**: the canvas and zone windows have no corner pin or flip in the PoC, so the image is lined up by moving and zooming the projector itself.
-6. **Line up the two projections at the shared edge.** **Join Seam** (on by default) leaves that edge unfaded, so the threads run from the canvas into the zone. The two images must meet exactly there.
-7. Turn the grids off and save.
+1. **Display:** leave it at **-1**: the window opens on the first screen that isn't the computer's own. If it lands on the wrong screen, set the number by hand. To list the screens, open the Textport (*Dialogs → Textport*) and type: `[(m.index, m.displayName) for m in monitors]`
+2. **Projector Resolution:** the projector's own pixels (default 1280 × 800). The image is fitted into it, with black around.
+3. **Open on Display** opens a borderless, full-screen window on the projector, with no cursor. **Esc** (with that window focused) or **Close** closes it.
+4. Turn on the **Alignment Grid**: a frame, a half-size square, a centre cross and the **seam** (the line where the canvas meets the zone) are drawn on the image.
+5. **Rotate 90** (on by default) turns the image so the long side (canvas + zone, 5.5 m) runs across the projector. **Flip X / Flip Y** if the image comes out mirrored.
+6. Move or zoom the projector until the grid's frame sits on the edges of the model. If the projector can't hang exactly straight, turn on **Corner Pin** and move the four corners (0–1) until the frame fits.
+7. **Brightness** dims or brightens the whole image. Turn the grid off and save.
 
 Other settings on this page:
 - **Edge Fade (main canvas)** and **Zone Vignette**: how softly the images fade out at their outer edges.
@@ -212,8 +212,8 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 | Window opens on the laptop screen | no external screen found when it opened | connect the projector first, then **Close** and **Open on Display** again |
 | Main canvas black | Loop Source not on v10, or brightness 0 | Main canvas v10 → **Loop Source: v10**, **Loop Brightness** above 0 |
 | Interaction zone black | zone render off | Interaction zone → **Zone Render** on |
-| Image mirrored or upside down | projector mounting | turn or remount the projector (the projector's own menu usually has a ceiling / rear mode) |
-| Threads don't line up where canvas and zone meet | projectors not aligned at the shared edge | redo 5.1 with both grids on; **Join Seam** on |
+| Image mirrored or upside down | projector mounting | **Flip X / Flip Y** or **Rotate 90** (Projectors page), or the projector's own ceiling / rear mode |
+| Threads don't line up where canvas and zone meet | **Join Seam** off | turn **Join Seam** on (Projectors page) |
 | Image looks soft or blocky | development licence: images are at most 1280 px wide *(PoC)* | expected in the PoC; the show build renders at the projector's own resolution |
 | Image stutters, FPS below 60 | computer overloaded | close other programs; lower **Connections** or **Hyphae** and **Bake** (fewer threads) |
 | The network looks different after a restart or Bake | a new network was grown | set **Seed** back to the previous number and **Bake** |
