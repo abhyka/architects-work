@@ -943,3 +943,7 @@
 ## 11 Dec 2026: loop sources noise and movie removed (Halim)
 - Not used for anything: `noise_loop`, `moviefilein_loop` (it showed TouchDesigner's sample image when no file was set) and the clock that only drove the noise (`constant_rate`, `speed_clock`, `null_clock`), plus the Movie File and Loop Length pars. Source is now **v10** (default) or **off** (black, and render_v10 stops rendering); the control panel's Loop Source menu follows. A pre-rendered loop, if it ever comes back, is one Movie File In TOP on the switch.
 - Checked: off = black, v10 = the live render, both 1280 × 800; no errors in loop.
+
+## 11 Dec 2026: render_v10 script callbacks: stale "no attribute OnCookTex / OnCookState" error fixed
+- **Cause:** while the extension reloads (file opened, V10Ext reloaded), the Script TOPs / CHOPs can cook before `OnCookTex` / `OnCookState` exist. The callbacks meant to skip that cook with `except td.tdError`, but TouchDesigner raises `td.tdAttributeError`, which is an `AttributeError`, not a `tdError`, so the error went through and stayed on the DATs (the network kept working).
+- **Fix:** `getattr(parent.RenderV10, 'OnCook…', None)` and only call it if it is there, so a real error inside the extension still shows. Checked: no script errors after `initializeExtensions()`, data textures (1024 × 383), state CHOPs and the render are all fine.
