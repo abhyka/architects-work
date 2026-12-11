@@ -96,7 +96,7 @@ Connection rules live in one place (a Python extension in this COMP) and are wri
 
 | Output | What |
 | --- | --- |
-| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque. Source: **v2** (default: `op.RenderV2` `null_out_v2` live), **v4** (`op.RenderV4` `null_out_v4` live: particles), movie (the pre-rendered loop, later), noise / off (stubs). Brightness 1 |
+| `null_out_loop` (TOP) | background layer for the **main_canvas** surface, opaque. Source: **v10** (default: `op.RenderV10` `null_out_v10` live) or off (black). The noise and movie sources were removed 11 Dec 2026. Brightness 1 |
 
 ## Experience states — `op.State`
 
