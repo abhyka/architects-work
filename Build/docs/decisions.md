@@ -912,3 +912,10 @@
 - **Angled projector removed** (no longer needed): 16 operators in `output` (select → grid → flip → corner pin → level → window), its Angled page, its control panel sliders and pulses, its entries in `parexec_projector`. It was also cooking every frame with its window closed (~1.2 ms GPU on its level step alone). Left: overhead projector (main canvas) and model projector (canvas + zone joined).
 - **Projector chain checked:** with the windows closed only the two surface images (vignettes) and the test view cook; the test view cooks because the output COMP's node shows it (`opviewer`), not in Perform mode. Overhead and model chains only cook with their window open.
 - **Open:** the interaction zone now reaches a projector only through the model window; the client operations manual still describes a zone projector with corner pin (to update once the show setup is decided).
+
+## 11 Dec 2026: zone gets its own overhead projector (Halim)
+- **Decision:** the canvas and the interaction zone each have a separate overhead projector.
+- **Built:** `window_zoneproj` in `output`, a copy of the overhead chain (select `null_out_tracked_area` → alignment grid → container → window), page **Zone projector** (Display, Open on Display, Close, Alignment Grid), on the control panel's Projectors page as **Zone …** (the canvas controls are now labelled **Canvas …**). Display -1 = the second external screen (the first if only one), so the two windows don't open on the same projector.
+- **Fixed:** the grid rectangles were fixed at 1280 × 800, which squeezed the 4:3 zone image to 16:10 with the grid on; both projectors' grids now take their size from their image.
+- **No corner pin / flip / brightness** on the canvas and zone windows (those were on the angled page): both projectors hang straight down. The client manual says so; the model projector keeps its own.
+- Checked: zone image 1280 × 960 with and without the grid, panel → output binding, no errors. Not tested: opening the windows on real projectors (one screen at the desk).

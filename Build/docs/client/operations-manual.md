@@ -89,17 +89,18 @@ Calibration makes four things agree: the **projected image**, the **floor**, the
 
 **Page: Projectors**
 
-1. **Display:** leave it at **-1**, which picks the first screen that isn't the computer's own. With more than one projector on one computer, set each number by hand. To list the screens, open the Textport (*Dialogs → Textport*) and type: `[(m.index, m.displayName) for m in monitors]`
+There are two projector windows, each with its own controls: **Canvas** (the main canvas) and **Zone** (the interaction zone). Both projectors hang straight above their area.
+
+1. **Display:** leave both at **-1**: the canvas opens on the first screen that isn't the computer's own, the zone on the second. If they land on the wrong projectors, set each number by hand. To list the screens, open the Textport (*Dialogs → Textport*) and type: `[(m.index, m.displayName) for m in monitors]`
 2. **Open on Display** opens a borderless, full-screen window on the projector, with no cursor. **Esc** (with that window focused) or **Close** closes it.
 3. Turn on the **Alignment Grid**: a frame, a half-size square and a centre cross are drawn on the image.
 4. Move or zoom the projector until the grid's **frame sits on the edges of the zone** on the floor.
-5. If a projector can't hang exactly straight above its zone, use **Corner Pin**: turn it on and move the four corners (*Top Left, Top Right, Bottom Left, Bottom Right*, as fractions of the image) until the frame sits on the real corners. **Flip Horizontal / Vertical** correct a projector that is mounted mirrored or upside down. *(PoC: the corner pin is only on the interaction-zone projector's page.)*
+5. Hang each projector **straight above its area and the right way round**: the canvas and zone windows have no corner pin or flip in the PoC, so the image is lined up by moving and zooming the projector itself.
 6. **Line up the two projections at the shared edge.** **Join Seam** (on by default) leaves that edge unfaded, so the threads run from the canvas into the zone. The two images must meet exactly there.
 7. Turn the grids off and save.
 
 Other settings on this page:
 - **Edge Fade (main canvas)** and **Zone Vignette**: how softly the images fade out at their outer edges.
-- **Brightness** and **White (projector colour fix)**: to match two projectors that differ in brightness or colour.
 - **Info Panel**: adds live status text to the test view (Section 7.1). It never goes to the projectors.
 
 ### 5.2 Depth camera (where people are)
@@ -211,7 +212,7 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 | Window opens on the laptop screen | no external screen found when it opened | connect the projector first, then **Close** and **Open on Display** again |
 | Main canvas black | Loop Source not on v10, or brightness 0 | Main canvas v10 → **Loop Source: v10**, **Loop Brightness** above 0 |
 | Interaction zone black | zone render off | Interaction zone → **Zone Render** on |
-| Image mirrored or upside down | projector mounting | **Flip Horizontal / Vertical** |
+| Image mirrored or upside down | projector mounting | turn or remount the projector (the projector's own menu usually has a ceiling / rear mode) |
 | Threads don't line up where canvas and zone meet | projectors not aligned at the shared edge | redo 5.1 with both grids on; **Join Seam** on |
 | Image looks soft or blocky | development licence: images are at most 1280 px wide *(PoC)* | expected in the PoC; the show build renders at the projector's own resolution |
 | Image stutters, FPS below 60 | computer overloaded | close other programs; lower **Connections** or **Hyphae** and **Bake** (fewer threads) |
@@ -242,7 +243,7 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 
 | File | What it holds | Room-specific? |
 |---|---|---|
-| `polishing.toe` | the whole project, including projector windows, corner pins, the look and all settings | partly (corner pins, display numbers) |
+| `polishing.toe` | the whole project, including projector windows, the look and all settings | partly (display numbers) |
 | `config/venue_poc.json` | canvas and zone size, keystone positions | yes |
 | `config/depth_background.npy` | the empty-room depth background | yes, redo per room |
 | `config/tracking_calibration.json` | the camera-to-floor mapping | yes, redo per room |
