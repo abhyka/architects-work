@@ -897,3 +897,10 @@
   - **A connection is a different event:** both fronts grow and meet in the middle; the meeting sends a wave from the meeting point (computed per pair from the network); the route turns **Link colour** (#7fe0ff, cyan) and carries packets of light both ways (0.8 m apart); the rest of the network dims (**Focus** .5) except near the held stones.
 - **Measured** (projector view, idle lights / growth cycle / stone glow off, mean brightness 0–255 around each place): one touch at K1, light at K2 21.5 → 5.7 and on the K1–K2 route 19 → 11; connection K1 + K2, route about the same (75 → 73), the rest 20–25 → 7–10 (the route stands out about 2.5× more), plus the colour. 60 fps. Stills `media/stills/v10/clear_0…3`.
 - **Next:** Halim tries it in the study; then the TouchDesigner port (V10Ext touch logic + the line shader; TD connection needed).
+
+## 11 Dec 2026: polishing.toe cleanup
+- **Removed debug leftovers** stored on `/project1` (58 items: snapshots, image arrays, timing logs from earlier measuring sessions; ~31 MB, most of the 25 MB file) and four on other COMPs (`loop` src, `output` chk, `render_v10` fpsprobe / recstart). Kept the stored values the code uses (`container_stones` sel / moved, `controls` dummy_prev).
+- **Removed unused operators:** TD's template shader DATs docked to the two GLSL MATs (`mat_lines_pixel/vertex`, `mat_zone_pixel/vertex`; both MATs read `mat_lines_shader`), and the duplicate blob info DAT `blobtrack_people_blobs` (TrackingExt reads `info_blobs`).
+- **Fixed:** `mat_zone_info` watched `mat_lines`; now `mat_zone`.
+- `TDMCP` stays in the working file; remove it only from the client handover copy.
+- Checked: no new errors (only the unplugged USB boards and Kinect), both shaders compile, both outputs render.
