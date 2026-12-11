@@ -9,7 +9,6 @@ with its defaults (Halim, 8 Dec). Two jobs:
      seg_p1  end x y z, weight       seg_d1  network distance to K1-K4 at the end
      seg_da  distance where a hypha hangs off its strand
      seg_g   growth clock, u at start, u at end, 2 x kind + rnd
-     spores  x y z rnd (2200, the study's mulberry32(99) list)
    RGBA32F, 1024 wide, texel i = segment i. The interaction zone (study step 8, 9 Dec) follows the canvas in
    the same textures: segments nCanvas .. nCanvas + nZone (table_info rows 'segments' / 'zone'); geo_zone +
    mat_zone draw them for the zone projector (render_zone -> null_out_zone). Bake (pulse) runs network_v10.generate() in TD's Python
@@ -35,7 +34,7 @@ import sys
 import numpy as np
 
 W = 1024
-TEX = ('seg_p0', 'seg_p1', 'seg_d0', 'seg_d1', 'seg_da', 'seg_g', 'spores')
+TEX = ('seg_p0', 'seg_p1', 'seg_d0', 'seg_d1', 'seg_da', 'seg_g')
 PAIRS = [(0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3)]
 KBASE = [(.36, .56, 1.0), (1.0, .58, .36), (.42, .84, .55), (.7, .5, 1.0)]
 ZBASE = [(.38, .85, .8), (1.0, .8, .45), (1.0, .55, .7)]          # zone stones: teal, gold, rose
@@ -103,7 +102,6 @@ class V10Ext:
         A['seg_d1'] = D[1::2]
         A['seg_da'] = DA[0::2]
         A['seg_g'] = np.column_stack([G[0::2, 0], G[0::2, 1], G[1::2, 1], 2 * G[0::2, 2] + R[0::2]])
-        A['spores'] = self._spores()
         self.Arrays = A
         self.pairD = [float(x) for x in d['pairD']]
         self.KS = [list(map(float, k)) for k in d['KS']]
@@ -113,18 +111,11 @@ class V10Ext:
         info = self.ownerComp.op('table_info')
         if info is not None:
             info.clear()
-            for k, v in (('segments', nC), ('zone', nZ), ('file', self.Info['file']), ('spores', len(A['spores']))):
+            for k, v in (('segments', nC), ('zone', nZ), ('file', self.Info['file'])):
                 info.appendRow([k, v])
         if cook:
             self.CookTextures()
         return self.Info
-
-    def _spores(self):
-        r = _gen().mulberry32(99)
-        out = np.zeros((2200, 4), np.float32)
-        for i in range(2200):
-            out[i] = ((r() * 2 - 1) * 2, r() * 1.0, (r() * 2 - 1) * 1.25, r())
-        return out
 
     def Bake(self, load=True):
         g = _gen()

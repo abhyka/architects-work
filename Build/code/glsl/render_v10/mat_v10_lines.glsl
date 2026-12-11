@@ -52,10 +52,10 @@ float ripBand(vec3 p, int i){
   float r = length(p - uRip0[i].xyz), front = uRip0[i].w * uRipV;
   return exp(-pow((r - front) / uRipW, 2.)) * exp(-uRip0[i].w * .4) * uRipA[i] * smoothstep(0., .15, front);
 }
-float rippleAt(vec3 p){ float s = 0.; for (int i = 0; i < 8; i++) s += ripBand(p, i); return s; }
-vec3 ripplePush(vec3 p){
-  vec3 o = vec3(0.);
-  for (int i = 0; i < 8; i++){ float b = ripBand(p, i); if (b > 0.) { vec3 d = p - uRip0[i].xyz; o += (normalize(d + vec3(0., .001, 0.)) * .7 + vec3(0., .5, 0.)) * b; } }
+// one pass over the ripples: the push that moves the point, and (out) the ripple glow at it
+vec3 ripples(vec3 p, out float wave){
+  vec3 o = vec3(0.); wave = 0.;
+  for (int i = 0; i < 8; i++){ float b = ripBand(p, i); wave += b; if (b > 0.) { vec3 d = p - uRip0[i].xyz; o += (normalize(d + vec3(0., .001, 0.)) * .7 + vec3(0., .5, 0.)) * b; } }
   return o * uRipPush;
 }
 vec3 sway(vec3 p){
@@ -98,9 +98,13 @@ void main(){
   vec4 A = texelFetch(sP0, tc, 0), B = texelFetch(sP1, tc, 0);
   vec3 corner = TDPos();
   bool endB = corner.x > 0.;
-  // the two ends, as the study moves its vertices: sway, then the ripple's push
-  vec3 pa = sway(A.xyz); pa += ripplePush(pa);
-  vec3 pb = sway(B.xyz); pb += ripplePush(pb);
+  // the two ends, as the study moves its vertices: sway, then the ripple's push. Each end is swayed once;
+  // this corner's own end gets one ripple pass for both its push and its glow (wave), the other end only its push
+  vec3 own = endB ? sway(B.xyz) : sway(A.xyz), oth = endB ? sway(A.xyz) : sway(B.xyz);
+  float wave, waveOth;
+  vec3 p = own + ripples(own, wave);
+  oth += ripples(oth, waveOth);
+  vec3 pa = endB ? oth : p, pb = endB ? p : oth;
   vec4 ca = TDWorldToProj(vec4(pa, 1.)), cb = TDWorldToProj(vec4(pb, 1.));
   vec2 sa = ca.xy / ca.w * uLine.zw * .5, sb = cb.xy / cb.w * uLine.zw * .5;
   vec2 dir = sb - sa; dir = length(dir) > 1e-4 ? normalize(dir) : vec2(1., 0.);
@@ -109,9 +113,6 @@ void main(){
   gl_Position = cp;
 
   // ---- the study's lineVS for this end
-  vec3 p = endB ? sway(B.xyz) : sway(A.xyz);
-  float wave = rippleAt(p);
-  p = endB ? pb : pa;
   vec4 dist = endB ? texelFetch(sD1, tc, 0) : texelFetch(sD0, tc, 0);
   vec4 g4 = texelFetch(sG, tc, 0);
   float wt = endB ? B.w : A.w;
