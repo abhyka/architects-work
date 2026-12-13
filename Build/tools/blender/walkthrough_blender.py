@@ -25,10 +25,10 @@ FPS = 60
 FOV_H = 65.0                       # TD cam_walk FOV (horizontal)
 
 # TD pulse ramp (venue/table_led_pulse), u = metres / 18, offset = -0.55 + 1.55 * clock
-B = 0.035
+B = 0.013                          # TD uses 0.035 x peak 5 (+ bloom); Blender has no bloom, so a brighter head (15) over the same dim base (~0.2)
 PULSE = [(0.0, B), (0.33, B), (0.44, 0.3), (0.485, 0.8), (0.497, 1.0), (0.502, 1.0), (0.512, B), (1.0, B)]
 PERIOD = 6.0
-LED_PEAK = 25.0                    # Blender emission strength at the wave head (Halim's file used 25)
+LED_PEAK = 15.0                    # emission at the wave head; 25 with TD's base made the whole branch clip to white (13 Dec check frames)
 
 
 def td2bl(x, y, z):

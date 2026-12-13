@@ -1130,3 +1130,7 @@
   - a README.
 
   The `.blend` is saved with `relative_remap=False`, so it keeps `//textures/` and `//projection/`. Blender's default remap pointed the copy back at the original folder, and the first unzip test rendered pink. Tested by unzipping elsewhere and rendering two frames: identical to the original file.
+- **Blender check frames before the workstation render (13 Dec 2026, Halim: "render couple frames from each hall and corridor").** 17 frames at 64 samples (about 9 s each on the MacBook), rendered from an unzipped copy of the package: Hall 4 ×8, corridor ×5, Hall 5 ×4. Results:
+  - **OK:** the camera matches the TD tour; the projection movies loop past 60 s; the keystone textures load.
+  - **Fixed: the LED wave was invisible.** Base emission 0.9 and head 25 both clipped to white under AgX. Now the base is about 0.2 (`B = 0.013`) and the head 15. Checked over three frames 0.3 s apart: a bright head travels out from the entrance.
+  - **Noted, not changed:** the 3 s `turn_back` in Hall 5 passes a dark wall; Hall 5 shows Blender's four display screens.
