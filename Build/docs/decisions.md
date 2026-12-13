@@ -1124,3 +1124,9 @@
   - **Projections.** The v10 movies loop. Render settings: 1920 × 1080, 60 fps, PNG frames to `media/renders/venue_walkthrough_blender/frames/`.
   - **What Blender adds over TD:** real raytraced soft shadows, light pools on the floor, glassy hanging stones, and full HD (TD Non-Commercial stops at 1280).
   - **Cost.** EEVEE at 64 samples takes about 9 s per frame (about 18 h for 7,380 frames). At 16 samples it is about 3 s per frame (about 6 h) and looks the same in a close-up crop.
+- **Blender render package for the RTX 5060 workstation (13 Dec 2026, Halim).** `tools/blender/make_render_package.sh` builds `Blender/render_package/venue_walkthrough_render/` and a zip of it, 161 MB. Inside:
+  - the walkthrough `.blend`, its `projection/` and `textures/`;
+  - `render_windows.bat` / `render_linux.sh` (SAMPLES 64, or 16 for about 3× faster; finished frames are skipped, so a stopped render resumes; with ffmpeg it also writes the MP4);
+  - a README.
+
+  The `.blend` is saved with `relative_remap=False`, so it keeps `//textures/` and `//projection/`. Blender's default remap pointed the copy back at the original folder, and the first unzip test rendered pink. Tested by unzipping elsewhere and rendering two frames: identical to the original file.
