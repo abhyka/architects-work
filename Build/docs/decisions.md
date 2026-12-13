@@ -1097,3 +1097,8 @@
     - Rejected: a GLSL MAT on world x (code where nodes suffice), and copying Blender's repeating 4 m wave train (Halim asked for a signal going out from the middle).
   - **Walkthrough.** New stops at the corridor entrance (x 44.2): face the door, look toward Hall 4, back to the door, look toward Hall 5. The door view in between keeps the look-at point from swinging through the camera. The tour is now 122 s, and `moviefileout_walk` takes its length and file name from `table_walk`.
   - **Cost:** the preview is about 12 ms GPU with 24 lights, still only while viewed.
+- **Walkthrough video, new look (13 Dec 2026).**
+  - Recorded `media/renders/venue_walkthrough/walkthrough_123s.mov` (ProRes) and `.mp4` (h264, 35 MB): 123 s, 7,380 frames, Dummy Run on, the corridor signal restarted with the tour.
+  - The first take (122 s) turned to face the black stand curtain for about 4 s between the overview and the corridor.
+  - The turn now pans in two 2 s steps: past the south plant wall, then the globe row at the corridor mouth. The stones stay in view almost the whole time.
+  - A brightness scan of the final video finds no near-black stretches. The 122 s take was deleted.
