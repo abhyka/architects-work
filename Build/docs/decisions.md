@@ -1073,3 +1073,14 @@
   - First recording: `media/renders/venue_walkthrough/walkthrough_96s.mov`, 5,760 frames. Converted to `walkthrough_96s.mp4` (h264, 28 MB). Git-ignored like the other renders.
   - Recorded with Dummy Run on, visitors and touches.
   - A scene-cut check found no jumps or flips.
+- **Venue preview render quality (13 Dec 2026, Halim: "lighting and render quality is pretty bad").** Halim chose to upgrade the live TouchDesigner render rather than render the tour offline in Blender. Built with nodes only:
+  - `render_venue` now renders in HDR (`rgba16float`) with 8x anti-aliasing (was 8-bit, 4x).
+  - `ssao_venue` (SSAO TOP) adds ambient occlusion: contact shadows under the stones and in corners. Radius 0.45, contrast 1.0; stronger settings crushed the leaf walls.
+  - `bloom_venue` adds glow on bright parts: threshold 0.8, intensity 0.9.
+  - `lookup_tone` is a highlight roll-off. Values up to 0.75 pass unchanged, brighter ones ease toward white instead of clipping. The curve lives in `table_tonecurve` → `ramp_tonecurve`, index range 0–4.
+  - The projection MATs (`mat_canvas`, `mat_zone`, `mat_hall5`) now use colour 1.8, and with HDR their brightest lines feed the bloom. 16x anisotropic filtering keeps the thin v10 lines readable at grazing angles: before, they mostly vanished.
+  - Plant lights 2.0 → 2.8, top light 0.25 → 0.35.
+  - Shadow maps were not used. The stones' shadows would fall on the projection planes, which use Constant MATs and don't take light, so the shadows wouldn't show; SSAO grounds the stones instead.
+  - Cost: about 7.8 ms GPU in total (was about 3.9), only while the preview is viewed.
+  - Not changed: the corridor stays flat, because its lamp spheres are emissive meshes with no light of their own.
+  - The walkthrough video recorded earlier today predates this upgrade.
