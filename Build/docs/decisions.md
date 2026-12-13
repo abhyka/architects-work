@@ -1001,3 +1001,11 @@
     - a near-black world;
     - EEVEE ray tracing + fast GI.
   - Not verified: the photo is A@W's own and its venue/edition is not labelled; no lux values were published.
+- **Projection in the venue model (13 Dec 2026):** `tools/blender/project_venue.py` (run after trim + light) puts the v10 recording on the floor. Clips in `Blender/projection/`, made from `media/renders/v10_one_network_60s`:
+  - the canvas clip is cropped to 16:9 with the seam edge kept, for 7 × 4 m;
+  - the zone clip is 4:3 as is, for the model's 7 × 5.25 m zone.
+  - Each is an emission on a black satin floor, with its own render collection `projection`.
+  - The Hall 5 screen wall gets the canvas clip, and a 40 W cool spill light stands in for the projector's grey level on the stones.
+  - Open points:
+    - The clip still shows TouchDesigner's 4 × 2.5 m network stretched, so the stones don't sit on its stone hubs. Swap the clips once TouchDesigner renders 7 × 4 and the stones are placed.
+    - The model's stone spots (1,500–2,000 W) put a bright grey pool over the canvas, which in reality would wash out the projection.
