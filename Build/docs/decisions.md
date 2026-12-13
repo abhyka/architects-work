@@ -969,3 +969,18 @@
 - **Kept:** media (renders, raw frames, stills); `network` + `state` and the output test view (nothing visual reads them, only the test view's info panel, but the experience states are part of the concept; Halim's call later); orbit view, recorders, Dummy Run, keyboard / mouse visitors, Kinect debug image, shader info DATs.
 - **Then also removed (Halim: "remove network, state and test view as well; they will be communicated to the client and do not affect the PoC"):** `/project1/network` (NetworkExt), `/project1/state` (StateExt), and the output test view (`glsl_testview` + its shader, `text_panel`, `comp_test`, `null_out_test`) with its Info Panel switch (output and control panel) and the layout / panel code in `OutputExt` (now only `JoinedPx`). Checked first that nothing else read them: render_v10 has its own touch / connection logic and never read `op.Network` or `op.State`. The output COMP's viewer now shows `null_out_joined`. The experience states stay in the concept, the contracts (marked removed) and the client documentation.
 - **Final tidy (11 Dec 2026):** three network notes still described removed parts (config: hanging stones / Version menu; control panel: two projector windows / angled corner pin; visuals: noise / movie loop sources) and were rewritten; the projector component was relaid out (three node pairs overlapped, flow now left to right without crossing). Whole file checked: no overlapping nodes, no node outside its note box, no backward wires, no script errors.
+
+## 13 Dec 2026 — Venue model: trimmed copy for the installation
+
+- **Source:** Irina's venue model `Blender/floor-plan_final copy.blend` (outside Build, not in git), textures in `Blender/textures/`. It is real scale in metres: Hall 4, the corridor (about 40 m) and Hall 5.
+- **What made it heavy:** 509k faces and 263 lights. The weight was the truss stands (55 %) and four copies of a 42k-face keystone (33 %), plus 176 area fill lights. The raised building block was only 199 faces (doubled, with a roof) and mainly blocked the view.
+- **Trimmed copy** `Blender/venue_trimmed.blend` (Halim: keep Hall 5, shrink the unused areas so they need no light). Made by `tools/blender/trim_venue.py` from the original, which is never changed:
+  - Kept areas: Hall 4 around the stands and installation, the corridor, the entrance lobby and Hall 5 around its stands and screens. The building block is replaced by a clean floor and walls of those areas, with no roof. The hall structure is cut to the areas.
+  - Lights outside the areas removed: 134 fill lights.
+  - Keystones: one 4k-face mesh, shared.
+  - Trusses: planar + 0.3 collapse decimate. A close-up at eye level looked the same, and the trusses went from 104k to 40k faces.
+  - Curtains: subdivide once in the viewport; renders are unchanged.
+  - Old cubes removed; the old v9 video unlinked, its planes kept as black projection placeholders.
+  - Textures relinked to `//textures/`. The Windows-path node library is now part of the file.
+  - Result: **107k faces, 129 lights.**
+- **Canvas 7 × 4 m** (Halim: 0.7 throw ratio from 5 m; 5 / 0.7 = 7.1 m wide, 4.0 m tall at 16:9). The marker is 7 m wide facing the interaction zone and 4 m deep, x −9.36..−5.36, sharing the zone's edge. Keystone 4 is outside it in the model (not moved, Halim's call). TouchDesigner is still 4 × 2.5 m (16:10) until the venue config changes.
