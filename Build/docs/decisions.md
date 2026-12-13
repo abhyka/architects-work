@@ -1102,3 +1102,12 @@
   - The first take (122 s) turned to face the black stand curtain for about 4 s between the overview and the corridor.
   - The turn now pans in two 2 s steps: past the south plant wall, then the globe row at the corridor mouth. The stones stay in view almost the whole time.
   - A brightness scan of the final video finds no near-black stretches. The 122 s take was deleted.
+- **PBR materials in the venue preview (13 Dec 2026, Halim: "let's first try upgrading TD materials").** The live render was at its limit: the Non-Commercial licence caps images at 1280 px (a 1920 × 1080 request came out 1280 × 720 with a warning), and the Mac GPU caps anti-aliasing at 8x (16x and 32x looked identical). So the fidelity work went into shading.
+  - **Materials.** The FBX COMP only brings Phong MATs. `tools/blender/export_materials_td.py` writes Blender's Principled BSDF values to `config/venue_materials.json`: base colour, metallic, roughness, specular, emission. A few values are fixed stand-ins where Blender builds them with node setups: wood ramp, wall mix, the animated glows, the light fixtures and the leaves.
+  - **Import callback.** `fbx_venue_callbacks.apply_materials()` makes a `pbr_<name>` MAT next to each Phong MAT and switches the geometry to it. The keystones keep their base-colour and normal maps (Phong `diffusemap` / `normalmap`). 123 of 126 objects use PBR; the other 3 are the hidden FBX projection planes. A re-import rebuilds it all (tested). `USE_PBR = False` gives the Phong look back.
+  - **Lights.** `envlight_venue` is a soft environment light from `ramp_envmap`: a dark gradient, floor 0.012 → ceiling 0.08. Every light dimmer ×3, because PBR lighting is physically scaled and the scene was far too dark at the Phong levels. Pin spots ×1.5 more.
+  - **Shadows.** Soft shadows (soft2d, 2048) on the four plant-wall lights, so the leaves shade each other. Shadows elsewhere would mostly fall on the projection surfaces, which use Constant MATs and don't show them.
+  - **Fixes.** The Hall 5 screen spot was re-aimed higher (cone 36°) because it blew out the white end of the zebra floor.
+  - **Visible gains:** the wooden frames on the plant walls, leaf depth, the keystones' relief, metal trusses and fixtures, and the polished floor's sheen.
+  - **Limits:** no real reflections of the scene, since TouchDesigner has no screen-space reflections; floors reflect only the environment gradient and the lights.
+  - **Cost:** the preview records at about 59 fps (a 5 s test gave 302 frames).
