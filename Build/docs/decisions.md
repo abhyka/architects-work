@@ -1068,3 +1068,8 @@
     - `parexec_venue` forwards the Start / Previous / Next pulses.
   - New Venue page on the venue COMP: Camera (Visitor / Top / Walkthrough), Walk Play, Walk Loop, Walk Start, Previous Stop, Next Stop.
   - The "overview" stop moved from (0.5, 5.5, -7.5) to (3.0, 4.2, 2.3) because the first spot was inside a stand wall. Every stop was checked in a render.
+- **Walkthrough video (13 Dec 2026).**
+  - `venue/moviefileout_walk` records `null_out_venue`: ProRes, 1280 × 720, 60 fps, limited to 96 s, which is one loop. `execute_rec` keeps it cooking while it records.
+  - First recording: `media/renders/venue_walkthrough/walkthrough_96s.mov`, 5,760 frames. Converted to `walkthrough_96s.mp4` (h264, 28 MB). Git-ignored like the other renders.
+  - Recorded with Dummy Run on, visitors and touches.
+  - A scene-cut check found no jumps or flips.
