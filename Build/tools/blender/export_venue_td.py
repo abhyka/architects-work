@@ -29,6 +29,25 @@ for m in bpy.data.materials:
             if nd.type == 'TEX_IMAGE' and nd.image and nd.image.source == 'MOVIE':
                 nd.image = None
 
+# leaves on the green walls and the Hall 5 plants are geometry-nodes instances (one leaf, thousands of copies):
+# FBX would write them empty, so they are made real geometry first (about 540k faces in all)
+bpy.ops.object.select_all(action='DESELECT')
+gn = [o for o in bpy.data.objects if o.type == 'MESH' and renders(o) and any(m.type == 'NODES' for m in o.modifiers)]
+for o in gn:
+    o.select_set(True)
+if gn:
+    ng = bpy.data.node_groups.new('td-realize', 'GeometryNodeTree')
+    ng.interface.new_socket('Geometry', in_out='INPUT', socket_type='NodeSocketGeometry')
+    ng.interface.new_socket('Geometry', in_out='OUTPUT', socket_type='NodeSocketGeometry')
+    gi, go, rz = ng.nodes.new('NodeGroupInput'), ng.nodes.new('NodeGroupOutput'), ng.nodes.new('GeometryNodeRealizeInstances')
+    ng.links.new(gi.outputs[0], rz.inputs[0])
+    ng.links.new(rz.outputs[0], go.inputs[0])
+    for o in gn:
+        o.modifiers.new('td-realize', 'NODES').node_group = ng
+    vl.objects.active = gn[0]
+    bpy.ops.object.convert(target='MESH')
+    print('EXPORT realized', len(gn), 'geometry-nodes objects:', sum(len(o.data.polygons) for o in gn), 'faces')
+
 bpy.ops.object.select_all(action='DESELECT')
 n = 0
 for o in bpy.data.objects:

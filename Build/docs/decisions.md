@@ -1042,3 +1042,17 @@
   - Checked with a "TOP LEFT" test card from above: not mirrored, image top = back of the canvas.
   - `render_venue` (1280 × 720) with `cam_visitor` or `cam_top`, out at `null_out_venue`. About 1.7 ms, and it cooks only when viewed.
   - The rest of the hall is still black: the FBX Phong materials don't react to the ambient light yet. Lighting is the next step.
+- **Venue in TD, lighting (13 Dec 2026).**
+  - Eleven TD lights after `light_venue.py`, with dimmers tuned by eye against the Blender renders (TD has no watts):
+    - `light_ambient` at 0.15;
+    - `light_pin_k1`–`k4` at 0.45, 28° cones. Each follows its stone: position by expression and Look At on `fbx_venue/keystone_0N`;
+    - four green-wall spots at 2.0;
+    - `light_top` at 0.25;
+    - `light_hanging` at 0.8.
+  - No shadows.
+  - Fixes for things the FBX didn't carry:
+    - the ambient colour came in black, so Ambient uses Diffuse is now on;
+    - the leaves on the green walls and the Hall 5 plants are geometry-nodes instances, which FBX writes empty. `export_venue_td.py` now realizes them with a Realize Instances modifier before export (+540k faces; the FBX is 26 MB);
+    - the per-leaf random green became the ramp's middle green.
+  - Every Import resets the imported parameters, and Keep Parameter Values didn't keep them. So `fbx_venue_callbacks` (synced file `code/python/venue/fbx_venue_callbacks.py`, `onImport`) re-applies the fixes; tested with a re-import.
+  - Render about 4 ms on the GPU, and only while viewed.
