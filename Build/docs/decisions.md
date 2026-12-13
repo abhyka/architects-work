@@ -1118,3 +1118,9 @@
   - **Entrance.** `light_entrance` is a soft wash on the door wall where the two LED branches start; the entrance stop was almost black.
   - **Exposure.** +20 % by narrowing `lookup_tone`'s index range to 0–3.333. No extra node: the curve stays the same, it just reads brighter input.
   - **Cost:** 34 lights, recording at 59.3 fps (a 10 s test gave 603 frames).
+- **Walkthrough in Blender too (13 Dec 2026, Halim: "let's try it in Blender as well").** `tools/blender/walkthrough_blender.py` opens `Blender/venue_trimmed.blend` and saves a copy, `Blender/venue_walkthrough.blend`; the original is not touched.
+  - **Camera.** It adds `cam-walkthrough` (65° horizontal, Track To the `walk-target` empty), keyed from `config/venue_walkthrough.tsv`, an export of TD's `venue/table_walk`. Re-export the table after changing the tour. Each row becomes a key at the end of its move. Flat Bezier handles at 1/3 and 2/3 of each move give exactly TD's ease in-out (smoothstep), so both tours match frame for frame (checked against the TD video at 8 stops).
+  - **Corridor LEDs.** The strip's pulse is swapped for TD's: u = metres / 18, wave offset −0.55 + 1.55 × (time / 6 s), the same ramp keys, peak emission 25.
+  - **Projections.** The v10 movies loop. Render settings: 1920 × 1080, 60 fps, PNG frames to `media/renders/venue_walkthrough_blender/frames/`.
+  - **What Blender adds over TD:** real raytraced soft shadows, light pools on the floor, glassy hanging stones, and full HD (TD Non-Commercial stops at 1280).
+  - **Cost.** EEVEE at 64 samples takes about 9 s per frame (about 18 h for 7,380 frames). At 16 samples it is about 3 s per frame (about 6 h) and looks the same in a close-up crop.
