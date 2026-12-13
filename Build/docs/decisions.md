@@ -1028,3 +1028,11 @@
   - Rejected: putting the stones on the current clip's hubs (that clip's layout differs, K2 by about 1.7 m, and one stone would overhang the back edge).
   - The projection lines up only after TouchDesigner renders the 7 × 4 canvas with this layout and the clips are swapped (`project_venue.py`).
   - **Provisional (Halim, 13 Dec):** this placement is not correct. Halim will draw a blueprint of the zones and keystone placement for the client. The model, the TD config and the 7 × 4 clips get updated from that blueprint.
+- **Venue model in TouchDesigner (13 Dec 2026), step 1.** New component `venue` (`op.Venue`) in `polishing.toe`. It is a preview only: the show outputs are unchanged.
+  - `fbx_venue` (FBX COMP) imports `../Blender/td/venue.fbx`:
+    - 154 geometry COMPs, no errors;
+    - lights and cameras off: TD lights the scene itself;
+    - Merge Geometry off, so the projection planes and stones keep their own names for texturing.
+  - Checked against Blender: metres, Y up, TD z = minus Blender y. The canvas, zone, Hall 5 screen and stones are where they should be.
+  - TD's import cache `TDImportCache/` is git-ignored.
+  - Next: render_v10's live outputs on the projection planes, lights, camera and render.
