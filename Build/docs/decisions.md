@@ -1111,3 +1111,10 @@
   - **Visible gains:** the wooden frames on the plant walls, leaf depth, the keystones' relief, metal trusses and fixtures, and the polished floor's sheen.
   - **Limits:** no real reflections of the scene, since TouchDesigner has no screen-space reflections; floors reflect only the environment gradient and the lights.
   - **Cost:** the preview records at about 59 fps (a 5 s test gave 302 frames).
+- **PBR tuning pass (13 Dec 2026, Halim: "tune it first").**
+  - **Keystones were grey: an exporter bug.** A colour that comes from a texture in Blender fell back to 0.5 grey, which TouchDesigner multiplies with the texture. The exporter now writes 1.0 for texture-driven base colours, and the keystones are white with their relief.
+  - **Floor globes.** Their emit dropped from 2.0 to 0.75, because they blew out to flat white discs. `light_globe_0..7` are small warm point lights at each globe (dimmer 1.2, 3 m reach), like Blender's glow lights, so the globes cast pools on the floor.
+  - **Exit sign.** Emission brought down (it was a flat cyan block).
+  - **Entrance.** `light_entrance` is a soft wash on the door wall where the two LED branches start; the entrance stop was almost black.
+  - **Exposure.** +20 % by narrowing `lookup_tone`'s index range to 0–3.333. No extra node: the curve stays the same, it just reads brighter input.
+  - **Cost:** 34 lights, recording at 59.3 fps (a 10 s test gave 603 frames).

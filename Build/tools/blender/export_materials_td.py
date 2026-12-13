@@ -15,8 +15,9 @@ import bpy, json, sys
 OVERRIDES = {
 	'Frame_Pine_Wood': {'base': [0.32, 0.2, 0.1]},                 # wood ramp, middle tone
 	'Hall_Wall_Anthracite': {'base': [0.045, 0.045, 0.05]},        # mix of two greys
-	'Globe_Opal_White': {'emit': [2.0, 1.9, 1.76]},                 # animated glow, mid value
+	'Globe_Opal_White': {'emit': [0.75, 0.71, 0.66]},               # animated glow; soft enough to read as opal (venue/light_globe_* light the floor)
 	'LED_Strip_White_Pulse': {'emit': [0.0, 0.0, 0.0]},             # replaced by venue/geo_led
+	'Hall_ExitSign_Green': {'emit': [0.03, 0.55, 0.16]},            # strength 4 blew out to a flat cyan block in TD
 	'Stone_Prism_Opal': {'emit': [0.04, 0.045, 0.05]},              # faint inner glow of the hanging stones
 	'HallLight_RoundLED_Cool': {'base': [0, 0, 0], 'emit': [3.0, 3.2, 3.5], 'roughness': 1},
 	'HallLight_Tube_Warm': {'base': [0, 0, 0], 'emit': [3.5, 3.0, 2.4], 'roughness': 1},
@@ -43,6 +44,9 @@ def main(path):
 				i = b.inputs.get(k)
 				return None if (i is None or i.is_linked) else i.default_value
 			v = plain('Base Color');  e['base'] = rgb(v) if v is not None else e['base']
+			bc = b.inputs.get('Base Color')
+			if bc is not None and bc.is_linked and bc.links[0].from_node.type == 'TEX_IMAGE':
+				e['base'] = [1.0, 1.0, 1.0]           # colour comes from the texture (TD multiplies base x map)
 			for key, sock in (('metallic', 'Metallic'), ('roughness', 'Roughness'), ('specular', 'Specular IOR Level')):
 				v = plain(sock)
 				if v is not None: e[key] = round(float(v), 4)
