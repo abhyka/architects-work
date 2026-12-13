@@ -984,3 +984,20 @@
   - Textures relinked to `//textures/`. The Windows-path node library is now part of the file.
   - Result: **107k faces, 129 lights.**
 - **Canvas 7 × 4 m** (Halim: 0.7 throw ratio from 5 m; 5 / 0.7 = 7.1 m wide, 4.0 m tall at 16:9). The marker is 7 m wide facing the interaction zone and 4 m deep, x −9.36..−5.36, sharing the zone's edge. Keystone 4 is outside it in the model (not moved, Halim's call). TouchDesigner is still 4 × 2.5 m (16:10) until the venue config changes.
+- **Venue lighting and surfaces as A@W Kortrijk (13 Dec 2026; Halim: "check venue lighting of A@W and Kortrijk Xpo based on previous editions and implement that").**
+  - Kortrijk Xpo technical datasheets:
+    - Hall 4: 115.5 × 66.6 m, 10 m high, polished concrete floor, concrete-slab walls, steel-beam ceiling, LED round + tube lights.
+    - Hall 5: 68.8 × 68.7 m, 10.1 m high, asphalt-concrete floor, Gyproc ceiling, LED lights + wall uplighters.
+    - The Transit (corridor) has a 4 m clearance.
+  - A@W event photo (A@W Kortrijk page): the hall lighting is off and the hall reads black. Stands are black truss with black drapes and bright white interiors; glowing floor globes line the aisles; spot pools on a dark floor.
+  - `tools/blender/trim_venue.py` now builds the real heights (10 / 10.1 m; roof structure and fill lights raised) and a ceiling in collection `hall-ceiling`.
+  - New `tools/blender/light_venue.py` (run after trimming):
+    - hall fixtures barely glow, and the fill lights drop from 240 to 6 W;
+    - the truss is black;
+    - stand spots are 1000 W at about 4000 K;
+    - the floor globes glow, with a 25 W light in each;
+    - floors per hall (dark satin polished concrete; asphalt in Hall 5);
+    - 16 dim wall uplighters in Hall 5;
+    - a near-black world;
+    - EEVEE ray tracing + fast GI.
+  - Not verified: the photo is A@W's own and its venue/edition is not labelled; no lux values were published.

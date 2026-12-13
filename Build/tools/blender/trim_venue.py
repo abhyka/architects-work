@@ -16,6 +16,7 @@ canvas 7 x 4 m from a 0.7 throw ratio at 5 m):
      subdivide once in the viewport (twice in renders, as before).
   5. Leftovers: old hidden keystone and screen cubes removed; the old v9 video is unlinked and its
      planes become projection surfaces (black placeholder) for the new clip.
+  6b. Real heights (Kortrijk Xpo datasheets): Hall 4 10 m, Hall 5 10.1 m; ceiling in collection hall-ceiling.
   6. Canvas marker 7 x 4 m (7 wide, facing the interaction zone, 4 deep), the projection plane on it.
   7. Keystone textures point to //textures/, node groups from Blender's own library are made local.
 """
@@ -31,10 +32,10 @@ OUT = sys.argv[sys.argv.index('--') + 1] if '--' in sys.argv else '//venue_trimm
 
 # (x0, y0, x1, y1, wall height) in metres, world space; rectangles touch but never overlap
 KEEP = {
-    'hall4':    (-24.0, -17.0, 24.85, 12.0, 9.0),     # stands x -20..21, green walls, installation, aisles
+    'hall4':    (-24.0, -17.0, 24.85, 12.0, 10.0),    # stands x -20..21, green walls, installation, aisles; 10 m (datasheet)
     'corridor': (24.85, -5.39, 63.22, 0.17, 4.5),     # the tunnel between the halls (4.5 m ceiling)
-    'lobby':    (36.86, -32.34, 51.28, -5.39, 9.0),   # entrance block south of the corridor
-    'hall5':    (63.22, -20.0, 86.0, 23.0, 9.0),      # stands x 74..82, screens at x 73
+    'lobby':    (36.86, -32.34, 51.28, -5.39, 10.0),  # entrance block south of the corridor
+    'hall5':    (63.22, -20.0, 86.0, 23.0, 10.1),     # stands x 74..82, screens at x 73; 10.1 m (datasheet)
 }
 CANVAS = (-9.36, -5.83, -5.36, 1.17)     # 4 deep (x) x 7 wide (y), shares its edge with the interaction zone
 log = []
@@ -106,6 +107,47 @@ for name, bm, mat in (('hall-floor', fb, 'Fair_Carpet_Black'), ('hall-walls', wb
 for n in ('Plane', 'floor-carpet'):
     D.objects.remove(D.objects[n])
 log.append('building: extruded floor plan + site carpet replaced by hall-floor (%d cells) and hall-walls, no roof' % len(cells))
+
+# ---------------------------------------------------------------- 1a. real hall heights + a ceiling
+# Kortrijk Xpo datasheets: Hall 4 10 m (steel-beam ceiling), Hall 5 10.1 m (Gyproc ceiling); the model was 9 m,
+# so the roof structure, hall lights and fill lights go up 1.0 m (Hall 5: 1.1 m)
+RAISE = ['roof-girders-hall4', 'roof-girders-hall5', 'roof-purlins-hall4', 'roof-purlins-hall5', 'roof-pipes-yellow-hall4',
+         'roof-pipes-yellow-hall5', 'hall-lights-round-hall4', 'hall-lights-round-hall5', 'hall-lights-round-hall5-strip',
+         'hall-lights-tubes-hall4', 'hall-lights-tubes-hall5', 'hall-lights-tubes-hall5-strip']
+for n in RAISE:
+    if n in D.objects:
+        D.objects[n].location.z += 1.1 if 'hall5' in n else 1.0
+for o in D.collections['lights-fill'].objects:
+    o.location.z += 1.1 if o.location.x > 60 else 1.0
+
+
+def mat(name, rgb, rough, metal=0.0):
+    m = D.materials.get(name) or D.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes.get('Principled BSDF')
+    b.inputs['Base Color'].default_value = (*rgb, 1)
+    b.inputs['Roughness'].default_value = rough
+    b.inputs['Metallic'].default_value = metal
+    m.diffuse_color = (*rgb, 1)
+    return m
+
+
+ceil_steel = mat('Hall4_Ceiling_Steel', (0.03, 0.03, 0.035), 0.6, 0.4)
+ceil_gyproc = mat('Hall5_Ceiling_Gyproc', (0.55, 0.55, 0.55), 0.9)
+cb = bmesh.new()
+for (i, j), h in cells.items():
+    x0, x1, y0, y1 = xs[i], xs[i + 1], ys[j], ys[j + 1]
+    f = cb.faces.new([cb.verts.new(p) for p in ((x0, y0, h), (x0, y1, h), (x1, y1, h), (x1, y0, h))])
+    f.material_index = 1 if x0 >= KEEP['hall5'][0] - 1e-3 else 0
+me = D.meshes.new('hall-ceiling')
+cb.to_mesh(me)
+cb.free()
+me.materials.append(ceil_steel)
+me.materials.append(ceil_gyproc)
+cc = D.collections.new('hall-ceiling')
+bpy.context.scene.collection.children.link(cc)
+cc.objects.link(D.objects.new('hall-ceiling', me))
+log.append('heights: Hall 4 / lobby 10 m, Hall 5 10.1 m, corridor 4.5 m; roof structure and fill lights raised; ceiling in its own collection hall-ceiling (hide it for top views)')
 
 # ---------------------------------------------------------------- 1b. cut hall structure to KEEP
 CUT = ['roof-girders-hall4', 'roof-girders-hall5', 'roof-purlins-hall4', 'roof-purlins-hall5',
