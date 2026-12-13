@@ -8,12 +8,15 @@ are made here, after each import:
 - every imported Phong MAT gets Ambient uses Diffuse, otherwise light_ambient does nothing
   (the FBX sets the ambient colour to black);
 - the leaves (Plant_Leaf) get the middle green of Blender's leaf ramp: Blender picks each leaf's green at random
-  from a ramp (Object Info -> Color Ramp), which FBX cannot carry, so they arrived white.
+  from a ramp (Object Info -> Color Ramp), which FBX cannot carry, so they arrived white;
+- the lit part of the two corridor LED branches (splitGeoMat1) does not render: venue's geo_led draws the same
+  geometry with the moving signal (mat_led).
 """
 
 from typing import List
 
-HIDE = ('projection_canvas', 'projection_zone', 'projection_hall5_screen')
+HIDE = ('projection_canvas', 'projection_zone', 'projection_hall5_screen',
+		'led_branch_hall4/splitGeoMat1', 'led_branch_hall5/splitGeoMat1')
 LEAF = (0.07, 0.25, 0.03)      # middle stop of Blender's Plant_Leaf ramp (0.03,0.12,0.02 -> 0.22,0.45,0.06)
 
 

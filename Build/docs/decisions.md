@@ -1084,3 +1084,16 @@
   - Cost: about 7.8 ms GPU in total (was about 3.9), only while the preview is viewed.
   - Not changed: the corridor stays flat, because its lamp spheres are emissive meshes with no light of their own.
   - The walkthrough video recorded earlier today predates this upgrade.
+- **Corridor and Hall 5 in the venue preview (13 Dec 2026, Halim: "corridor and Hall 5 also matter for the video"; the branches should carry "a signal going towards each hall, starting from the middle, in front of the entrance").**
+  - **Lights.** 13 more cone lights, after `light_venue.py`'s rig in Blender:
+    - eight corridor downlights every 4.8 m (x 27–60.6, 4.3 m high, dimmer 0.6);
+    - a spot on the Hall 5 screen wall;
+    - two soft overhead fills;
+    - two uplighters by the Hall 5 entrance.
+  - **Signal on the LED branches.** Nodes only, no shader:
+    - The FBX kept the strips' texture coordinate (Blender's `led_uv`): u is the distance in metres from the entrance end, 0–16.9 m on both branches. So one 1-D image drives both branches symmetrically.
+    - `geo_led` re-uses the imported strip geometry (select POPs → merge → `math_led_u` divides u by 18) with `mat_led`, a Constant MAT. The import callback hides the original lit strip parts.
+    - The pulse: `table_led_pulse` → `ramp_led_pulse` gives a bright head, a 2 m tail and a faint base glow so the branches stay visible. `transform_led` slides it outward, driven by `lfo_led` (one wave every 6 s, then a short pause). `level_led` sets the brightness to 5, so the bloom catches it.
+    - Rejected: a GLSL MAT on world x (code where nodes suffice), and copying Blender's repeating 4 m wave train (Halim asked for a signal going out from the middle).
+  - **Walkthrough.** New stops at the corridor entrance (x 44.2): face the door, look toward Hall 4, back to the door, look toward Hall 5. The door view in between keeps the look-at point from swinging through the camera. The tour is now 122 s, and `moviefileout_walk` takes its length and file name from `table_walk`.
+  - **Cost:** the preview is about 12 ms GPU with 24 lights, still only while viewed.
