@@ -1056,3 +1056,15 @@
     - the per-leaf random green became the ramp's middle green.
   - Every Import resets the imported parameters, and Keep Parameter Values didn't keep them. So `fbx_venue_callbacks` (synced file `code/python/venue/fbx_venue_callbacks.py`, `onImport`) re-applies the fixes; tested with a re-import.
   - Render about 4 ms on the GPU, and only while viewed.
+- **Working file `finished.toe` (13 Dec 2026, Halim).** Halim saved `polishing.toe` as `finished.toe` to mark the new stage. All further work goes to `finished.toe`; `polishing.toe` stays in git as the last polishing-stage file.
+- **Venue walkthrough camera (13 Dec 2026).** A camera that tours the installation in the venue preview, built with nodes:
+  - `table_walk` holds one row per move: name, seconds, camera position and look-at point. A row that repeats the one before is a pause.
+  - `timer_walk` (Timer CHOP with the table as Segments DAT) plays the rows in order and eases each channel to the row's values (Ease In-Out).
+  - `cam_walk` follows the timer and looks at `null_walk_target`.
+  - The tour: corridor → zone edge → zone side → stones close up → hanging stones → behind the canvas → overview → corridor → Hall 5 screen → back. 96 s, looping.
+  - Two 3 s sideways turns (before the corridor and at Hall 5) keep the look-at point from swinging through the camera, which would flip the view.
+  - Code only for what nodes can't do:
+    - `timer_walk_callbacks` restarts at the end when Walk Loop is on;
+    - `parexec_venue` forwards the Start / Previous / Next pulses.
+  - New Venue page on the venue COMP: Camera (Visitor / Top / Walkthrough), Walk Play, Walk Loop, Walk Start, Previous Stop, Next Stop.
+  - The "overview" stop moved from (0.5, 5.5, -7.5) to (3.0, 4.2, 2.3) because the first spot was inside a stand wall. Every stop was checked in a render.
