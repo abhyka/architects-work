@@ -142,7 +142,7 @@ SOFT = {                    # name: (energy W, edge blend 0-1, lamp radius m)
 }
 for side in ('north', 'south'):
     for n in ('06', '09', '12'):
-        SOFT['stones-%s-%s' % (side, n)] = (600.0, 0.75, 0.35)   # side spots on the hanging stones (was 1500 W, .25, .03)
+        SOFT['stones-%s-%s' % (side, n)] = (850.0, 0.75, 0.35)   # side spots on the hanging stones (was 1500 W, .25, .03)
 done = []
 for name, (en, blend, radius) in SOFT.items():
     o = D.objects.get(name)
@@ -150,6 +150,36 @@ for name, (en, blend, radius) in SOFT.items():
         o.data.energy, o.data.spot_blend, o.data.shadow_soft_size = en, blend, radius
         done.append(name)
 log.append('stone lights dimmed and softened: %s' % ', '.join(done))
+
+# ---------------------------------------------------------------- pin spots: one soft, narrow spot per keystone
+# (Halim: the stones a bit brighter.) Brightening the overhead spot brings the grey disc back, so each stone gets
+# its own spot from the truss on the visitors' side, sized to the stone: the stone reads, the projection around
+# it stays clean. They follow the stones, so rerun this script after the stones move.
+import math
+import mathutils
+PIN_W, PIN_POOL, PIN_FROM = 300.0, 1.4, 1.6        # watt, pool diameter at the stone (m), offset toward the zone (m)
+pins = []
+for k in range(1, 5):
+    body = D.objects.get('keystone-%02d-body' % k)
+    if body is None:
+        continue
+    bb = [body.matrix_world @ mathutils.Vector(c) for c in body.bound_box]
+    tgt = sum(bb, mathutils.Vector()) / 8                            # stone centre (about 0.5 m up)
+    pos = mathutils.Vector((tgt.x + PIN_FROM, tgt.y, 4.75))          # on the truss line, toward the zone (+x)
+    name = 'stone-pin-K%d' % k
+    lo = D.objects.get(name)
+    if lo is None:
+        lo = D.objects.new(name, D.lights.new(name, 'SPOT'))
+        D.collections['lights-canvas'].objects.link(lo)
+    d = (tgt - pos)
+    lo.location = pos
+    lo.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
+    ld = lo.data
+    ld.energy, ld.color = PIN_W, (1.0, 0.96, 0.9)
+    ld.spot_size = 2 * math.atan((PIN_POOL / 2) / d.length)
+    ld.spot_blend, ld.shadow_soft_size = 0.7, 0.15
+    pins.append(name)
+log.append('pin spots on the keystones: %s (%d W, %.1f m pool, soft edge)' % (', '.join(pins), PIN_W, PIN_POOL))
 
 bpy.ops.wm.save_mainfile(compress=True)
 for line in log:

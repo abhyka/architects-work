@@ -1015,3 +1015,9 @@
     - side spots: 600 W, blend 0.75, radius 0.35 m;
     - `hanging-stones-spot`: 250 W, blend 0.8, radius 0.35 m.
   - The projection is now the brightest thing on the canvas. The stones read mainly through the projection and soft top light.
+- **Pin spots on the keystones (13 Dec 2026, Halim: "a bit more" light on the stones).** Brightening the overhead `Spot` brought the grey disc back (tried 220 W and 850 W side spots: barely visible on the stones). `light_venue.py` now gives each keystone its own narrow spot instead:
+  - each spot hangs on the truss line 1.6 m toward the zone;
+  - 300 W, 1.4 m pool at the stone, soft edge;
+  - the overhead `Spot` is back to 120 W.
+  - The stones read from the visitors' side, and the projection around them stays clean.
+  - The spots follow the stones: rerun the script after placing them.
