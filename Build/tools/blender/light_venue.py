@@ -133,6 +133,24 @@ e.taa_render_samples = 64
 sc.view_settings.view_transform = 'AgX'
 log.append('world: near-black ambient; EEVEE ray tracing (screen) + fast GI on')
 
+# ---------------------------------------------------------------- stone lights: dimmer and soft (13 Dec, Halim)
+# They washed the projection out with hard-edged pools. Wider edge blend + a bigger lamp radius give soft
+# edges and soft shadows; the energy drops so the projection stays the brightest thing on the canvas.
+SOFT = {                    # name: (energy W, edge blend 0-1, lamp radius m)
+    'Spot': (120.0, 1.0, 0.6),                 # straight over the stones (was 700 W, blend .15, radius 0)
+    'hanging-stones-spot': (250.0, 0.8, 0.35),  # grazes the hanging stones (was 500 W, .3, .05)
+}
+for side in ('north', 'south'):
+    for n in ('06', '09', '12'):
+        SOFT['stones-%s-%s' % (side, n)] = (600.0, 0.75, 0.35)   # side spots on the hanging stones (was 1500 W, .25, .03)
+done = []
+for name, (en, blend, radius) in SOFT.items():
+    o = D.objects.get(name)
+    if o is not None and o.type == 'LIGHT':
+        o.data.energy, o.data.spot_blend, o.data.shadow_soft_size = en, blend, radius
+        done.append(name)
+log.append('stone lights dimmed and softened: %s' % ', '.join(done))
+
 bpy.ops.wm.save_mainfile(compress=True)
 for line in log:
     print('LIGHT', line)

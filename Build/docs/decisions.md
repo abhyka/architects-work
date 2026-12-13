@@ -1009,3 +1009,9 @@
   - Open points:
     - The clip still shows TouchDesigner's 4 × 2.5 m network stretched, so the stones don't sit on its stone hubs. Swap the clips once TouchDesigner renders 7 × 4 and the stones are placed.
     - The model's stone spots (1,500–2,000 W) put a bright grey pool over the canvas, which in reality would wash out the projection.
+- **Stone lights dimmed and softened (13 Dec 2026, Halim: "dim them, they are also pretty sharp").** The hard grey disc on the canvas came mostly from `Spot`, 700 W straight over the stones with a hard edge (blend 0.15, radius 0). The six `stones-*` side spots and `hanging-stones-spot` had hard edges too.
+  - Now, in `light_venue.py`:
+    - `Spot`: 120 W, blend 1.0, radius 0.6 m;
+    - side spots: 600 W, blend 0.75, radius 0.35 m;
+    - `hanging-stones-spot`: 250 W, blend 0.8, radius 0.35 m.
+  - The projection is now the brightest thing on the canvas. The stones read mainly through the projection and soft top light.
