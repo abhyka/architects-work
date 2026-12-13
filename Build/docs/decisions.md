@@ -1027,3 +1027,4 @@
   - the pin spots follow (rerun `light_venue.py`).
   - Rejected: putting the stones on the current clip's hubs (that clip's layout differs, K2 by about 1.7 m, and one stone would overhang the back edge).
   - The projection lines up only after TouchDesigner renders the 7 × 4 canvas with this layout and the clips are swapped (`project_venue.py`).
+  - **Provisional (Halim, 13 Dec):** this placement is not correct. Halim will draw a blueprint of the zones and keystone placement for the client. The model, the TD config and the 7 × 4 clips get updated from that blueprint.
