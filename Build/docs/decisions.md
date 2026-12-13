@@ -1036,3 +1036,9 @@
   - Checked against Blender: metres, Y up, TD z = minus Blender y. The canvas, zone, Hall 5 screen and stones are where they should be.
   - TD's import cache `TDImportCache/` is git-ignored.
   - Next: render_v10's live outputs on the projection planes, lights, camera and render.
+- **Venue in TD, step 2 (13 Dec 2026): live projection on the floor.**
+  - The FBX planes came in without texture coordinates. So `venue` has its own rectangles, `geo_canvas` (7 × 4 m), `geo_zone` (7 × 5.25 m) and `geo_hall5` (7.05 × 1.98 m), placed and turned to match the model. The FBX planes have Render off, with Keep Parameter Values on so a re-import keeps that.
+  - Constant MATs show `op.Output`'s `null_out_main_canvas` / `null_out_tracked_area`, and the canvas middle band (crop) on the Hall 5 screen. Constant MATs because a projection is light, not a lit surface.
+  - Checked with a "TOP LEFT" test card from above: not mirrored, image top = back of the canvas.
+  - `render_venue` (1280 × 720) with `cam_visitor` or `cam_top`, out at `null_out_venue`. About 1.7 ms, and it cooks only when viewed.
+  - The rest of the hall is still black: the FBX Phong materials don't react to the ambient light yet. Lighting is the next step.
