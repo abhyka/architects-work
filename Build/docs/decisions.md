@@ -1021,3 +1021,9 @@
   - the overhead `Spot` is back to 120 W.
   - The stones read from the visitors' side, and the projection around them stays clean.
   - The spots follow the stones: rerun the script after placing them.
+- **Keystones placed in the venue model (13 Dec 2026, Halim: TD config layout).** `tools/blender/place_keystones.py` reads `config/venue_poc.json` and scales the layout from the 4 × 2.5 m TouchDesigner canvas onto the model's 7 × 4 m canvas, keeping the proportions:
+  - K1 (-8.37, -4.31), K2 (-8.26, -1.63), K3 (-6.40, -3.48), K4 (-6.48, -0.37);
+  - every stone is about 1 m or more from the canvas edges; K4 is no longer outside the canvas;
+  - the pin spots follow (rerun `light_venue.py`).
+  - Rejected: putting the stones on the current clip's hubs (that clip's layout differs, K2 by about 1.7 m, and one stone would overhang the back edge).
+  - The projection lines up only after TouchDesigner renders the 7 × 4 canvas with this layout and the clips are swapped (`project_venue.py`).
