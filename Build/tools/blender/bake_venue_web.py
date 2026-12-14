@@ -299,6 +299,7 @@ def export():
 			for sl in o.material_slots:
 				if sl.material and any(n.type == 'TEX_IMAGE' and n.image and n.image.source == 'MOVIE' for n in sl.material.node_tree.nodes):
 					m = bpy.data.materials.get('video_surface') or bpy.data.materials.new('video_surface')
+					m.diffuse_color = (0.02, 0.02, 0.02, 1)      # Blender's projection base colour
 					sl.material = m
 	import shutil                                     # the videos sit next to the glb
 	shutil.copy2(os.path.join(THESIS, 'Build', 'config', 'venue_materials.json'), os.path.join(ASSETS, 'materials.json'))  # colour stand-ins for node-built materials

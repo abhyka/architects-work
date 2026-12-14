@@ -1134,3 +1134,27 @@
   - **OK:** the camera matches the TD tour; the projection movies loop past 60 s; the keystone textures load.
   - **Fixed: the LED wave was invisible.** Base emission 0.9 and head 25 both clipped to white under AgX. Now the base is about 0.2 (`B = 0.013`) and the head 15. Checked over three frames 0.3 s apart: a bright head travels out from the entrance.
   - **Noted, not changed:** the 3 s `turn_back` in Hall 5 passes a dark wall; Hall 5 shows Blender's four display screens.
+- **Three.js venue viewer with baked light (14 Dec 2026, Halim: "bake the light in high quality, put projection videos and use ThreeJS navigation", no walkthrough camera).** `viewer/venue/index.html`, served by `viewer/serve.py` (Python's server cannot do the Range requests videos need), launch config `venue-viewer`, http://localhost:8770. Assets in `viewer/venue/assets/` (git-ignored) come from `tools/blender/bake_venue_web.py`, run in stages: prep → bake → denoise → export.
+  - **Prep.** Source is `Blender/venue_walkthrough.blend`. `venue_trimmed.blend` lost its zone projection surface and the movie materials when it was saved on 13 Dec at 17:41; the walkthrough copy still has them. Geometry-nodes instances (leaves, truss parts) are realized and transforms applied. Each object is classed:
+    - lightmap: big simple surfaces. The keystones also get lightmaps at 10× density, so the normal-map relief ends up in the light.
+    - vertex colours: dense meshes, i.e. the leaves (about 600k faces) and trusses.
+    - glowing: globes, LEDs, lamps, exit sign. Not baked.
+    - video: projection surfaces. They are baked and get the video on top.
+
+    Lightmap UVs: each object is unwrapped on its own, scaled to 40 px per metre, and the object rectangles are shelf-packed into 4096 px atlases. Blender's multi-object UV packing does not run in background mode.
+  - **Bake.** Cycles "Diffuse", light only (direct + indirect, no surface colour). The viewer multiplies it with the full-resolution textures and colours.
+    - Halim's file has bake "Selected to Active" on, which made every bake land on one object (empty atlases). The script switches it off.
+    - The projection videos are wired in as emissive textures, which made Cycles about 4× slower. For the bake they become a flat dim glow (0.01), and caustics are off.
+    - Vertex colours hold light / 8, because glTF colours are 0–1.
+    - Lightmaps: half-float EXR, then Open Image Denoise through the compositor. The raw bake is kept as `lm_XX_raw.exr`.
+  - **Viewer.** Three.js 0.170, the same as the v10 study.
+    - Materials: unlit `MeshBasicMaterial`, colour × texture × baked light (lightmap intensity π matches Blender's diffuse pass). Colours Blender builds with node setups come from `config/venue_materials.json`, the same stand-ins as the TD preview.
+    - Projections: a dark lit surface plus the v10 video as emission.
+    - Corridor LEDs: TD's pulse as a small shader.
+    - Look: AgX tone mapping (Blender's view transform) and UnrealBloom.
+    - Navigation: orbit, pan, zoom to cursor, WASD walk with Q/E for height, and jump buttons for the walkthrough stops. Sliders for exposure, bloom and baked-light gain.
+    - The lightmaps need `flipY = true`: with false, the keystones came out black with a bright patch.
+  - **HQ bake (14 Dec):** 4096 px atlases, 40 px/m, 128 samples, denoised: 13 min on the Mac (M-series GPU), 4 atlases (~100 MB EXR) + a 12 MB glb.
+  - **Speed:** at Retina size (2048 × 1536) the GPU frame was about 25 ms. Almost all of that was 4× MSAA on the post-processing buffers: without it, 8 ms with bloom and 4 ms without. MSAA is now off when the pixel ratio is 2 or more, and bloom runs at half resolution.
+  - The Hall 5 video plane faces away from the visitor. Three.js only drew its back, so it was invisible; video surfaces are now double-sided, the same as Blender.
+  - **What it can't do:** no reflections (polished floors are matte) and no light from the moving LED wave onto the walls.

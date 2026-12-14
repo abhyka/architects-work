@@ -49,6 +49,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
+const PROJ_ALBEDO = 0.02;         // Blender's projection-v10-* base colour (the glTF carries a stand-in)
 const VC_SCALE = 8;               // bake_venue_web.py stores vertex-colour light / 8
 const HFOV = 65;                  // same horizontal field of view as the TD / Blender cameras
 const status = document.getElementById('status');
@@ -90,9 +91,14 @@ function setView(v) {
   controls.update();
 }
 
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+// MSAA on the composer buffers makes every full-screen pass resolve a multisampled buffer:
+// 25 ms -> 8 ms GPU at 2048 x 1536 without it. Retina (pixel ratio 2) is smooth enough without.
+const MSAA = renderer.getPixelRatio() >= 2 ? 0 : 4;
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: MSAA }));
 composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.45, 1.0);
+const bloomSetSize = bloom.setSize.bind(bloom);
+bloom.setSize = (w, h) => bloomSetSize(Math.round(w / 2), Math.round(h / 2));   // half-res bloom: ~20 ms -> a few ms at 2048 px
 composer.addPass(bloom);
 composer.addPass(new OutputPass());
 
@@ -207,8 +213,9 @@ gltf.scene.traverse(o => {
   if (kind === 'video') {          // projection-canvas / -zone / -hall5-screen (the Hall 5 displays behind it are baked)
     const isZone = /zone/.test(o.name) || /zone/.test(o.parent?.name || '');
     // as in Blender: a very dark lit surface (spot pools from the bake) + the video as emission
-    const m = new THREE.MeshStandardMaterial({ color: baseColor(src), roughness: 1, metalness: 0,
-      emissive: 0xffffff, emissiveMap: isZone ? zoneVideo : canvasVideo, emissiveIntensity: 1 });
+    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(PROJ_ALBEDO, PROJ_ALBEDO, PROJ_ALBEDO), roughness: 1, metalness: 0,
+      emissive: 0xffffff, emissiveMap: isZone ? zoneVideo : canvasVideo, emissiveIntensity: 1,
+      side: THREE.DoubleSide });   // the Hall 5 screen plane faces away from the visitor; Blender draws both sides
     if (lightmaps[info.lm]) { m.lightMap = lightmaps[info.lm]; m.lightMapIntensity = Math.PI; lmMaterials.push(m); }
     o.material = m;
     stats.video++;
@@ -221,7 +228,7 @@ gltf.scene.traverse(o => {
 });
 scene.add(gltf.scene);
 console.log('venue meshes', stats, 'lightmaps', [...lmNames]);
-window.__venue = { scene, camera, controls, stats, setView, VIEWS };
+window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom };
 
 // ------------------------------------------------------------------ UI
 const viewsEl = document.getElementById('views');
