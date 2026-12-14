@@ -1,6 +1,6 @@
 # Organic Connections: operations manual
 
-*For ARCHITECT@WORK and future technicians. Draft, 14 December 2026, at the end of the proof-of-concept phase. Items marked **[to confirm]** are not decided yet. The 3D mockups come from the venue model of Kortrijk Xpo (Hall 4, the corridor and Hall 5), with the live network projected in it; materials, lighting and stone positions in the model are provisional.*
+*For ARCHITECT@WORK and the technicians who set up and run the installation. Draft, 14 December 2026, at the end of the proof-of-concept phase. Items marked **[to confirm]** are not decided yet. The 3D mockups come from a model of Hall 4, the corridor and Hall 5, with the live network projected in it; materials, lighting and stone positions in the model are provisional.*
 
 **Companion documents:** the [Keystone blueprint](keystone-blueprint.md) (the touch electronics inside each stone) and the [Project Doc](project-doc.md).
 
@@ -26,7 +26,7 @@
 
 A calm network, inspired by mycelium (the underground fungal network that connects trees), is projected from above onto the floor. It hangs in the dark between a set of standing stones, the **keystones**. When a visitor touches a stone, its threads light up and reach toward the other stones. When two people hold two stones at the same time, the stones connect. Visitors walking toward the installation are met by a soft light at their feet. When everyone leaves, the network settles back to rest.
 
-This manual describes the whole installation: what it is, where everything goes and why (Sections 2–3), and how to set it up, calibrate it, run it through a fair day and fix it when something goes wrong (Section 4).
+This manual describes the whole installation: what it is, where everything goes and why (Sections 2–3), and how to set it up, calibrate it, run it through a show day and fix it when something goes wrong (Section 4).
 
 > **Status.** This describes the proof of concept (December 2026). Parts marked *(PoC)* are how the test setup works today and may change in the show build: for example, the keystones connect over USB now, and over a closed network later (Section 3.1.4).
 
@@ -36,9 +36,9 @@ This manual describes the whole installation: what it is, where everything goes 
 
 ### 2.1 The whole installation
 
-![Site plan from the venue model: Hall 4 on the left with the installation, the corridor (the Transit) with the LED branches, Hall 5 on the right with the projection screen](img/mockups/site_plan.jpg)
+![Site plan from the venue model: Hall 4 on the left with the installation, the corridor with the LED branches, Hall 5 on the right with the projection screen](img/mockups/site_plan.jpg)
 
-The installation runs through three spaces of Kortrijk Xpo, and visitors meet it in this order:
+The installation runs through three spaces:
 
 | Area | What | Computer |
 |---|---|---|
@@ -46,7 +46,7 @@ The installation runs through three spaces of Kortrijk Xpo, and visitors meet it
 | **Corridor** | LED lights in the shape of branches, starting in front of the main entrance and pulsing toward each hall | its own |
 | **Hall 5** | the network projected on a raised canvas | its own |
 
-The three areas are about **90 m apart** in a straight line (cable runs will be longer). How they react to each other, for example a touch in Hall 4 pulsing down the corridor into Hall 5, is still open **[to confirm: how the areas are linked]**.
+How the three areas react to each other, for example a touch in Hall 4 pulsing down the corridor into Hall 5, is still open **[to confirm: how the areas are linked]**.
 
 ![Hall 4: the installation seen from the interaction zone](img/mockups/hall4_overview.jpg)
 
@@ -56,20 +56,11 @@ The three areas are about **90 m apart** in a straight line (cable runs will be 
 
 ### 2.2 Brief
 
-| | |
-|---|---|
-| **Event** | ARCHITECT@WORK Kortrijk, Kortrijk Xpo |
-| **Dates** | 29–30 April 2027 |
-| **Location** | Hall 4 (main installation), the corridor (LED branches), Hall 5 (projection on a raised canvas) |
-| **Made by** | Halim (technology, interaction, visuals) and Irina (materials, physical stones), DEVINE bachelor thesis |
-| **Client contact** | Isabeau |
-| **Current stage** | proof of concept working (December 2026); stones, venue hardware and cabling still to be made and decided |
-
-**The question behind it.** ARCHITECT@WORK is a fair about materials and connection between the people who make buildings. The installation turns that into something you can feel: a living network that only grows when people touch it, and that connects most strongly when several people act together.
+**The idea.** A living network that only grows when people touch it, and that connects most strongly when several people act together.
 
 **The intended feeling is calm.** Even at its most active, the installation stays slow and quiet, with enough movement to read as alive. Visual language: **white threads on a black floor**, with a soft colour per stone when it is touched.
 
-**Not one fixed size.** ARCHITECT@WORK runs in more than 30 countries, each with a different hall and budget. So the installation is a **minimum area that works on its own, plus rules for extending it** (Section 3.1.5). Any size and shape that keeps the rules gives visitors the same experience.
+**Not one fixed size.** Every venue and budget is different, so the installation is a **minimum area that works on its own, plus rules for extending it** (Section 3.1.5). Any size and shape that keeps the rules gives visitors the same experience.
 
 ---
 
@@ -103,7 +94,7 @@ The **hanging stones** (hung from the ceiling, about 5 m up) are **decoration on
 
 ![The keystones on the main canvas, with the network growing from them](img/mockups/hall4_stones.jpg)
 
-**Materials.** The material and finish are being developed by Irina; the candidates under test are **ISOMO foam** and **3D print**. Whatever the outer material, the touch area needs a conductive **electrode** just under the surface (see the [Keystone blueprint](keystone-blueprint.md), Section 8) **[to confirm: material, finish, weight, how the electrode is built in]**.
+**Materials.** The material and finish are still in development; the candidates under test are **ISOMO foam** and **3D print**. Whatever the outer material, the touch area needs a conductive **electrode** just under the surface (see the [Keystone blueprint](keystone-blueprint.md), Section 8) **[to confirm: material, finish, weight, how the electrode is built in]**.
 
 **Placement.**
 - At least **four keystones per zone** (enough stones for the network to connect between them).
@@ -124,7 +115,7 @@ The **hanging stones** (hung from the ceiling, about 5 m up) are **decoration on
 |---|---|
 | Diameter | Ø 40 cm at the base |
 | Height | 80–100 cm |
-| Shape | an organic, egg-like form with a relief on the outside and a touch area on top (as in the mockups) **[to confirm: final shape by Irina]** |
+| Shape | an organic, egg-like form with a relief on the outside and a touch area on top (as in the mockups) **[to confirm: final shape]** |
 | Touch area | the top of the stone |
 | Inside | the touch board, Ethernet module and PoE splitter (Section 3.1.4), reachable for service |
 
@@ -209,7 +200,7 @@ The zone size comes from one projector image: from a rig at 5 m, a lens with a t
 
 ![At the main entrance: the branches start here and carry a signal toward each hall](img/mockups/corridor_to_hall5.jpg)
 
-The corridor (the Transit, 4 m clear height) connects the two halls past the main entrance. **LED lights in the shape of branches** run along it. They start **in the middle, in front of the main entrance**, and grow toward Hall 4 and toward Hall 5, about 17 m each way.
+**LED lights in the shape of branches** run along the corridor. They start **in the middle, in front of the main entrance**, and grow toward Hall 4 and toward Hall 5, about 17 m each way.
 
 **What visitors see:** the branches glow softly all the time. Every few seconds a signal of light leaves the entrance and runs out along both branches toward each hall, inviting visitors to follow it *(mockup: one wave every 6 s)*. Later, a touch in Hall 4 could send its own signal down the corridor **[to confirm: how the areas are linked]**.
 
@@ -374,7 +365,7 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 2. **Drag each stone** to where it really stands. Measure from a corner of the projected canvas, or use the alignment grid as a reference. Stones stay at least 0.3 m inside the edge and 0.6 m apart.
 3. **On release** the positions are saved to `config/venue_poc.json` and a new network is baked around them. TouchDesigner pauses for about **four seconds** while it does this; that is normal.
 
-### 4.4 Running a fair day
+### 4.4 Running a show day
 
 **Before opening**
 1. Switch on the projectors, the computer and the keystone boards (hands off the stones while the boards start).
