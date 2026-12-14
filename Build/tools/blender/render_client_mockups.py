@@ -29,6 +29,8 @@ S = {  # name: (cam TD xyz, look TD xyz, time s, hfov)
  'hall5_entrance': ((64.5, 1.7, 4.6), (73.27, 2.6, 2.54), T, 75),
  'hall5_screen': ((67.0, 1.7, 2.54), (73.27, 2.9, 2.54), T, 82),
  'hall5_overview': ((70.5, 2.0, 11.5), (66.5, 3.4, 2.54), T, 90),
+ 'hero': ((-4.3, 1.55, 1.2), (-8.3, 0.25, 3.0), T, 58),
+ 'zone_visitors': ((-0.4, 1.65, 3.4), (-5.6, 0.2, 2.0), T, 72),
  'pulse_1': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 0.86, 65),
  'pulse_2': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 1.91, 65),
  'pulse_3': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 2.99, 65),
@@ -53,7 +55,35 @@ s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 
 cr = bpy.data.materials['LED_Strip_White_Pulse'].node_tree.nodes['Color Ramp'].color_ramp
 for e in cr.elements:
     if e.color[0] < 0.05: e.color = (0.06, 0.06, 0.06, 1)
+# interactive states on the floor: stills from the TD recordings (canvas warped by warp_canvas_still.py;
+# zone = 41 s of media/renders/v10_cleanup_60s/zone.mov)
+STATES = os.path.join(BUILD, 'media/stills/v10/blender_states') + '/'
+
+
+def still(mat_name, png):
+    """Show a still frame on a projection surface instead of its idle movie."""
+    for nd in bpy.data.materials[mat_name].node_tree.nodes:
+        if nd.type == 'TEX_IMAGE':
+            nd.image = bpy.data.images.load(png, check_existing=True)
+
+
+def hold(stones):
+    """The held stones' tops glow, as in the live viewer."""
+    for i in stones:
+        lid = bpy.data.objects[f'keystone-0{i}-sensor-lid']
+        m = lid.active_material.copy(); m.name = f'sensor_lid_held_{i}'
+        b = m.node_tree.nodes.get('Principled BSDF')
+        b.inputs['Emission Color'].default_value = (0.8, 0.93, 1.0, 1)
+        b.inputs['Emission Strength'].default_value = 6.0
+        lid.material_slots[0].material = m
+
+
+STATE_SHOTS = {
+ 'hero': (lambda: (still('projection-v10-canvas', STATES + 'canvas_two_stones_held.jpg'), hold((1, 2)))),
+ 'zone_visitors': (lambda: still('projection-v10-zone', STATES + 'zone_visitors.jpg')),
+}
 for n in SHOTS:
+    if n in STATE_SHOTS: STATE_SHOTS[n]()
     c, l, t, fov = S[n]
     cam.location = td(*c); tgt.location = td(*l); cam.data.angle = math.radians(fov)
     s.frame_set(1 + round(t * 60))
