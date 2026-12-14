@@ -1,6 +1,6 @@
 # Organic Connections
 
-*Draft, 14 December 2026. Image locations are marked with* `[IMAGE: …]`.
+*Draft, 14 December 2026. The 3D views are mockups from a model of the venue with the live network projected in it. Images still to be made are marked with* `[IMAGE: …]`.
 
 ---
 
@@ -19,7 +19,7 @@ The installation is designed to feel **calm**: slow, quiet and organic, with whi
 
 This document describes the installation, where it goes, what it needs, and how to set it up and run it.
 
-`[IMAGE: hero view of the installation in Hall 4, the network lit up between the keystones]`
+![Two people each holding a keystone: the threads between their stones connect](img/mockups/hero.jpg)
 
 ---
 
@@ -27,7 +27,7 @@ This document describes the installation, where it goes, what it needs, and how 
 
 ### 2.1 The building
 
-`[IMAGE: map of the expo building, with Hall 4, the corridor and Hall 5 highlighted, and the main entrance marked]`
+![The building: the installation in Hall 4, the LED branches in the corridor, the raised canvas in Hall 5](img/diagrams/site_map.svg)
 
 The installation is spread over three connected spaces, which visitors pass through in turn:
 
@@ -43,7 +43,7 @@ The network is not a video. It is generated live, and it grows, connects and fad
 
 The installation is built to work at **any size**. It is a minimum area that works on its own, plus a set of rules for extending it. Any layout that keeps the rules gives visitors the same experience, so the same installation can adapt to different halls and budgets.
 
-`[IMAGE: the network seen from above: idle on one side, interacted on the other]`
+![The network from above: idle (left) and two stones held (right)](img/mockups/visual_idle_vs_interacted.jpg)
 
 ### 2.3 The area
 
@@ -55,7 +55,7 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | **Interaction zone** | the floor directly in front of the main canvas. Overhead depth or IR cameras track visitors, and a soft light follows their feet |
 | **Main canvas** | the floor with the keystones, where the network lives and where visitors touch the stones |
 
-`[IMAGE: top view of the Hall 4 area with the three zones marked and labelled]`
+![The three zones in Hall 4](img/diagrams/hall4_zones.svg)
 
 ### 2.4 The installation
 
@@ -68,21 +68,21 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | **LED branches** | addressable LED strips in the corridor, shaped like branches |
 | **Raised canvas** | the projection surface in Hall 5 |
 
-`[IMAGE: eye-level view of Hall 4: interaction zone in front, keystones on the main canvas, hanging stones above]`
+![Hall 4: the interaction zone in front, the keystones on the main canvas, the hanging stones above](img/mockups/hall4_zone_edge.jpg)
 
-`[IMAGE: the corridor with the LED branches, looking from the main entrance toward one of the halls]`
+![The corridor: LED branches carry a signal from the main entrance toward each hall](img/mockups/corridor_to_hall4.jpg)
 
-`[IMAGE: Hall 5 with the network on the raised canvas]`
+![Hall 5: the network on the raised canvas](img/mockups/hall5_screen.jpg)
 
 ---
 
 ## 3. Hall 4: the main installation
 
-`[IMAGE: mockup, Hall 4 seen from the visitors' side: interaction zone in front, main canvas with the keystones, hanging stones above]`
+![Hall 4 from the visitors' side](img/mockups/hall4_overview.jpg)
 
-`[IMAGE: mockup, Hall 4 seen from the side of the interaction zone]`
+![Hall 4 from the side of the interaction zone](img/mockups/hall4_zone_side.jpg)
 
-`[IMAGE: mockup, Hall 4 seen from behind the main canvas]`
+![Hall 4 from behind the main canvas](img/mockups/hall4_behind.jpg)
 
 Hall 4 holds the heart of the installation. It is where visitors touch the stones, where the network is projected and where it reacts to them.
 
@@ -98,11 +98,11 @@ Hall 4 holds the heart of the installation. It is where visitors touch the stone
 | **Tracking cameras** | overhead depth or IR cameras on the same rig, above the interaction zone | see where visitors stand, so the light can follow them |
 | **Computer** | one show computer for Hall 4 | generates the network live and reacts to touch and tracking |
 
-`[IMAGE: exploded or annotated view of Hall 4 with each element labelled]`
+![The elements of the installation in Hall 4](img/diagrams/hall4_annotated.svg)
 
 ### 3.2 The three zones
 
-`[IMAGE: top view of Hall 4 with the awareness zone, interaction zone and main canvas marked and labelled]`
+![Awareness zone, interaction zone and main canvas, with the visitor flow](img/diagrams/hall4_zones.svg)
 
 Visitors move through three zones, each one asking a little more of them:
 
@@ -112,11 +112,11 @@ Visitors move through three zones, each one asking a little more of them:
 
 **Main canvas.** The floor with the keystones. This is where the network lives: it hangs between the stones, grows, connects and fades. Visitors touch the stones here.
 
-`[IMAGE: mockup, a visitor in the interaction zone with the light at their feet]`
+![Visitors in the interaction zone: the threads light up around their feet](img/mockups/zone_visitors.jpg)
 
 ### 3.3 The stones
 
-`[IMAGE: mockup, close-up of the keystones on the main canvas with the network growing from them]`
+![The keystones on the main canvas, with the network growing from them](img/mockups/hall4_stones.jpg)
 
 #### Material
 
@@ -146,7 +146,7 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 - The keystones are placed in a **zigzag pattern**, never in a straight row.
 - Within these rules, the exact positions can adapt to the venue: the network is grown around wherever the stones really stand.
 
-`[IMAGE: top view of the main canvas with the keystones in a zigzag pattern, spacing dimensions and the 160 cm open corridor]`
+![Placement on one 7 × 4 m area: zigzag, 160 cm between stones, 30 cm from the edge, the 160 cm open corridor](img/diagrams/keystone_placement.svg)
 
 #### Accessibility
 
@@ -155,7 +155,7 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 - **Clear paths:** a 30 cm interaction area around each stone, so someone touching a stone doesn't block others passing by.
 - **Open corridor:** the 160 cm corridor through the middle keeps a free route through the whole installation.
 
-`[IMAGE: keystone with its 30 cm interaction area and the 160 cm passage between two stones, with a wheelchair turning circle]`
+![Accessibility: the 30 cm interaction area, room for a wheelchair to turn, the touch surface at 100 cm](img/diagrams/keystone_accessibility.svg)
 
 #### Dimensions and shape
 
@@ -167,7 +167,7 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 | **Touch area** | a conductive surface on top of the stone |
 | **Inside** | the aluminium frame, the touch board and its network connection, reachable for service |
 
-`[IMAGE: keystone drawing: front view and top view with dimensions]`
+![Keystone dimensions](img/diagrams/keystone_dimensions.svg)
 
 #### Interaction
 
@@ -178,17 +178,17 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 | **Stands or leans next to a stone without touching it** | nothing: the stone only reacts to a hand on its conductive top |
 | **Lets go** | the network slowly releases and returns to rest |
 
-`[IMAGE: mockup, one stone touched]`
+![One stone touched](img/mockups/visual_touch_one.jpg)
 
-`[IMAGE: mockup, two people each holding a stone, the stones connected]`
+![Two stones held at the same time: connected](img/mockups/visual_touch_two.jpg)
 
 ### 3.4 Tech
 
-`[IMAGE: side section of Hall 4: the rig at 5 m with projectors and tracking cameras above the main canvas and the interaction zone, keystones on the floor, the show computer and network switch]`
+![Side section of Hall 4: projectors and cameras on the rig at about 5 m](img/diagrams/hall4_rig_section.svg)
 
 Everything in Hall 4 runs from **one show computer**. It generates the network live, receives the touches from the keystones and the positions of the visitors from the cameras, and sends the image to the projectors.
 
-`[IMAGE: system diagram: keystones → network switch → show computer ← tracking cameras; show computer → projectors]`
+![How the parts in Hall 4 connect](img/diagrams/hall4_system.svg)
 
 #### Projection
 
@@ -223,7 +223,7 @@ The board sorts real touches from everything else by itself:
 
 #### ESP32 and network connection
 
-`[IMAGE: keystone schematic: ESP32-S3 board, conductive top surface, Ethernet module and PoE splitter]`
+![Inside a keystone: the ESP32-S3 board, the touch surface, the Ethernet module and the PoE splitter](img/keystone-schematic.svg)
 
 **Why not USB.** In the proof of concept, each board was connected to the computer with a **USB cable**. That works on a desk, but a USB cable only reaches about **4 m**. In the hall, the distance from a stone to the show computer is much longer.
 
@@ -249,7 +249,7 @@ The installation is not one fixed size. It is designed as a **minimum area** tha
 
 #### The minimum area
 
-`[IMAGE: top view of the minimum area: one main canvas area with four keystones, its interaction zone in front, visitor flow arrow]`
+![The minimum area](img/diagrams/scaling_minimum.svg)
 
 | | Minimum |
 |---|---|
@@ -267,9 +267,9 @@ New areas are added next to the minimum area. Each new area brings at least **4 
 | **In width** (perpendicular to the visitor flow, along the front of the installation) | 4 keystones, 1 projector, **and an additional interaction zone** in front of it | the new area faces the visitors directly, so it needs its own interaction zone to welcome and track them |
 | **In depth** (along the visitor flow, further back from the visitors) | 4 keystones and 1 projector; **the current interaction zone stays** | visitors still enter through the same front edge, so the existing interaction zone serves the whole installation |
 
-`[IMAGE: top view, extended in width: two main canvas areas side by side, each with its own interaction zone in front]`
+![Extended in width](img/diagrams/scaling_width.svg)
 
-`[IMAGE: top view, extended in depth: two main canvas areas one behind the other, sharing one interaction zone in front]`
+![Extended in depth](img/diagrams/scaling_depth.svg)
 
 #### Budget
 
@@ -283,9 +283,9 @@ New areas are added next to the minimum area. Each new area brings at least **4 
 
 ## 4. Corridor
 
-`[IMAGE: mockup, the corridor seen from Hall 4, with the LED branches along the walls]`
+![The corridor seen from Hall 4](img/mockups/corridor_from_hall4.jpg)
 
-`[IMAGE: mockup, in front of the main entrance, where the branches start, looking toward Hall 5]`
+![In front of the main entrance, looking toward Hall 5](img/mockups/corridor_to_hall5.jpg)
 
 The corridor links the two halls. Here the network leaves the floor and becomes **light branches** along the corridor, guiding visitors from the main entrance toward each hall.
 
@@ -295,7 +295,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 - They start **in the middle, in front of the main entrance**, and grow outward in two directions: one branch toward **Hall 4**, one toward **Hall 5**.
 - Like the network in Hall 4, they are **white light**, organic in shape, and calm.
 
-`[IMAGE: elevation of the corridor wall with the branch shape, the starting point at the main entrance and the two directions]`
+![A branch on the corridor wall, starting at the main entrance and growing toward Hall 4](img/mockups/corridor_to_hall4.jpg)
 
 ### 4.2 What visitors see
 
@@ -303,7 +303,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 - **A signal toward each hall.** Every few seconds, a pulse of light leaves the main entrance and travels out along both branches, one toward Hall 4 and one toward Hall 5. It invites visitors arriving at the entrance to follow it into the halls.
 - **Calm rhythm.** The pulses are slow and spaced out, in the same quiet mood as the installation.
 
-`[IMAGE: sequence of three frames: the pulse leaving the entrance, halfway, arriving at the hall]`
+![A pulse of light travelling along a branch (three moments, top to bottom)](img/mockups/corridor_pulse_sequence.jpg)
 
 ### 4.3 Tech
 
@@ -313,15 +313,15 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 | **Driver** | an **Art-Net** node: it receives the light pattern over the network and drives the strips |
 | **Control** | the pattern is generated live by a show computer and sent to the Art-Net node over the installation's closed network |
 
-`[IMAGE: system diagram: show computer → network switch → Art-Net node → LED branches]`
+![How the corridor LEDs are driven](img/diagrams/corridor_system.svg)
 
 ---
 
 ## 5. Hall 5
 
-`[IMAGE: mockup, Hall 5 seen from the entrance, with the network on the raised canvas]`
+![Hall 5 seen from the entrance](img/mockups/hall5_entrance.jpg)
 
-`[IMAGE: mockup, closer view of the raised canvas framed by plants]`
+![The raised canvas, framed by plants](img/mockups/hall5_screen.jpg)
 
 Hall 5 carries an **echo of the network**. Visitors who followed the signal through the corridor find the same calm network again, this time standing up in front of them.
 
@@ -330,6 +330,8 @@ Hall 5 carries an **echo of the network**. Visitors who followed the signal thro
 - The network is projected on a **raised canvas**: a vertical screen, so it can be seen from across the hall.
 - It shows **the same network as Hall 4**: the same threads, the same slow breathing, in white on black.
 - There is nothing to touch here. Hall 5 is a place to look and pause, and a reminder of the installation in Hall 4.
+
+> **In the proof of concept,** Hall 5 plays a pre-recorded video of the main canvas during a Dummy Run (simulated visitors touching the stones). It runs on its own and is **not connected to Hall 4**: it does not react to what happens there. A live link between the halls can be added later.
 
 `[IMAGE: front view of the raised canvas with its dimensions]`
 
@@ -347,9 +349,9 @@ Hall 5 carries an **echo of the network**. Visitors who followed the signal thro
 
 ## 6. Final visual
 
-`[IMAGE: mockup, the whole installation in Hall 4: main canvas with the keystones and the interaction zone in front]`
+![The installation in Hall 4](img/mockups/hall4_overview.jpg)
 
-`[IMAGE: the network seen from above, as the projector draws it: main canvas with the four keystones, interaction zone in front]`
+![From above, as the projectors draw it: the main canvas (top) and the interaction zone (bottom)](img/mockups/visual_canvas_zone_top.jpg)
 
 The network looks like **mycelium**: fine white threads on a black floor. It **hangs** between the keystones: the threads gather into soft bands from stone to stone and droop between them, with fine side branches reaching out to the edges of the canvas. Each keystone has its own soft colour, which only shows when it is touched.
 
@@ -357,15 +359,15 @@ The network is **generated live**, never played back. It changes all the time, b
 
 ### 6.1 Idle
 
-`[IMAGE: mockup, idle: nobody there, the network breathing in the dark]`
+![Idle](img/mockups/visual_idle.jpg)
 
 When nobody is there, the network **breathes**. Soft lights drift slowly through it, reveal parts of it and let them fall back into the dark. Strands slowly grow out from the stones and draw back again. The network never looks the same twice, but it never goes blank and never turns busy.
 
 ### 6.2 Interacted
 
-`[IMAGE: mockup, one stone touched: its threads lit in its colour, a ripple running through the network]`
+![One stone touched (seen from above)](img/mockups/top_20_v10_touch_ripple_K1.jpg)
 
-`[IMAGE: mockup, two people each holding a stone: the threads between the two stones connected and lit]`
+![Two stones held: connected (seen from above)](img/mockups/top_21_v10_two_stones_K1_K4.jpg)
 
 | Moment | What the network does |
 |---|---|
@@ -374,11 +376,11 @@ When nobody is there, the network **breathes**. Soft lights drift slowly through
 | **More people, more stones** | every pair of held stones connects, so the network grows with the number of people working together |
 | **Released** | the threads slowly draw back and the network returns to idle |
 
-`[IMAGE: sequence from above: one stone touched, a second stone held, the two connected, released]`
+![From left to right: one stone touched, two stones connected, released and back to idle](img/mockups/visual_sequence_top.jpg)
 
 ### 6.3 Tracking area
 
-`[IMAGE: mockup, visitors in the interaction zone with a soft light at their feet]`
+![Visitors in the interaction zone](img/mockups/visual_tracking.jpg)
 
 In the interaction zone, the network continues from the main canvas across the shared edge, so the zone and the canvas read as one floor. When a visitor steps in:
 
@@ -387,13 +389,15 @@ In the interaction zone, the network continues from the main canvas across the s
 - the light draws them toward the keystones;
 - when they leave the zone, the light fades and the network settles back.
 
-`[IMAGE: top view of the interaction zone with several visitors and their lights]`
+![From above: visitors in the interaction zone (bottom) light up the threads around them](img/mockups/visual_zone_top_visitors.jpg)
 
 ---
 
 ## 7. Setup, calibration, troubleshooting
 
 This part starts once the keystones, projectors, cameras and network are in place. It covers the installation in Hall 4.
+
+> **About the proof of concept.** The TouchDesigner project is built as a proof of concept. It runs the full experience for **one main canvas area and its interaction zone** in Hall 4, but it does not contain the full installation yet: additional areas (Section 3.5) and the corridor LEDs (Section 4) are not in it. The system is built so these can be added as features on top of what exists. Hall 5 plays a pre-recorded video of the main canvas during a Dummy Run and is not connected to Hall 4 (Section 5).
 
 ### 7.1 What you need
 
@@ -479,7 +483,7 @@ Each keystone calibrates itself, so normally there is nothing to set:
 
 **Page: Main canvas v10 → Place Keystones (opens editor).**
 
-`[IMAGE: the keystone editor: a to-scale top view of the main canvas with the stones to drag]`
+![The keystone editor](img/mockups/keystone_editor.jpg)
 
 1. A to-scale top view of the main canvas opens. The top is the back of the canvas; the bottom is the side facing the interaction zone and the visitors.
 2. **Drag each stone** to where it really stands. Measure from a corner of the projected canvas, or use the alignment grid as a reference.

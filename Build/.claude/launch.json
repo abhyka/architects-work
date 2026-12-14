@@ -52,6 +52,18 @@
     "8770"
    ],
    "port": 8770
+  },
+  {
+   "name": "client-docs",
+   "runtimeExecutable": "python3",
+   "runtimeArgs": [
+    "-m",
+    "http.server",
+    "8772",
+    "--directory",
+    "docs/client"
+   ],
+   "port": 8772
   }
  ]
 }
