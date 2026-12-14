@@ -295,7 +295,8 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 
 - **LED lights in the shape of branches** run along the corridor.
 - They start **in the middle, in front of the main entrance**, and grow outward in two directions: one branch toward **Hall 4**, one toward **Hall 5**.
-- Like the network in Hall 4, they are **white light**, organic in shape, and calm.
+- They are **simple branches** in the same line style as the network in Hall 4: one long stem of fine threads with side branches that split and taper to single threads at their tips. The stem is fullest at the entrance and thins out toward each hall.
+- Like the network, they are **white light** and calm.
 
 ![A branch on the corridor wall, starting at the main entrance and growing toward Hall 4](img/mockups/corridor_to_hall4.jpg)
 

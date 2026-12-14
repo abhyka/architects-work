@@ -1,0 +1,62 @@
+"""Client-document mockups from the Blender venue (15 Dec 2026), rendered in Cycles.
+
+Grows the corridor branches (grow_corridor_branches.py) and builds Hall 5's three canvases
+(hall5_three_canvases.py) in memory, then renders each named shot (camera and look-at in TD coordinates).
+The .blend is not saved. Then run tools/docs/mockup_glow.sh to add the glow and copy into docs/client/img/mockups.
+
+  ENGINE=CYCLES Blender --background Blender/venue_walkthrough.blend \
+      --python Build/tools/blender/render_client_mockups.py -- <out_dir> <shot,shot,...> [samples]
+"""
+import bpy, sys, math, os
+argv = sys.argv[sys.argv.index('--') + 1:]
+OUT = argv[0]; SHOTS = argv[1].split(',') ; SAMPLES = int(argv[2]) if len(argv) > 2 else 32
+BUILD = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.argv = ['x', '--', '--seed', '7']
+exec(open(BUILD + '/tools/blender/grow_corridor_branches.py').read(), {'__name__': 'grow'})
+td = lambda x, y, z: (x, -z, y)
+exec(open(BUILD + '/tools/blender/hall5_three_canvases.py').read(), {'__name__': 'hall5'})
+T = 40.0
+S = {  # name: (cam TD xyz, look TD xyz, time s, hfov)
+ 'hall4_zone_edge': ((1.5, 1.7, 2.3), (-7.0, 0.6, 2.3), T, 65),
+ 'hall4_zone_side': ((-2.5, 1.6, -2.2), (-7.5, 0.4, 3.2), T, 65),
+ 'hall4_stones': ((-4.6, 1.3, 5.2), (-8.2, 0.5, 2.6), T, 65),
+ 'hall4_hanging': ((-4.6, 1.6, 2.3), (-8.0, 4.2, 2.3), T, 65),
+ 'hall4_behind': ((-11.6, 2.2, 2.3), (-3.0, 0.2, 2.3), T, 65),
+ 'hall4_overview': ((3.0, 4.2, 2.3), (-7.0, 0.0, 2.3), T, 65),
+ 'corridor_from_hall4': ((24.0, 1.7, 2.8), (44.0, 2.0, 0.6), 2.2, 65),
+ 'corridor_to_hall4': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 2.2, 65),
+ 'corridor_to_hall5': ((42.9, 1.7, 4.6), (56.0, 2.0, 0.2), 2.2, 65),
+ 'hall5_entrance': ((64.5, 1.7, 4.6), (73.27, 2.6, 2.54), T, 75),
+ 'hall5_screen': ((67.0, 1.7, 2.54), (73.27, 2.9, 2.54), T, 82),
+ 'hall5_overview': ((70.5, 2.0, 11.5), (66.5, 3.4, 2.54), T, 90),
+ 'pulse_1': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 0.86, 65),
+ 'pulse_2': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 1.91, 65),
+ 'pulse_3': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 2.99, 65),
+}
+s = bpy.context.scene
+cam = bpy.data.objects['cam-walkthrough']; tgt = bpy.data.objects['walk-target']
+for o in (cam, tgt): o.animation_data_clear()
+s.camera = cam; cam.data.sensor_fit = 'HORIZONTAL'
+ENGINE = os.environ.get('ENGINE', 'EEVEE')
+s.render.use_compositing = False
+if ENGINE == 'CYCLES':
+    s.render.engine = 'CYCLES'; s.cycles.device = 'GPU'
+    prefs = bpy.context.preferences.addons['cycles'].preferences
+    prefs.compute_device_type = 'METAL'; prefs.get_devices()
+    for d in prefs.devices: d.use = True
+    s.cycles.samples = SAMPLES; s.cycles.use_denoising = True; s.cycles.use_adaptive_sampling = True
+    s.cycles.max_bounces = 6; s.cycles.volume_bounces = 0
+else:
+    s.eevee.taa_render_samples = SAMPLES
+s.render.image_settings.file_format = 'JPEG'; s.render.image_settings.quality = 92
+# brighter idle glow for stills (TD adds bloom; the walkthrough base was 0.013 x 15)
+cr = bpy.data.materials['LED_Strip_White_Pulse'].node_tree.nodes['Color Ramp'].color_ramp
+for e in cr.elements:
+    if e.color[0] < 0.05: e.color = (0.06, 0.06, 0.06, 1)
+for n in SHOTS:
+    c, l, t, fov = S[n]
+    cam.location = td(*c); tgt.location = td(*l); cam.data.angle = math.radians(fov)
+    s.frame_set(1 + round(t * 60))
+    s.render.filepath = os.path.join(OUT, n + '.jpg')
+    import time; t0=time.time(); bpy.ops.render.render(write_still=True); print('TIME', n, round(time.time()-t0,1))
+    print('SHOT', n)
