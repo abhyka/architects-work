@@ -17,6 +17,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 		self.send_header('Cache-Control', 'no-cache')
 		super().end_headers()
 
+	def translate_path(self, path):
+		# /study/... = the web studies in reference/ (the viewer embeds mycelium-3d.html)
+		if path.startswith('/study/'):
+			ref = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'reference')
+			return os.path.join(ref, os.path.normpath(path.split('?', 1)[0][len('/study/'):]).lstrip('./'))
+		return super().translate_path(path)
+
 	def send_head(self):
 		rng = self.headers.get('Range')
 		path = self.translate_path(self.path)

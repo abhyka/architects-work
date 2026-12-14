@@ -6,7 +6,9 @@
 <!--
   Three.js viewer of the Kortrijk Xpo venue (14 Dec 2026).
   Assets (git-ignored) come from tools/blender/bake_venue_web.py: assets/venue.glb (Draco),
-  assets/lm_XX.exr (baked light, light only), the projection videos.
+  assets/lm_XX.exr (baked light, light only).
+  Projections: the live web study reference/mycelium-3d.html (?embed, in a hidden iframe; click the keystones
+  to touch them), or the TD videos with #video.
   Serve with: python3 viewer/serve.py   ->  http://localhost:8770
   Coordinates: glTF Y up = the TouchDesigner venue coordinates (metres).
 -->
@@ -20,6 +22,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 
 #ui input[type=range] { width: 120px; }
 #ui .hint { margin-top: 8px; color: #888; }
 #status { position: fixed; right: 10px; bottom: 10px; color: #888; }
+/* the live study renders behind the venue canvas (on screen, so the browser does not throttle it) */
+#study { position: fixed; left: 0; top: 0; width: 840px; height: 1120px; border: 0; z-index: -1; pointer-events: none; }
 </style>
 <script type="importmap">
 {"imports": {"three": "https://unpkg.com/three@0.170.0/build/three.module.js",
@@ -33,7 +37,8 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 
   <label>Exposure <input id="exposure" type="range" min="0.2" max="3" step="0.05" value="1"></label>
   <label>Bloom <input id="bloom" type="range" min="0" max="2" step="0.05" value="0.6"></label>
   <label>Baked light <input id="lmgain" type="range" min="0" max="3" step="0.05" value="1"></label>
-  <label>Videos <button id="play">pause</button></label>
+  <label id="playRow">Videos <button id="play">pause</button></label>
+  <div class="hint" id="liveHint">Click a keystone (or hold 1 2 3 4) to touch it · click the zone floor: a visitor walks there</div>
   <div class="hint">Drag: orbit · right-drag / arrows: pan · wheel: zoom to cursor · W A S D: walk · Q / E: down / up · Shift: faster</div>
 </div>
 <div id="status">loading…</div>
@@ -112,7 +117,10 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-// ------------------------------------------------------------------ videos
+// ------------------------------------------------------------------ projections: live study (default) or TD videos (#video)
+const LIVE = location.hash !== '#video';
+const STUDY = { CW: 4, CD: 2.5, ZD: 3 };       // reference/mycelium-3d.html: canvas 4 x 2.5 m, zone 3 m deep
+document.getElementById(LIVE ? 'playRow' : 'liveHint').style.display = 'none';
 const videos = [];
 function videoTexture(file) {
   const v = document.createElement('video');
@@ -125,8 +133,16 @@ function videoTexture(file) {
   t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return t;
 }
-const canvasVideo = videoTexture('v10_canvas_7x4.mp4');
-const zoneVideo = videoTexture('v10_zone_7x5.mp4');
+let canvasTex, zoneTex;
+if (LIVE) {                                             // one image (canvas + zone from above), two crops of it
+  canvasTex = new THREE.Texture();
+  canvasTex.colorSpace = THREE.SRGBColorSpace; canvasTex.flipY = false; canvasTex.generateMipmaps = false;
+  canvasTex.minFilter = THREE.LinearFilter; canvasTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  zoneTex = canvasTex.clone();                          // shares the image (uploaded once a frame), own crop
+} else {
+  canvasTex = videoTexture('v10_canvas_7x4.mp4');
+  zoneTex = videoTexture('v10_zone_7x5.mp4');
+}
 
 // ------------------------------------------------------------------ corridor LED wave (TD: venue/table_led_pulse)
 const ledUniforms = { uTime: { value: 0 } };
@@ -214,7 +230,7 @@ gltf.scene.traverse(o => {
     const isZone = /zone/.test(o.name) || /zone/.test(o.parent?.name || '');
     // as in Blender: a very dark lit surface (spot pools from the bake) + the video as emission
     const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(PROJ_ALBEDO, PROJ_ALBEDO, PROJ_ALBEDO), roughness: 1, metalness: 0,
-      emissive: 0xffffff, emissiveMap: isZone ? zoneVideo : canvasVideo, emissiveIntensity: 1,
+      emissive: 0xffffff, emissiveMap: isZone ? zoneTex : canvasTex, emissiveIntensity: 1,
       side: THREE.DoubleSide });   // the Hall 5 screen plane faces away from the visitor; Blender draws both sides
     if (lightmaps[info.lm]) { m.lightMap = lightmaps[info.lm]; m.lightMapIntensity = Math.PI; lmMaterials.push(m); }
     o.material = m;
@@ -228,7 +244,76 @@ gltf.scene.traverse(o => {
 });
 scene.add(gltf.scene);
 console.log('venue meshes', stats, 'lightmaps', [...lmNames]);
-window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom };
+// ------------------------------------------------------------------ live study + keystone touch
+// floor point (x, z) -> the surface's (u, v) (v from the image top = the back of the canvas), from three corners
+function uvMap(mesh) {
+  const p = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv, P = [], T = [];
+  for (let i = 0; i < 3; i++) { P.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld)); T.push([uv.getX(i), uv.getY(i)]); }
+  const ax = P[1].x - P[0].x, az = P[1].z - P[0].z, bx = P[2].x - P[0].x, bz = P[2].z - P[0].z, det = ax * bz - az * bx;
+  return (x, z) => { const dx = x - P[0].x, dz = z - P[0].z, s = (dx * bz - dz * bx) / det, t = (ax * dz - az * dx) / det;
+    return [T[0][0] + s * (T[1][0] - T[0][0]) + t * (T[2][0] - T[0][0]), T[0][1] + s * (T[1][1] - T[0][1]) + t * (T[2][1] - T[0][1])]; };
+}
+const byName = n => { let m = null; gltf.scene.traverse(o => { if (o.isMesh && o.name === n) m = o; }); return m; };
+const stones = [];                                      // per keystone: its meshes, its lid (glows while held)
+gltf.scene.traverse(o => {
+  const m = o.isMesh && /^keystone-0(\d)-(.*)$/.exec(o.name); if (!m) return;
+  const k = +m[1] - 1; (stones[k] ||= { meshes: [], lid: null }).meshes.push(o); o.userData.stone = k;
+  if (m[2] === 'sensor-lid') { o.material = o.material.clone(); o.userData.base = o.material.color.clone(); stones[k].lid = o; }
+});
+let study = null;                                       // the study's window.__v10 once loaded
+if (LIVE) {
+  const canvasMesh = byName('projection-canvas'), zoneMesh = byName('projection-zone');
+  const toCanvas = uvMap(canvasMesh), toZone = uvMap(zoneMesh);
+  // keystone floor positions in the study's canvas (m from its left / back edge), from the venue model
+  const ks = stones.map(st => { const b = new THREE.Box3(); st.meshes.forEach(m => b.expandByObject(m)); const c = b.getCenter(new THREE.Vector3());
+    const [u, v] = toCanvas(c.x, c.z); return [(u * STUDY.CW).toFixed(3), (v * STUDY.CD).toFixed(3)].join(','); });
+  const frame = document.createElement('iframe');
+  frame.id = 'study'; frame.src = '/study/mycelium-3d.html?embed&ks=' + ks.join(';');
+  document.body.appendChild(frame);
+  const wait = setInterval(() => {
+    const w = frame.contentWindow, c = frame.contentDocument && frame.contentDocument.querySelector('canvas');
+    if (!w || !w.__v10 || !c || !w.__v10.info) return;
+    clearInterval(wait); study = w.__v10;
+    // crops: the study's view covers floor x in [-hw, hw], z in [zc - hh, zc + hh] (image top = -z)
+    const V = study.view, X = x => (x + V.hw) / (2 * V.hw), Y = z => (z - (V.zc - V.hh)) / (2 * V.hh);
+    canvasTex.image = c; zoneTex.image = c;
+    canvasTex.offset.set(X(-STUDY.CW / 2), Y(-STUDY.CD / 2)); canvasTex.repeat.set(STUDY.CW / (2 * V.hw), STUDY.CD / (2 * V.hh));
+    zoneTex.offset.set(X(-STUDY.CW / 2), Y(STUDY.CD / 2)); zoneTex.repeat.set(STUDY.CW / (2 * V.hw), STUDY.ZD / (2 * V.hh));
+    console.log('study live', { ks, view: V, CW: study.CW, CD: study.CD });
+  }, 200);
+  // touch: press a keystone (pointer or keys 1-4); click the zone floor: your visitor walks there
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), stoneMeshes = stones.flatMap(s => s.meshes);
+  let held = -1, downAt = null;
+  const pick = (e, list) => { ndc.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera);
+    return ray.intersectObjects(list, false)[0]; };
+  renderer.domElement.addEventListener('pointerdown', e => {
+    downAt = [e.clientX, e.clientY];
+    if (!study || e.button !== 0) return;
+    const hit = pick(e, stoneMeshes);
+    if (hit) { held = hit.object.userData.stone; study.press(held); controls.enabled = false; }
+  }, true);
+  addEventListener('pointerup', e => {
+    if (held >= 0) { study.release(held); held = -1; controls.enabled = true; return; }
+    if (!study || !downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;
+    const hit = pick(e, [zoneMesh]); if (!hit) return;
+    const [u, v] = toZone(hit.point.x, hit.point.z), w = study.Z.W[3];
+    const x = -STUDY.CW / 2 + u * STUDY.CW, z = STUDY.CD / 2 + v * STUDY.ZD;
+    if (!w.on) { w.x = x; w.z = STUDY.CD / 2 + STUDY.ZD + .55; } w.on = true; w.tx = x; w.tz = z;
+  });
+  renderer.domElement.addEventListener('pointermove', e => {
+    if (study && e.buttons === 0) renderer.domElement.style.cursor = pick(e, stoneMeshes) ? 'pointer' : '';
+  });
+  const KEYK = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 };
+  addEventListener('keydown', e => { if (study && e.code in KEYK && !e.repeat) study.press(KEYK[e.code]); });
+  addEventListener('keyup', e => { if (study && e.code in KEYK) study.release(KEYK[e.code]); });
+}
+function liveFrame() {
+  if (!study) return;
+  canvasTex.needsUpdate = true;                         // the study's latest frame (one upload, both crops)
+  stones.forEach((st, k) => { if (st.lid) st.lid.material.color.copy(st.lid.userData.base).multiplyScalar(1 + 6 * study.S.hold[k] + 4 * study.S.flash[k]); });
+}
+
+window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom, get study() { return study; } };
 
 // ------------------------------------------------------------------ UI
 const viewsEl = document.getElementById('views');
@@ -245,12 +330,12 @@ document.getElementById('lmgain').oninput = e => {
   }
 };
 const playBtn = document.getElementById('play');
-playBtn.onclick = () => {
+if (!LIVE) playBtn.onclick = () => {
   const paused = videos[0].paused;
   for (const v of videos) paused ? v.play() : v.pause();
   playBtn.textContent = paused ? 'pause' : 'play';
 };
-addEventListener('pointerdown', () => { for (const v of videos) if (v.paused && playBtn.textContent === 'pause') v.play().catch(() => {}); }, { once: true });
+if (!LIVE) addEventListener('pointerdown', () => { for (const v of videos) if (v.paused && playBtn.textContent === 'pause') v.play().catch(() => {}); }, { once: true });
 
 // WASD walking on the floor plane, Q/E up/down
 const keys = new Set();
@@ -281,6 +366,7 @@ renderer.setAnimationLoop(() => {
   ledUniforms.uTime.value += dt;
   walk(dt);
   controls.update();
+  liveFrame();
   composer.render();
   frames++;
   const now = performance.now();

@@ -1158,3 +1158,12 @@
   - **Speed:** at Retina size (2048 × 1536) the GPU frame was about 25 ms. Almost all of that was 4× MSAA on the post-processing buffers: without it, 8 ms with bloom and 4 ms without. MSAA is now off when the pixel ratio is 2 or more, and bloom runs at half resolution.
   - The Hall 5 video plane faces away from the visitor. Three.js only drew its back, so it was invisible; video surfaces are now double-sided, the same as Blender.
   - **What it can't do:** no reflections (polished floors are matte) and no light from the moving LED wave onto the walls.
+- **Venue viewer: the live web study instead of the videos (14 Dec 2026, Halim: "instead of video, can we use our web study so when we click one of the keystones, it reacts?").**
+  - **How it works.** The viewer loads `reference/mycelium-3d.html?embed` in a frame behind its own image. The server maps `/study/` to `reference/`. The study renders the canvas and the zone from straight above. Each frame, its image goes onto the projection surfaces as their glow, cropped once for the canvas (the Hall 5 screen uses the canvas crop, as before) and once for the zone. `#video` brings back the TD videos.
+  - **Embed mode in the study.** Without parameters the study behaves as before.
+    - `?embed`: zone view, no drift, no panel or overlays, no outline.
+    - A nearly orthographic camera (3° field of view instead of 30°). The network hangs about 1 m above the floor, and with 30° a perspective camera drew it about 10 % off from its stones.
+    - `?ks=x,y;…`: keystone floor positions. The viewer works them out from where `keystone-01..04` stand on `projection-canvas` in the venue model, so the network grows from under the 3D stones. The placement is still provisional until the blueprint.
+    - `__v10.view` gives the floor area the image covers, which the viewer uses for the crops.
+  - **Interaction.** Hold the mouse on a keystone, or hold keys 1–4, to press it; two stones held grow their connection. The stone's lid glows while held. A click on the zone floor sends a visitor there.
+  - **Speed.** 40–50 fps on the dev Mac with the app open. The study image is 1260 × 1680; a smaller one did not help.
