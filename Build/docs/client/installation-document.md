@@ -1,6 +1,6 @@
 # Organic Connections
 
-*Draft, 14 December 2026. The 3D views are mockups from a model of the venue with the live network projected in it.*
+*Draft, 15 December 2026. The 3D views are renders of a model of the venue with the network projected in it; visitors are shown as simple figures.*
 
 ---
 
