@@ -215,53 +215,75 @@ def accessibility():
     b += line(x2 + 0.2 * s, gy + 0.62 * s, x2 + 0.5 * s, gy + 0.62 * s, sw=1, marker='tick', marker_start='tick')
     b += text(x2 + 0.35 * s, gy + 0.62 * s + 17, '30 cm', 12)
     b += text(160, 60, 'TOP VIEW', 13, MUTED, anchor='start', weight='bold')
-    # side view: stone 100 cm, person standing and wheelchair reach
-    sx, fy, hs = 760, 380, 2.6
-    b += text(sx - 120, 60, 'SIDE VIEW', 13, MUTED, anchor='start', weight='bold')
-    b += line(sx - 140, fy, sx + 260, fy, stroke=MUTED, sw=1.5)
-    b += egg(sx, fy, 40 * hs, 100 * hs)
-    b += f"<rect x='{sx - 14 * hs:.1f}' y='{fy - 100 * hs - 2:.1f}' width='{28 * hs:.1f}' height='4' fill='{ACCENT}'/>"
-    b += dim(sx - 34 * hs, fy, sx - 34 * hs, fy - 100 * hs, '100 cm', side=-1)
-    b += text(sx + 60, fy - 100 * hs - 8, 'touch surface on top', 12, ACCENT, anchor='start')
-    # wheelchair user, simple pictogram
-    wx = sx + 150
-    b += circle(wx, fy - 28, 28, fill='none', stroke=INK, sw=2)
-    b += line(wx - 10, fy - 56, wx - 10, fy - 105, sw=3) + line(wx - 10, fy - 70, wx + 22, fy - 70, sw=3)
-    b += circle(wx - 10, fy - 120, 11, fill=INK, stroke='none')
-    b += line(wx - 10, fy - 100, sx + 45, fy - 100 * hs + 4, sw=3)
-    b += text(wx, fy + 22, 'reachable seated', 12, MUTED)
-    return svg(1080, 430, b)
+    # side view, to scale (hs px per cm): stone 100 cm, wheelchair user reaching the angled top
+    sx, fy, hs = 640, 400, 2.4
+    b += text(sx - 120, 60, 'SIDE VIEW (to scale)', 13, MUTED, anchor='start', weight='bold')
+    b += line(sx - 140, fy, sx + 360, fy, stroke=MUTED, sw=1.5)
+    b += egg(sx, fy, 40 * hs, 100 * hs, drop=TILT * hs) + touch_top(sx, fy, 40 * hs, 100 * hs, TILT * hs)
+    b += dim(sx - 36 * hs, fy, sx - 36 * hs, fy - 100 * hs, '100 cm', side=-1)
+    b += text(sx - 20, fy - 100 * hs - 14, 'angled touch surface', 12, ACCENT, anchor='end')
+    # wheelchair user facing the stone (left); typical sizes: wheel Ø 60 cm, seat 50 cm, shoulder 105 cm, head 125 cm
+    cm = lambda v: v * hs
+    wx = sx + cm(95)                                   # rear wheel centre, 95 cm from the stone's axis
+    W = lambda dx, y: (wx + cm(dx), fy - cm(y))
+    def seg(a, c, sw=4):
+        return line(*W(*a), *W(*c), sw=sw)
+    b += circle(*W(0, 30), cm(30), fill='none', stroke=INK, sw=2.5)                  # rear wheel
+    b += circle(*W(-40, 7), cm(7), fill='none', stroke=INK, sw=2)                    # caster
+    b += seg((-40, 14), (-40, 50), 2) + seg((-40, 50), (8, 50), 3) + seg((8, 50), (12, 92), 3)    # frame, seat, backrest
+    b += seg((4, 54), (-38, 56)) + seg((-38, 56), (-44, 14)) + seg((-44, 14), (-56, 12))         # thigh, shin, foot
+    b += seg((4, 54), (0, 104), 5)                                                    # torso
+    b += circle(*W(-3, 124), cm(10), fill=INK, stroke='none')                         # head
+    hand = (sx + cm(14 * 0.36 * 2.0), fy - cm(100 - TILT * 0.75))
+    b += line(*W(0, 102), *W(-22, 88), sw=4) + line(*W(-22, 88), *hand, sw=4)       # arm to the top
+    b += dim(wx + cm(45), fy, wx + cm(45), fy - cm(125), 'about 125 cm', side=1, size=12)
+    b += text(wx - cm(10), fy + 22, 'wheelchair user, same scale', 12, MUTED)
+    return svg(1150, 450, b)
 
 
-def egg(cx, base, w, h, fill=STONE):
-    """Egg-like keystone outline standing on `base` (y), wider in the middle, flat top."""
+def egg(cx, base, w, h, fill=STONE, drop=0.0):
+    """Keystone outline standing on `base` (y), wider in the middle. The top slopes down by `drop` px
+    toward +x (the side the visitor stands on); `h` is the highest point."""
     bw, mw, tw = w / 2, w * 0.62, w * 0.36
     p = (f"M{cx - bw:.1f},{base:.1f} C{cx - mw * 1.05:.1f},{base - h * 0.35:.1f} {cx - mw:.1f},{base - h * 0.7:.1f} {cx - tw:.1f},{base - h:.1f} "
-         f"L{cx + tw:.1f},{base - h:.1f} C{cx + mw:.1f},{base - h * 0.7:.1f} {cx + mw * 1.05:.1f},{base - h * 0.35:.1f} {cx + bw:.1f},{base:.1f} Z")
+         f"L{cx + tw:.1f},{base - h + drop:.1f} C{cx + mw:.1f},{base - h * 0.7:.1f} {cx + mw * 1.05:.1f},{base - h * 0.35:.1f} {cx + bw:.1f},{base:.1f} Z")
     return f"<path d='{p}' fill='{fill}' stroke='{INK}' stroke-width='1.8'/>"
+
+
+def touch_top(cx, base, w, h, drop):
+    """The conductive top surface (accent line along the sloped top)."""
+    tw = w * 0.36
+    return line(cx - tw, base - h, cx + tw, base - h + drop, stroke=ACCENT, sw=6)
+
+
+TILT = 8          # cm the top drops from back to front (slightly angled toward the visitor)
 
 
 def keystone_dims():
     hs = 3.2
     fy = 400
     cx = 230
-    b = text(cx, 40, 'FRONT VIEW', 13, MUTED, weight='bold')
-    b += line(cx - 150, fy, cx + 150, fy, stroke=MUTED)
-    b += egg(cx, fy, 40 * hs, 100 * hs)
-    b += f"<rect x='{cx - 0.36 * 40 * hs:.1f}' y='{fy - 100 * hs - 3:.1f}' width='{0.72 * 40 * hs:.1f}' height='6' fill='{ACCENT}'/>"
+    b = text(cx, 40, 'SIDE VIEW', 13, MUTED, weight='bold')
+    b += line(cx - 150, fy, cx + 190, fy, stroke=MUTED)
+    b += egg(cx, fy, 40 * hs, 100 * hs, drop=TILT * hs) + touch_top(cx, fy, 40 * hs, 100 * hs, TILT * hs)
     b += dim(cx - 20 * hs, fy + 24, cx + 20 * hs, fy + 24, 'Ø 40 cm', side=1)
-    b += dim(cx + 115, fy, cx + 115, fy - 100 * hs, '100 cm', side=1)
-    b += line(cx + 20, fy - 100 * hs, cx + 70, fy - 100 * hs - 26, sw=1)
-    b += text(cx + 74, fy - 100 * hs - 28, 'conductive touch surface', 12, ACCENT, anchor='start')
-    tx = 640
+    b += dim(cx - 95, fy, cx - 95, fy - 100 * hs, '100 cm', side=-1)
+    b += line(cx + 30, fy - 100 * hs + 18, cx + 80, fy - 100 * hs - 26, sw=1)
+    b += text(cx + 84, fy - 100 * hs - 34, 'conductive touch surface,', 12, ACCENT, anchor='start')
+    b += text(cx + 84, fy - 100 * hs - 18, 'slightly angled toward the visitor', 12, ACCENT, anchor='start')
+    b += line(cx + 175, fy - 40, cx + 110, fy - 40, stroke=ACCENT, sw=2.5, marker='arrA')
+    b += text(cx + 150, fy - 52, 'visitor', 12, ACCENT)
+    tx = 660
     b += text(tx, 40, 'TOP VIEW', 13, MUTED, weight='bold')
     b += circle(tx, 230, 0.62 * 40 * hs, fill=STONE)
     b += circle(tx, 230, 20 * hs, fill='none', stroke='#8a8a90', sw=1, dash='4 4')
-    b += circle(tx, 230, 0.36 * 40 * hs, fill=ACCENT, stroke='none')
+    b += f"<ellipse cx='{tx}' cy='230' rx='{0.36 * 40 * hs:.1f}' ry='{0.36 * 40 * hs * 0.97:.1f}' fill='{ACCENT}'/>"
     b += text(tx, 235, 'touch', 13, '#ffffff', weight='bold')
+    b += line(tx + 0.62 * 40 * hs + 70, 230, tx + 0.62 * 40 * hs + 12, 230, stroke=ACCENT, sw=2.5, marker='arrA')
+    b += text(tx + 0.62 * 40 * hs + 35, 218, 'visitor', 12, ACCENT)
     b += text(tx, 230 + 0.62 * 40 * hs + 26, 'dashed: Ø 40 cm base', 12, MUTED)
     b += text(tx, 230 + 0.62 * 40 * hs + 44, 'wider in the middle', 12, MUTED)
-    return svg(860, 450, b)
+    return svg(900, 450, b)
 
 
 # ---------------------------------------------------------------------------------------------- tech
@@ -361,8 +383,54 @@ def area_plan(areas, zones_, title, cols=1, rows=1):
     return svg(int(W), int(fy + 70), b)
 
 
+# ---------------------------------------------------------------------------------------------- Hall 5
+def hall5_front():
+    s = 80.0
+    ox, fy = 90, 520
+    cw, ch, el = 7, 4, 1
+    b = text(ox + cw * s / 2, 36, 'FRONT VIEW', 13, MUTED, weight='bold')
+    b += line(ox - 50, fy, ox + cw * s + 120, fy, stroke=MUTED, sw=2)
+    b += rect(ox, fy - el * s, cw * s, el * s, fill='#e5e5ea', stroke=INK, sw=1.5)
+    b += text(ox + cw * s / 2, fy - el * s / 2 + 5, 'elevation', 13, MUTED)
+    gap = 0.12
+    pw = (cw - 2 * gap) / 3
+    for i in range(3):
+        x = ox + i * (pw + gap) * s
+        b += rect(x, fy - (el + ch) * s, pw * s, ch * s, fill=CANVAS, stroke='none')
+        b += text(x + pw * s / 2, fy - (el + ch / 2) * s + 5, f'canvas {i + 1}', 14, '#ffffff', weight='bold')
+    b += dim(ox, fy - (el + ch) * s - 20, ox + cw * s, fy - (el + ch) * s - 20, '7 m (three canvases)', side=-1)
+    b += dim(ox + cw * s + 24, fy - el * s, ox + cw * s + 24, fy - (el + ch) * s, '4 m', side=1)
+    b += dim(ox + cw * s + 24, fy, ox + cw * s + 24, fy - el * s, '1 m', side=1)
+    b += dim(ox + cw * s + 84, fy, ox + cw * s + 84, fy - (el + ch) * s, '5 m', side=1)
+    return svg(int(ox + cw * s + 150), fy + 40, b)
+
+
+def hall5_side():
+    s = 40.0
+    ox, fy = 70, 360
+    b = text(ox + 7 * s, 40, 'SIDE VIEW', 13, MUTED, weight='bold')
+    b += line(ox - 30, fy, ox + 14.5 * s, fy, stroke=MUTED, sw=2)
+    # entrance wall with the projector above the door (left), canvases on their elevation (right)
+    b += rect(ox - 12, fy - 4.2 * s, 12, 4.2 * s, fill='#e5e5ea', stroke=MUTED, sw=1)
+    b += rect(ox - 12, fy - 3.0 * s, 12, 3.0 * s, fill='#ffffff', stroke=MUTED, sw=1)
+    b += text(ox - 6, fy + 20, 'entrance from the corridor', 12, MUTED, anchor='start')
+    px, py = ox + 10, fy - 3.6 * s
+    cx = ox + 11 * s
+    b += rect(cx, fy - 1 * s, 18, 1 * s, fill='#e5e5ea', stroke=INK, sw=1)
+    b += rect(cx + 6, fy - 5 * s, 8, 4 * s, fill=CANVAS, stroke='none')
+    b += f"<path d='M{px + 22},{py + 4} L{cx + 6},{fy - 5 * s} L{cx + 6},{fy - 1 * s} Z' fill='rgba(58,123,213,0.08)' stroke='{ACCENT}' stroke-width='1' stroke-dasharray='5 4'/>"
+    b += rect(px, py - 6, 26, 16, fill=INK, stroke='none', rx=3)
+    b += text(px + 2, py - 14, 'projector, above the entrance, angled toward the canvases', 12, anchor='start')
+    b += dim(ox, fy + 44, cx + 6, fy + 44, '10–11.5 m', side=1)
+    b += text(cx + 30, fy - 3 * s, 'canvases', 12, anchor='start') + text(cx + 30, fy - 3 * s + 16, '4 m high', 12, MUTED, anchor='start')
+    b += text(cx + 30, fy - 0.4 * s, 'on 1 m elevation', 12, MUTED, anchor='start')
+    b += circle(ox + 6.5 * s, fy - 1.6 * s - 10, 9, fill=INK, stroke='none') + line(ox + 6.5 * s, fy - 1.6 * s, ox + 6.5 * s, fy - 0.8 * s, sw=4)
+    b += line(ox + 6.5 * s, fy - 0.8 * s, ox + 6.5 * s - 7, fy, sw=3) + line(ox + 6.5 * s, fy - 0.8 * s, ox + 6.5 * s + 7, fy, sw=3)
+    b += text(ox + 6.5 * s, fy - 2.1 * s - 6, 'visitors', 12, MUTED)
+    return svg(int(cx + 160), fy + 80, b)
+
+
 def main():
-    write('site_map.svg', site_map())
     write('hall4_zones.svg', zones())
     write('keystone_placement.svg', placement())
     write('keystone_accessibility.svg', accessibility())
@@ -374,6 +442,8 @@ def main():
     write('scaling_width.svg', area_plan([(0, 0), (1, 0)], [0, 1], 'Extended in width: each new area adds an interaction zone', cols=2))
     write('scaling_depth.svg', area_plan([(0, 0), (0, 1)], [0], 'Extended in depth: the interaction zone stays', rows=2))
     write('hall4_annotated.svg', annotated())
+    write('hall5_front.svg', hall5_front())
+    write('hall5_side.svg', hall5_side())
 
 
 def annotated():

@@ -1,6 +1,6 @@
 # Organic Connections
 
-*Draft, 14 December 2026. The 3D views are mockups from a model of the venue with the live network projected in it. Images still to be made are marked with* `[IMAGE: …]`.
+*Draft, 14 December 2026. The 3D views are mockups from a model of the venue with the live network projected in it.*
 
 ---
 
@@ -27,7 +27,7 @@ This document describes the installation, where it goes, what it needs, and how 
 
 ### 2.1 The building
 
-![The building: the installation in Hall 4, the LED branches in the corridor, the raised canvas in Hall 5](img/diagrams/site_map.svg)
+![ARCHITECT@WORK Kortrijk 2027 floor plan: Hall 4 (left), the corridor and Hall 5 (right); the red marks show where the installation is placed](img/floor_plan_aw2027.jpg)
 
 The installation is spread over three connected spaces, which visitors pass through in turn:
 
@@ -35,7 +35,7 @@ The installation is spread over three connected spaces, which visitors pass thro
 |---|---|
 | **Hall 4** | the main installation: the keystones, the projected network and the interaction zone |
 | **Corridor** | the link between the halls: LED branches that carry a signal from the main entrance toward each hall |
-| **Hall 5** | an echo of the network, projected on a raised canvas |
+| **Hall 5** | an echo of the network, projected on three raised canvases |
 
 ### 2.2 The project
 
@@ -55,7 +55,7 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | **Interaction zone** | the floor directly in front of the main canvas. Overhead depth or IR cameras track visitors, and a soft light follows their feet |
 | **Main canvas** | the floor with the keystones, where the network lives and where visitors touch the stones |
 
-![The three zones in Hall 4](img/diagrams/hall4_zones.svg)
+![The three zones in Hall 4](img/diagrams/hall4_zones.png)
 
 ### 2.4 The installation
 
@@ -66,13 +66,13 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | **Floor projection** | the network, projected from a rig about 5 m above the floor onto the main canvas and the interaction zone |
 | **Tracking** | overhead depth or IR cameras above the interaction zone that see where visitors stand |
 | **LED branches** | addressable LED strips in the corridor, shaped like branches |
-| **Raised canvas** | the projection surface in Hall 5 |
+| **Raised canvases** | three canvases on a 1 m elevation: the projection surface in Hall 5 |
 
 ![Hall 4: the interaction zone in front, the keystones on the main canvas, the hanging stones above](img/mockups/hall4_zone_edge.jpg)
 
 ![The corridor: LED branches carry a signal from the main entrance toward each hall](img/mockups/corridor_to_hall4.jpg)
 
-![Hall 5: the network on the raised canvas](img/mockups/hall5_screen.jpg)
+![Hall 5: the network on the raised canvases](img/mockups/hall5_screen.jpg)
 
 ---
 
@@ -98,11 +98,11 @@ Hall 4 holds the heart of the installation. It is where visitors touch the stone
 | **Tracking cameras** | overhead depth or IR cameras on the same rig, above the interaction zone | see where visitors stand, so the light can follow them |
 | **Computer** | one show computer for Hall 4 | generates the network live and reacts to touch and tracking |
 
-![The elements of the installation in Hall 4](img/diagrams/hall4_annotated.svg)
+![The elements of the installation in Hall 4](img/diagrams/hall4_annotated.jpg)
 
 ### 3.2 The three zones
 
-![Awareness zone, interaction zone and main canvas, with the visitor flow](img/diagrams/hall4_zones.svg)
+![Awareness zone, interaction zone and main canvas, with the visitor flow](img/diagrams/hall4_zones.png)
 
 Visitors move through three zones, each one asking a little more of them:
 
@@ -122,20 +122,22 @@ Visitors move through three zones, each one asking a little more of them:
 
 The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, stiffened with **fabric hardener**.
 
-**Why this material.** Trevira CS comes from the list of materials suggested for the event. We compared the candidates on several criteria, and it had the **best overall rating**:
+**Why this material.** Trevira CS comes from the list of materials suggested for the event. We compared seven candidates on six criteria: weight, projection quality, formability (for the egg shape), fire rating, transportability and cost. Trevira CS had the **best overall rating, 9.5 / 10**:
+
+![Material comparison: Trevira CS stretch fabric on an aluminium frame rates highest overall (9.5 / 10), ahead of FR projection fabric (9 / 10), EPP foam and FR PETG (7.5 / 10), FR polycarbonate and FR fiberglass (7 / 10) and EPS (5 / 10)](img/material_comparison.png)
 
 | Criterion | Trevira CS stretch fabric on aluminium |
 |---|---|
-| **Weight** | light: a thin fabric skin on a light frame; easy to carry, place and move |
-| **Fire safety** | Trevira CS is flame retardant by design (the property is in the fibre itself, so it doesn't wash or wear out) |
-| **Cost** | low compared to solid or printed stones of the same size |
-| **Transport and build-up** | the frame and fabric can be assembled on site |
-
-`[IMAGE: comparison table or chart of the candidate materials and their ratings]`
+| **Weight** | ★★★★★ a thin fabric skin on a light frame; easy to carry, place and move |
+| **Projection quality** | ★★★★★ a smooth, matte surface that takes the projected light well |
+| **Formability** | ★★★★★ the fabric follows the frame into the egg shape |
+| **Fire rating** | ★★★★★ flame retardant by design: the property is in the fibre itself, so it doesn't wash or wear out |
+| **Transportability** | ★★★★★ frame and fabric travel flat and are assembled on site |
+| **Cost** | ★★★☆☆ moderate: the one criterion where other options score higher |
 
 **Shape and texture.** On its own, stretch fabric follows the frame in smooth surfaces. Treating it with **fabric hardener** lets us set the fabric in the shape and surface texture we want, so the stones become firm, organic forms rather than a stretched cover.
 
-**Touch surface.** The top of each stone is a **conductive surface**, connected to the touch board inside the stone. A hand on it is a touch.
+**Touch surface.** The top of each stone is a **conductive surface**, connected to the touch board inside the stone. A hand on it is a touch. The top is **slightly angled** toward the side visitors stand on: it is easier to reach, and it guides people to touch the stone from that position.
 
 #### Placement
 
@@ -146,16 +148,16 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 - The keystones are placed in a **zigzag pattern**, never in a straight row.
 - Within these rules, the exact positions can adapt to the venue: the network is grown around wherever the stones really stand.
 
-![Placement on one 7 × 4 m area: zigzag, 160 cm between stones, 30 cm from the edge, the 160 cm open corridor](img/diagrams/keystone_placement.svg)
+![Placement on one 7 × 4 m area: zigzag, 160 cm between stones, 30 cm from the edge, the 160 cm open corridor](img/diagrams/keystone_placement.png)
 
 #### Accessibility
 
 - **Wheelchair access:** 160 cm between stones leaves room for a 150 cm turning circle.
-- **Reach:** the touch area sits on top of the stone at 100 cm, within reach standing up and from a wheelchair.
+- **Reach:** the touch area sits on top of the stone at 100 cm and is angled toward the visitor, within reach standing up and from a wheelchair.
 - **Clear paths:** a 30 cm interaction area around each stone, so someone touching a stone doesn't block others passing by.
 - **Open corridor:** the 160 cm corridor through the middle keeps a free route through the whole installation.
 
-![Accessibility: the 30 cm interaction area, room for a wheelchair to turn, the touch surface at 100 cm](img/diagrams/keystone_accessibility.svg)
+![Accessibility: the 30 cm interaction area and room for a wheelchair to turn (top view); a wheelchair user reaching the angled touch surface at 100 cm, drawn to the same scale (side view)](img/diagrams/keystone_accessibility.png)
 
 #### Dimensions and shape
 
@@ -164,10 +166,10 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 | **Diameter** | Ø 40 cm at the base |
 | **Height** | 100 cm |
 | **Shape** | an organic, egg-like form, wider in the middle |
-| **Touch area** | a conductive surface on top of the stone |
+| **Touch area** | a conductive surface on top of the stone, slightly angled toward the visitor |
 | **Inside** | the aluminium frame, the touch board and its network connection, reachable for service |
 
-![Keystone dimensions](img/diagrams/keystone_dimensions.svg)
+![Keystone dimensions](img/diagrams/keystone_dimensions.png)
 
 #### Interaction
 
@@ -184,11 +186,11 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 
 ### 3.4 Tech
 
-![Side section of Hall 4: projectors and cameras on the rig at about 5 m](img/diagrams/hall4_rig_section.svg)
+![Side section of Hall 4: projectors and cameras on the rig at about 5 m](img/diagrams/hall4_rig_section.png)
 
 Everything in Hall 4 runs from **one show computer**. It generates the network live, receives the touches from the keystones and the positions of the visitors from the cameras, and sends the image to the projectors.
 
-![How the parts in Hall 4 connect](img/diagrams/hall4_system.svg)
+![How the parts in Hall 4 connect](img/diagrams/hall4_system.png)
 
 #### Projection
 
@@ -223,7 +225,7 @@ The board sorts real touches from everything else by itself:
 
 #### ESP32 and network connection
 
-![Inside a keystone: the ESP32-S3 board, the touch surface, the Ethernet module and the PoE splitter](img/keystone-schematic.svg)
+![Inside a keystone: the ESP32-S3 board, the touch surface, the Ethernet module and the PoE splitter](img/diagrams/keystone_schematic.png)
 
 **Why not USB.** In the proof of concept, each board was connected to the computer with a **USB cable**. That works on a desk, but a USB cable only reaches about **4 m**. In the hall, the distance from a stone to the show computer is much longer.
 
@@ -249,7 +251,7 @@ The installation is not one fixed size. It is designed as a **minimum area** tha
 
 #### The minimum area
 
-![The minimum area](img/diagrams/scaling_minimum.svg)
+![The minimum area](img/diagrams/scaling_minimum.png)
 
 | | Minimum |
 |---|---|
@@ -267,9 +269,9 @@ New areas are added next to the minimum area. Each new area brings at least **4 
 | **In width** (perpendicular to the visitor flow, along the front of the installation) | 4 keystones, 1 projector, **and an additional interaction zone** in front of it | the new area faces the visitors directly, so it needs its own interaction zone to welcome and track them |
 | **In depth** (along the visitor flow, further back from the visitors) | 4 keystones and 1 projector; **the current interaction zone stays** | visitors still enter through the same front edge, so the existing interaction zone serves the whole installation |
 
-![Extended in width](img/diagrams/scaling_width.svg)
+![Extended in width](img/diagrams/scaling_width.png)
 
-![Extended in depth](img/diagrams/scaling_depth.svg)
+![Extended in depth](img/diagrams/scaling_depth.png)
 
 #### Budget
 
@@ -313,7 +315,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 | **Driver** | an **Art-Net** node: it receives the light pattern over the network and drives the strips |
 | **Control** | the pattern is generated live by a show computer and sent to the Art-Net node over the installation's closed network |
 
-![How the corridor LEDs are driven](img/diagrams/corridor_system.svg)
+![How the corridor LEDs are driven](img/diagrams/corridor_system.png)
 
 ---
 
@@ -321,29 +323,30 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 
 ![Hall 5 seen from the entrance](img/mockups/hall5_entrance.jpg)
 
-![The raised canvas, framed by plants](img/mockups/hall5_screen.jpg)
+![The three raised canvases, framed by plants](img/mockups/hall5_screen.jpg)
 
 Hall 5 carries an **echo of the network**. Visitors who followed the signal through the corridor find the same calm network again, this time standing up in front of them.
 
 ### 5.1 Projection
 
-- The network is projected on a **raised canvas**: a vertical screen, so it can be seen from across the hall.
+- The network is projected on **three raised canvases**, standing side by side on a **1 m elevation**, so it can be seen from across the hall.
+- Together the canvases are **7 m wide and 4 m high**; with the elevation the setup is **7 × 5 m**.
 - It shows **the same network as Hall 4**: the same threads, the same slow breathing, in white on black.
 - There is nothing to touch here. Hall 5 is a place to look and pause, and a reminder of the installation in Hall 4.
 
 > **In the proof of concept,** Hall 5 plays a pre-recorded video of the main canvas during a Dummy Run (simulated visitors touching the stones). It runs on its own and is **not connected to Hall 4**: it does not react to what happens there. A live link between the halls can be added later.
 
-`[IMAGE: front view of the raised canvas with its dimensions]`
+![Front view: three canvases, 7 m wide and 4 m high together, on a 1 m elevation](img/diagrams/hall5_front.png)
 
 ### 5.2 Tech
 
 | | |
 |---|---|
-| **Surface** | a raised canvas, used as a projection screen |
-| **Projector** | one, aimed at the canvas |
+| **Surface** | three canvases, 7 × 4 m together, on a 1 m elevation (7 × 5 m in all) |
+| **Projector** | one, mounted **above the entrance from the corridor** and angled toward the canvases, **10–11.5 m** away |
 | **Image** | generated live by a show computer, the same way as in Hall 4 |
 
-`[IMAGE: side view: projector, raised canvas and viewing area]`
+![Side view: the projector above the corridor entrance, angled toward the canvases 10–11.5 m away](img/diagrams/hall5_side.png)
 
 ---
 
