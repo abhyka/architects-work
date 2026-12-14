@@ -241,3 +241,39 @@ The board sorts real touches from everything else by itself:
 - **Same board, same touch.** The touch measurement stays exactly as tested in the proof of concept; only the connection changes.
 
 Parts, wiring, network settings and tests are in the **[Keystone blueprint](keystone-blueprint.md)**.
+
+### 3.5 Scaling
+
+The installation is not one fixed size. It is designed as a **minimum area** that works on its own and can be repeated, so the same system fits every location and every budget. A bigger budget buys more of the same experience, never a different one.
+
+#### The minimum area
+
+`[IMAGE: top view of the minimum area: one main canvas area with four keystones, its interaction zone in front, visitor flow arrow]`
+
+| | Minimum |
+|---|---|
+| **Main canvas area** | 7 × 4 m, one projector image |
+| **Keystones** | **4**, placed with the rules in Section 3.3 (spacing, distance to the edge, the open corridor) |
+| **Projectors** | **1** above the area |
+| **Interaction zone** | in front of the main canvas, with its own projector and overhead tracking cameras |
+
+#### Extending the installation
+
+New areas are added next to the minimum area. Each new area brings at least **4 keystones and 1 projector**, and follows the same placement rules. What else it needs depends on the direction it is added in, relative to the visitor flow:
+
+| Direction | What it needs | Why |
+|---|---|---|
+| **In width** (perpendicular to the visitor flow, along the front of the installation) | 4 keystones, 1 projector, **and an additional interaction zone** in front of it | the new area faces the visitors directly, so it needs its own interaction zone to welcome and track them |
+| **In depth** (along the visitor flow, further back from the visitors) | 4 keystones and 1 projector; **the current interaction zone stays** | visitors still enter through the same front edge, so the existing interaction zone serves the whole installation |
+
+`[IMAGE: top view, extended in width: two main canvas areas side by side, each with its own interaction zone in front]`
+
+`[IMAGE: top view, extended in depth: two main canvas areas one behind the other, sharing one interaction zone in front]`
+
+#### Budget
+
+| Budget step | What is added |
+|---|---|
+| **Minimum** | one main canvas area and its interaction zone |
+| **More areas** | areas added in depth (keystones and a projector each) or in width (plus an interaction zone each) |
+| **More projectors per area** | a second projector on the same area, from another angle, to fill in the shadows of visitors and stones |
