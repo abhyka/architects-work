@@ -29,8 +29,8 @@ S = {  # name: (cam TD xyz, look TD xyz, time s, hfov)
  'hall5_entrance': ((64.5, 1.7, 4.6), (73.27, 2.6, 2.54), T, 75),
  'hall5_screen': ((67.0, 1.7, 2.54), (73.27, 2.9, 2.54), T, 82),
  'hall5_overview': ((70.5, 2.0, 11.5), (66.5, 3.4, 2.54), T, 90),
- 'hero': ((-4.3, 1.55, 1.2), (-8.3, 0.25, 3.0), T, 58),
- 'zone_visitors': ((-0.4, 1.65, 3.4), (-5.6, 0.2, 2.0), T, 72),
+ 'hero': ((-3.7, 1.6, 0.9), (-8.4, 0.8, 3.0), T, 62),
+ 'zone_visitors': ((0.9, 1.7, 2.3), (-5.5, 0.6, 2.4), T, 80),
  'pulse_1': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 0.86, 65),
  'pulse_2': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 1.91, 65),
  'pulse_3': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 2.99, 65),
@@ -78,9 +78,28 @@ def hold(stones):
         lid.material_slots[0].material = m
 
 
+PEOPLE = {'__name__': 'people'}
+exec(open(BUILD + '/tools/blender/add_people.py').read(), PEOPLE)
+
+
+def holders():
+    """Two visitors, each with a hand on a held stone (1 and 2), standing behind them."""
+    if 'visitor-k1' not in bpy.data.objects:
+        PEOPLE['holding']('visitor-k1', 1, (-0.5, -1), 'sand')
+        PEOPLE['holding']('visitor-k2', 2, (-1, 0.4), 'navy')
+
+
+def walkers():
+    """Visitors in the zone, at the visitor lights of the zone still, heading for the stones."""
+    PEOPLE['person']('visitor-zone-1', (-2.2, 0.0), (-1, -0.15), 'walk', 'grey')
+    PEOPLE['person']('visitor-zone-2', (-3.96, -4.19), (-1, 0.2), 'walk', 'sand')
+    PEOPLE['person']('visitor-zone-3', (-2.0, -4.2), (-1, 0.35), 'stand', 'olive')
+    PEOPLE['fill']((2.2, -2.3, 2.6), (-3, -2.3, 0.9), power=45.0)
+
+
 STATE_SHOTS = {
- 'hero': (lambda: (still('projection-v10-canvas', STATES + 'canvas_two_stones_held.jpg'), hold((1, 2)))),
- 'zone_visitors': (lambda: still('projection-v10-zone', STATES + 'zone_visitors.jpg')),
+ 'hero': (lambda: (still('projection-v10-canvas', STATES + 'canvas_two_stones_held.jpg'), hold((1, 2)), holders())),
+ 'zone_visitors': (lambda: (still('projection-v10-zone', STATES + 'zone_visitors.jpg'), walkers())),
 }
 for n in SHOTS:
     if n in STATE_SHOTS: STATE_SHOTS[n]()

@@ -19,7 +19,7 @@ The installation is designed to feel **calm**: slow, quiet and organic, with whi
 
 This document describes the installation, where it goes, what it needs, and how to set it up and run it.
 
-![Two keystones held at the same time: the threads between them grow toward each other and light up](img/renders/hero.jpg)
+![Two visitors each holding a keystone: the threads between their stones grow toward each other and light up](img/renders/hero.jpg)
 
 ---
 
@@ -114,7 +114,7 @@ Visitors move through three zones, each one asking a little more of them:
 
 **Main canvas.** The floor with the keystones. This is where the network lives: it hangs between the stones, grows, connects and fades. Visitors touch the stones here.
 
-![Visitors in the interaction zone: the threads light up around their feet and run on toward the stones](img/renders/zone_visitors.jpg)
+![Visitors walking through the interaction zone: the threads light up around their feet and run on toward the stones](img/renders/zone_visitors.jpg)
 
 ### 3.3 The stones
 
