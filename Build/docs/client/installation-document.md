@@ -11,7 +11,7 @@
 A calm, living network, inspired by mycelium (the fungal threads that connect trees underground), is projected onto the floor. It hangs in the dark between a group of standing stones, the **keystones**. The network only comes alive through the people around it:
 
 - **Touch a stone**, and its threads light up and reach out toward the other stones.
-- **Hold two stones at the same time** with someone else, and the stones connect.
+- **When two people each hold a stone at the same time**, their stones connect. One person can hold only one stone: it takes at least two people to build the network.
 - **Walk toward the installation**, and a soft light meets you at your feet.
 - **Walk away**, and the network slowly settles back to rest.
 
@@ -51,8 +51,8 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 
 | Zone | What happens there |
 |---|---|
-| **Awareness zone** | the space around the installation, where visitors first notice it. The projection and the **hanging stones** above it draw people in |
-| **Interaction zone** | the floor directly in front of the main canvas. Visitors are tracked from above, and a soft light follows their feet |
+| **Awareness zone** | the distance from which we aim to catch people's attention. Nothing is placed in it: visitors see the installation from here and are drawn toward it |
+| **Interaction zone** | the floor directly in front of the main canvas. Overhead depth or IR cameras track visitors, and a soft light follows their feet |
 | **Main canvas** | the floor with the keystones, where the network lives and where visitors touch the stones |
 
 `[IMAGE: top view of the Hall 4 area with the three zones marked and labelled]`
@@ -62,9 +62,9 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | Part | What it is |
 |---|---|
 | **Keystones** | standing stones, Ø 40 cm and 100 cm high, that visitors touch. At least four per zone, each with its own touch sensor inside |
-| **Hanging stones** | decorative stones hung above the installation. They are not connected to the system |
+| **Hanging stones** | decorative stones hung above the main canvas. They are not connected to the system |
 | **Floor projection** | the network, projected from a rig about 5 m above the floor onto the main canvas and the interaction zone |
-| **Tracking** | cameras above the interaction zone that see where visitors stand |
+| **Tracking** | overhead depth or IR cameras above the interaction zone that see where visitors stand |
 | **LED branches** | addressable LED strips in the corridor, shaped like branches |
 | **Raised canvas** | the projection surface in Hall 5 |
 
@@ -93,9 +93,9 @@ Hall 4 holds the heart of the installation. It is where visitors touch the stone
 | **Keystones** | standing stones, Ø 40 cm and 100 cm high, each with a touch sensor inside | the visitor's way into the network: touching a stone lights it up and makes it reach for the others |
 | **Main canvas** | the floor area around the keystones, with the network projected onto it | where the network lives and grows between the stones |
 | **Interaction zone** | the floor area in front of the main canvas, also projected | where visitors are noticed: a light follows their feet as they approach |
-| **Hanging stones** | decorative stones hung above the installation | draw attention from a distance; not connected to the system |
+| **Hanging stones** | decorative stones hung above the main canvas | catch the eye from across the hall; not connected to the system |
 | **Projectors** | mounted on a rig about 5 m above the floor, looking straight down | draw the network on the main canvas and the interaction zone |
-| **Tracking cameras** | mounted on the same rig, above the interaction zone | see where visitors stand, so the light can follow them |
+| **Tracking cameras** | overhead depth or IR cameras on the same rig, above the interaction zone | see where visitors stand, so the light can follow them |
 | **Computer** | one show computer for Hall 4 | generates the network live and reacts to touch and tracking |
 
 `[IMAGE: exploded or annotated view of Hall 4 with each element labelled]`
@@ -106,9 +106,9 @@ Hall 4 holds the heart of the installation. It is where visitors touch the stone
 
 Visitors move through three zones, each one asking a little more of them:
 
-**Awareness zone.** The space around the installation, where visitors first notice it. It has nothing of its own: the glow of the projection on the floor and the hanging stones above it draw people in from across the hall.
+**Awareness zone.** The distance from which we aim to catch people's attention. Nothing is placed in it: no projection and no stones. It is the space from which visitors first see the installation and are drawn toward it.
 
-**Interaction zone.** The floor directly in front of the main canvas, sharing one long edge with it. Cameras above track every visitor who steps in. A soft, breathing light follows each person's feet and the threads around them light up, leading them toward the stones. The network runs across the shared edge, so the zone and the canvas read as one continuous floor.
+**Interaction zone.** The floor directly in front of the main canvas, sharing one long edge with it. Overhead depth or IR cameras track every visitor who steps in. A soft, breathing light follows each person's feet and the threads around them light up, leading them toward the stones. The network runs across the shared edge, so the zone and the canvas read as one continuous floor.
 
 **Main canvas.** The floor with the keystones. This is where the network lives: it hangs between the stones, grows, connects and fades. Visitors touch the stones here.
 
@@ -135,9 +135,7 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 
 **Shape and texture.** On its own, stretch fabric follows the frame in smooth surfaces. Treating it with **fabric hardener** lets us set the fabric in the shape and surface texture we want, so the stones become firm, organic forms rather than a stretched cover.
 
-`[IMAGE: material tests: fabric on the frame, before and after hardening]`
-
-**Touch inside a fabric stone.** The touch sensor reads through the fabric: a conductive electrode sits just under the surface at the top of the stone, connected to the touch board inside **[to confirm: how the electrode is built in, and that the touch still reads reliably through the hardened fabric]**.
+**Touch surface.** The top of each stone is a **conductive surface**, connected to the touch board inside the stone. A hand on it is a touch.
 
 **[To confirm: the fire rating of the fabric once treated with hardener.]**
 
@@ -146,17 +144,17 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 - At least **four keystones per zone**, so the network has enough stones to connect between.
 - At least **160 cm between stones, edge to edge** (200 cm centre to centre).
 - At least **30 cm** between a stone and the edge of the projected canvas, so the network has room to grow around every stone.
+- A **160 cm open corridor** runs through the middle of the installation. No stones may be placed in it.
 - Within these rules, the stones can stand anywhere: the network is grown around wherever they really are.
 
-`[IMAGE: top view of the main canvas with the keystone positions and spacing dimensions]`
+`[IMAGE: top view of the main canvas with the keystone positions, spacing dimensions and the 160 cm open corridor]`
 
 #### Accessibility
 
 - **Wheelchair access:** 160 cm between stones leaves room for a 150 cm turning circle.
 - **Reach:** the touch area sits on top of the stone at 100 cm, within reach standing up and from a wheelchair.
 - **Clear paths:** a 30 cm interaction area around each stone, so someone touching a stone doesn't block others passing by.
-- **Cables** to the stones are routed so they don't cross walking paths **[to confirm: cable ducts or ramps, routing under the floor covering]**.
-- **Low light:** the area is dim for the projection, so edges and steps must stay visible **[to confirm: guidance lighting that doesn't reach the projection]**.
+- **Open corridor:** the 160 cm corridor through the middle keeps a free route through the whole installation.
 
 `[IMAGE: keystone with its 30 cm interaction area and the 160 cm passage between two stones, with a wheelchair turning circle]`
 
@@ -166,9 +164,8 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 |---|---|
 | **Diameter** | Ø 40 cm at the base |
 | **Height** | 100 cm |
-| **Shape** | an organic, egg-like form, wider in the middle, with an opening on top |
-| **Surface** | a relief texture set into the hardened fabric |
-| **Touch area** | the top of the stone |
+| **Shape** | an organic, egg-like form, wider in the middle |
+| **Touch area** | a conductive surface on top of the stone |
 | **Inside** | the aluminium frame, the touch board and its network connection, reachable for service |
 
 `[IMAGE: keystone drawing: front view and top view with dimensions]`
@@ -178,10 +175,10 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 | What a visitor does | What happens |
 |---|---|
 | **Touches one stone** | its threads light up and swell, a soft ripple runs through the network, and its threads grow halfway toward every other stone. They draw back when the hand is lifted |
-| **Holds two or more stones at the same time**, together with others | the threads between those stones grow from both sides until they meet, then light up and pulse between them |
-| **Stands or leans next to a stone without touching it** | nothing: the stone only reacts to a hand on its touch area |
+| **Holds a stone while someone else holds another** (one person can hold only one stone) | the threads between those stones grow from both sides until they meet, then light up and pulse between them |
+| **Stands or leans next to a stone without touching it** | nothing: the stone only reacts to a hand on its conductive top |
 | **Lets go** | the network slowly releases and returns to rest |
 
 `[IMAGE: mockup, one stone touched]`
 
-`[IMAGE: mockup, two stones held at the same time, connected]`
+`[IMAGE: mockup, two people each holding a stone, the stones connected]`
