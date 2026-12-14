@@ -140,6 +140,8 @@ def build(name, x_start, x_end, rng):
 	bpy.data.objects.remove(tmp, do_unlink=True); bpy.data.curves.remove(cu)
 	me.name = name
 	me.materials.append(bpy.data.materials[MAT])
+	while me.uv_layers:                       # the curve's own UV map would come first in the FBX; TD reads led_uv
+		me.uv_layers.remove(me.uv_layers[0])
 	uv = me.uv_layers.new(name='led_uv')
 	for poly in me.polygons:
 		for li in poly.loop_indices:

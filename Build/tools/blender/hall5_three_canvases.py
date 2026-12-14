@@ -62,7 +62,8 @@ for n in OLD:
 
 black = mat('Hall5_Plinth_Black', (0.012, 0.012, 0.013), 0.85)
 alu = mat('Hall5_Frame_Alu', (0.05, 0.05, 0.055), 0.4, 0.8)
-proj = bpy.data.materials['projection-v10-hall5']
+proj = bpy.data.materials.get('projection-v10-hall5') or bpy.data.materials['Hall5_Screen_Video']   # the projection
+# material exists once project_venue.py has run (walkthrough file); the trimmed source has the screen video one
 
 box('hall5-plinth', X - 0.35, X + 0.6, Y0 - 0.1, Y0 + W + 0.1, 0.0, Z0, black)
 
