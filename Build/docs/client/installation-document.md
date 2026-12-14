@@ -180,3 +180,73 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 `[IMAGE: mockup, one stone touched]`
 
 `[IMAGE: mockup, two people each holding a stone, the stones connected]`
+
+### 3.4 Tech
+
+`[IMAGE: side section of Hall 4: the rig at 5 m with projectors and tracking cameras above the main canvas and the interaction zone, keystones on the floor, the show computer and network switch]`
+
+Everything in Hall 4 runs from **one show computer**. It generates the network live, receives the touches from the keystones and the positions of the visitors from the cameras, and sends the image to the projectors.
+
+`[IMAGE: system diagram: keystones → network switch → show computer ← tracking cameras; show computer → projectors]`
+
+#### Projection
+
+The network is projected **from above, straight down onto the floor**, from a rig about **5 m** high.
+
+| | |
+|---|---|
+| **One zone** | one projector image: **7 m wide × 4 m deep** |
+| **Lens** | a short-throw lens with a **throw ratio of about 0.7** (distance ÷ image width: 5 m ÷ 7 m ≈ 0.7) |
+| **Projectors per zone** | at least **one**. A second projector on the same area, from another angle, fills in the shadows cast by visitors and stones |
+| **Main canvas and interaction zone** | each has its own projection. The show computer renders both as **one continuous network**, so the threads run unbroken across the edge where the two meet |
+| **Alignment** | once per venue, the image is aligned with the floor using a projected alignment grid, and corrected for any angle of the projector |
+
+**[To confirm: projector model, brightness and lens.]**
+
+`[IMAGE: top view: the projector footprints over the main canvas and the interaction zone, with the shared edge]`
+
+#### Tracking
+
+Visitors in the interaction zone are tracked by **overhead depth or IR cameras** on the same rig, looking straight down.
+
+- **How it sees people.** With the zone empty, each camera records the depth of the bare floor. From then on, anything standing at least about 20 cm above that floor is a person. The keystones, the floor and anything that was there when the background was recorded are ignored.
+- **No images of people.** The cameras only measure distance. The system keeps no pictures and recognises no one: it only knows where someone stands.
+- **Calibration.** Once per venue, the cameras are calibrated to the projected floor by standing on a marker in each corner of the zone. After that, the light lands exactly under each visitor's feet.
+- **Cameras per zone.** A 7 m wide zone needs about **two cameras** from 5 m.
+
+**[To confirm: camera model and count.]**
+
+`[IMAGE: top view of the interaction zone with the camera fields of view and a tracked visitor]`
+
+#### Touch sensors
+
+The top of each keystone is a **conductive surface**. Inside the stone, a small board (an **ESP32-S3**) measures it many times a second with its built-in capacitive touch sensor: a hand on the surface changes the reading.
+
+The board sorts real touches from everything else by itself:
+
+- **Self-calibrating.** At power-up, each board measures its untouched surface as a baseline. While no one touches it, the baseline slowly follows changes in temperature and humidity.
+- **Steady touches.** A touch has to last 80 ms and a release 250 ms before it counts, so an uneven grip doesn't flicker on and off.
+- **Only a hand counts.** Someone standing or leaning against the stone gives a weak reading, which is ignored after a few seconds. A stone that somehow stays "touched" for a minute resets itself.
+- **Independent stones.** Every keystone has its own board, so one stone can never affect another.
+
+#### ESP32 and network connection
+
+`[IMAGE: keystone schematic: ESP32-S3 board, conductive top surface, Ethernet module and PoE splitter]`
+
+**Why not USB.** In the proof of concept, each board was connected to the computer with a **USB cable**. That works on a desk, but a USB cable only reaches about **4 m**. In the hall, the distance from a stone to the show computer is much longer.
+
+**Ethernet with Power over Ethernet.** For the show, each board gets a small **Ethernet module**. Ethernet reaches **100 m per cable**, and with **Power over Ethernet (PoE)** the same cable also powers the stone:
+
+| | Proof of concept | Show |
+|---|---|---|
+| **Connection** | USB cable | Ethernet |
+| **Maximum distance** | about 4 m | 100 m |
+| **Power** | from the USB cable | Power over Ethernet, from the network switch |
+| **Cables per stone** | one | one: data and power together |
+
+- **One cable per stone**, from the stone to a **PoE network switch**. Inside the stone, a PoE splitter takes the power off the cable for the board. There is no power socket, adapter or battery in the stone.
+- **A closed network.** The keystones, the switch and the show computer form their own network, with fixed addresses. It is not connected to the venue network or the internet.
+- **Messages.** Each stone sends a short message when it is touched or released ("K1 touched", "K1 released"), and repeats its state twice a second, so a lost message can never leave a stone stuck.
+- **Same board, same touch.** The touch measurement stays exactly as tested in the proof of concept; only the connection changes.
+
+Parts, wiring, network settings and tests are in the **[Keystone blueprint](keystone-blueprint.md)**.
