@@ -143,9 +143,10 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 - At least **160 cm between stones, edge to edge** (200 cm centre to centre).
 - At least **30 cm** between a stone and the edge of the projected canvas, so the network has room to grow around every stone.
 - A **160 cm open corridor** runs through the middle of the installation. No stones may be placed in it.
-- Within these rules, the stones can stand anywhere: the network is grown around wherever they really are.
+- The keystones are placed in a **zigzag pattern**, never in a straight row.
+- Within these rules, the exact positions can adapt to the venue: the network is grown around wherever the stones really stand.
 
-`[IMAGE: top view of the main canvas with the keystone positions, spacing dimensions and the 160 cm open corridor]`
+`[IMAGE: top view of the main canvas with the keystones in a zigzag pattern, spacing dimensions and the 160 cm open corridor]`
 
 #### Accessibility
 
@@ -253,7 +254,7 @@ The installation is not one fixed size. It is designed as a **minimum area** tha
 | | Minimum |
 |---|---|
 | **Main canvas area** | 7 × 4 m, one projector image |
-| **Keystones** | **4**, placed with the rules in Section 3.3 (spacing, distance to the edge, the open corridor) |
+| **Keystones** | **4**, placed with the rules in Section 3.3 (zigzag pattern, spacing, distance to the edge, the open corridor) |
 | **Projectors** | **1** above the area |
 | **Interaction zone** | in front of the main canvas, with its own projector and overhead tracking cameras |
 
