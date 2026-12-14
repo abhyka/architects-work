@@ -2,7 +2,7 @@
 
 Grows the corridor branches (grow_corridor_branches.py) and builds Hall 5's three canvases
 (hall5_three_canvases.py) in memory, then renders each named shot (camera and look-at in TD coordinates).
-The .blend is not saved. Then run tools/docs/mockup_glow.sh to add the glow and copy into docs/client/img/mockups.
+The .blend is not saved. Then run tools/docs/mockup_glow.sh to add the glow and copy into docs/client/img/renders.
 
   ENGINE=CYCLES Blender --background Blender/venue_walkthrough.blend \
       --python Build/tools/blender/render_client_mockups.py -- <out_dir> <shot,shot,...> [samples]

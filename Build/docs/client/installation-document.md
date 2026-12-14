@@ -68,21 +68,21 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | **LED branches** | addressable LED strips in the corridor, shaped like branches |
 | **Raised canvases** | three canvases on a 1 m elevation: the projection surface in Hall 5 |
 
-![Hall 4: the interaction zone in front, the keystones on the main canvas, the hanging stones above](img/mockups/hall4_zone_edge.jpg)
+![Hall 4: the interaction zone in front, the keystones on the main canvas, the hanging stones above](img/renders/hall4_zone_edge.jpg)
 
-![The corridor: LED branches carry a signal from the main entrance toward each hall](img/mockups/corridor_to_hall4.jpg)
+![The corridor: LED branches carry a signal from the main entrance toward each hall](img/renders/corridor_to_hall4.jpg)
 
-![Hall 5: the network on the raised canvases](img/mockups/hall5_screen.jpg)
+![Hall 5: the network on the raised canvases](img/renders/hall5_screen.jpg)
 
 ---
 
 ## 3. Hall 4: the main installation
 
-![Hall 4 from the visitors' side](img/mockups/hall4_overview.jpg)
+![Hall 4 from the visitors' side](img/renders/hall4_overview.jpg)
 
-![Hall 4 from the side of the interaction zone](img/mockups/hall4_zone_side.jpg)
+![Hall 4 from the side of the interaction zone](img/renders/hall4_zone_side.jpg)
 
-![Hall 4 from behind the main canvas](img/mockups/hall4_behind.jpg)
+![Hall 4 from behind the main canvas](img/renders/hall4_behind.jpg)
 
 Hall 4 holds the heart of the installation. It is where visitors touch the stones, where the network is projected and where it reacts to them.
 
@@ -97,6 +97,8 @@ Hall 4 holds the heart of the installation. It is where visitors touch the stone
 | **Projectors** | mounted on a rig about 5 m above the floor, looking straight down | draw the network on the main canvas and the interaction zone |
 | **Tracking cameras** | overhead depth or IR cameras on the same rig, above the interaction zone | see where visitors stand, so the light can follow them |
 | **Computer** | one show computer for Hall 4 | generates the network live and reacts to touch and tracking |
+
+![The hanging stones above the main canvas](img/renders/hall4_hanging.jpg)
 
 ![The elements of the installation in Hall 4](img/diagrams/hall4_annotated.jpg)
 
@@ -116,7 +118,7 @@ Visitors move through three zones, each one asking a little more of them:
 
 ### 3.3 The stones
 
-![The keystones on the main canvas, with the network growing from them](img/mockups/hall4_stones.jpg)
+![The keystones on the main canvas, with the network growing from them](img/renders/hall4_stones.jpg)
 
 #### Material
 
@@ -285,9 +287,9 @@ New areas are added next to the minimum area. Each new area brings at least **4 
 
 ## 4. Corridor
 
-![The corridor seen from Hall 4](img/mockups/corridor_from_hall4.jpg)
+![The corridor seen from Hall 4](img/renders/corridor_from_hall4.jpg)
 
-![In front of the main entrance, looking toward Hall 5](img/mockups/corridor_to_hall5.jpg)
+![In front of the main entrance, looking toward Hall 5](img/renders/corridor_to_hall5.jpg)
 
 The corridor links the two halls. Here the network leaves the floor and becomes **light branches** along the corridor, guiding visitors from the main entrance toward each hall.
 
@@ -298,7 +300,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 - They are **simple branches** in the same line style as the network in Hall 4: one long stem of fine threads with side branches that split and taper to single threads at their tips. The stem is fullest at the entrance and thins out toward each hall.
 - Like the network, they are **white light** and calm.
 
-![A branch on the corridor wall, starting at the main entrance and growing toward Hall 4](img/mockups/corridor_to_hall4.jpg)
+![A branch on the corridor wall, starting at the main entrance and growing toward Hall 4](img/renders/corridor_to_hall4.jpg)
 
 ### 4.2 What visitors see
 
@@ -306,7 +308,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 - **A signal toward each hall.** Every few seconds, a pulse of light leaves the main entrance and travels out along both branches, one toward Hall 4 and one toward Hall 5. It invites visitors arriving at the entrance to follow it into the halls.
 - **Calm rhythm.** The pulses are slow and spaced out, in the same quiet mood as the installation.
 
-![A pulse of light travelling along a branch (three moments, top to bottom)](img/mockups/corridor_pulse_sequence.jpg)
+![A pulse of light travelling along a branch (three moments, top to bottom)](img/renders/corridor_pulse_sequence.jpg)
 
 ### 4.3 Tech
 
@@ -322,9 +324,9 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 
 ## 5. Hall 5
 
-![Hall 5 seen from the entrance](img/mockups/hall5_entrance.jpg)
+![Hall 5 seen from the entrance](img/renders/hall5_entrance.jpg)
 
-![The three raised canvases, framed by plants](img/mockups/hall5_screen.jpg)
+![The three raised canvases, framed by plants](img/renders/hall5_screen.jpg)
 
 Hall 5 carries an **echo of the network**. Visitors who followed the signal through the corridor find the same calm network again, this time standing up in front of them.
 
@@ -353,7 +355,7 @@ Hall 5 carries an **echo of the network**. Visitors who followed the signal thro
 
 ## 6. Final visual
 
-![The installation in Hall 4](img/mockups/hall4_overview.jpg)
+![The installation in Hall 4](img/renders/hall4_overview.jpg)
 
 ![From above, as the projectors draw it: the main canvas (top) and the interaction zone (bottom)](img/mockups/visual_canvas_zone_top.jpg)
 

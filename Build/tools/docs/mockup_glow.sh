@@ -2,7 +2,7 @@
 # soft bloom like the TD look: blur the highlights and screen them back over the image
 set -e
 IN="${1:?render folder}"
-OUT="$(cd "$(dirname "$0")/../.." && pwd)/docs/client/img/mockups"
+OUT="$(cd "$(dirname "$0")/../.." && pwd)/docs/client/img/renders"
 for f in "$IN"/*.jpg; do
   n=$(basename "$f" .jpg)
   ffmpeg -loglevel error -y -i "$f" -filter_complex "[0]format=gbrp,split[a][b];[b]curves=all='0/0 0.55/0 1/1',gblur=sigma=18[g];[a][g]blend=all_mode=screen:all_opacity=0.55,scale=1600:-2" -q:v 3 "$IN/post_$n.jpg"
