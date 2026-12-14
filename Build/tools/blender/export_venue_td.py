@@ -1,8 +1,10 @@
 """export_venue_td.py - export the trimmed venue model as FBX for TouchDesigner (FBX COMP).
 
-Run after trim / light / project / place:
-    /Applications/Blender.app/Contents/MacOS/Blender --background Blender/venue_trimmed.blend \
+Run on the walkthrough file (15 Dec 2026: it is the one with lights, projection materials, the corridor branches
+and Hall 5's three canvases all in place; venue_trimmed.blend alone lacks the light / projection materials):
+    /Applications/Blender.app/Contents/MacOS/Blender --background Blender/venue_walkthrough.blend \
         --python Build/tools/blender/export_venue_td.py -- <abs path>/Blender/td/venue.fbx
+The walkthrough's own helpers (walk-haze volume box, walk-target) are left out by name.
 
 - Only geometry that renders (meshes + their empties), modifiers applied; no lights, cameras or zone markers:
   TD lights the scene itself.
@@ -18,6 +20,8 @@ out = sys.argv[sys.argv.index('--') + 1]
 vl = bpy.context.view_layer
 
 def renders(o):
+    if o.name.startswith('walk-'):                 # walkthrough haze box and camera target
+        return False
     if o.hide_render or not o.visible_get():
         return False
     return all(not c.hide_render for c in o.users_collection)
