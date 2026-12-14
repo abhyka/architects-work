@@ -1,0 +1,57 @@
+{
+ "version": "0.0.1",
+ "configurations": [
+  {
+   "name": "reference",
+   "runtimeExecutable": "python3",
+   "runtimeArgs": [
+    "-m",
+    "http.server",
+    "8765",
+    "--directory",
+    "reference"
+   ],
+   "port": 8765
+  },
+  {
+   "name": "v10-history",
+   "runtimeExecutable": "python3",
+   "runtimeArgs": [
+    "/private/tmp/claude-501/-Users-abhayka-Desktop-DEVINE-SEM5-Bachelor-Thesis-Build/35916a1b-5fca-446e-9d08-e867a2d56682/scratchpad/shotserver.py",
+    "/private/tmp/claude-501/-Users-abhayka-Desktop-DEVINE-SEM5-Bachelor-Thesis-Build/35916a1b-5fca-446e-9d08-e867a2d56682/scratchpad/hist",
+    "/Users/abhayka/Desktop/DEVINE/SEM5/Bachelor Thesis/Build/media/stills/v10"
+   ],
+   "port": 8766
+  },
+  {
+   "name": "v10-rec",
+   "runtimeExecutable": "python3",
+   "runtimeArgs": [
+    "/private/tmp/claude-501/-Users-abhayka-Desktop-DEVINE-SEM5-Bachelor-Thesis-Build/35916a1b-5fca-446e-9d08-e867a2d56682/scratchpad/recserver.py",
+    "/private/tmp/claude-501/-Users-abhayka-Desktop-DEVINE-SEM5-Bachelor-Thesis-Build/35916a1b-5fca-446e-9d08-e867a2d56682/scratchpad/hist",
+    "/Users/abhayka/Desktop/DEVINE/SEM5/Bachelor Thesis/Build/media/renders/v10_compare_20s/raw"
+   ],
+   "port": 8767
+  },
+  {
+   "name": "v10-clear-rec",
+   "runtimeExecutable": "python3",
+   "runtimeArgs": [
+    "/private/tmp/claude-501/-Users-abhayka-Desktop-DEVINE-SEM5-Bachelor-Thesis-Build/35916a1b-5fca-446e-9d08-e867a2d56682/scratchpad/recserver2.py",
+    "/Users/abhayka/Desktop/DEVINE/SEM5/Bachelor Thesis/Build/reference",
+    "/Users/abhayka/Desktop/DEVINE/SEM5/Bachelor Thesis/Build/media/renders/v10_clear_connections/raw",
+    "8768"
+   ],
+   "port": 8768
+  },
+  {
+   "name": "venue-viewer",
+   "runtimeExecutable": "python3",
+   "runtimeArgs": [
+    "viewer/serve.py",
+    "8770"
+   ],
+   "port": 8770
+  }
+ ]
+}
