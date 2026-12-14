@@ -238,6 +238,8 @@ def prep():
 # ======================================================================== bake
 def bake():
 	t0 = time.time()
+	import glob                                        # atlases of an earlier bake (the viewer would load them)
+	for f in glob.glob(os.path.join(ASSETS, 'lm_[0-9][0-9]*.exr')): os.remove(f)
 	samples = arg('--samples', 64)
 	s.render.engine = 'CYCLES'
 	s.cycles.device = 'GPU'
