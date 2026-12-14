@@ -2,7 +2,7 @@
 
 Halim, 8 Dec: "Let's build this in TD, using these settings. No need to build the alternative versions (dashes, field, flow and pixels) for now. Use these settings as default."
 
-Source: the browser study `reference/mycelium-3d.html` at commit dc4ef55 (growth fourth take + Halim's defaults). **When this plan and the study disagree, the study wins.** Working file: `polishing.toe`. It sits next to `render_v9` and becomes a new `loop` Source, `v10`, so v9 stays available.
+Source: the browser study `reference/mycelium-3d.html` at commit dc4ef55 (growth fourth take + Halim's defaults). **When this plan and the study disagree, the study wins.** Working file: `finished.toe` (`polishing.toe` until 13 Dec). It sits next to `render_v9` and becomes a new `loop` Source, `v10`, so v9 stays available.
 
 ---
 

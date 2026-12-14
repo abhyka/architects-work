@@ -320,7 +320,7 @@ The full record is in the git history (one commit per step) and in `docs/decisio
 
 ### 7.2 The software
 
-Everything runs in one TouchDesigner project (`polishing.toe`), made of components with fixed data formats between them:
+Everything runs in one TouchDesigner project (`finished.toe`), made of components with fixed data formats between them:
 
 ```
 inputs                      logic                     visuals                       outputs
