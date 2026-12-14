@@ -342,3 +342,49 @@ Hall 5 carries an **echo of the network**. Visitors who followed the signal thro
 | **Image** | generated live by a show computer, the same way as in Hall 4 |
 
 `[IMAGE: side view: projector, raised canvas and viewing area]`
+
+---
+
+## 6. Final visual
+
+`[IMAGE: mockup, the whole installation in Hall 4: main canvas with the keystones and the interaction zone in front]`
+
+`[IMAGE: the network seen from above, as the projector draws it: main canvas with the four keystones, interaction zone in front]`
+
+The network looks like **mycelium**: fine white threads on a black floor. It **hangs** between the keystones: the threads gather into soft bands from stone to stone and droop between them, with fine side branches reaching out to the edges of the canvas. Each keystone has its own soft colour, which only shows when it is touched.
+
+The network is **generated live**, never played back. It changes all the time, but it always stays calm.
+
+### 6.1 Idle
+
+`[IMAGE: mockup, idle: nobody there, the network breathing in the dark]`
+
+When nobody is there, the network **breathes**. Soft lights drift slowly through it, reveal parts of it and let them fall back into the dark. Strands slowly grow out from the stones and draw back again. The network never looks the same twice, but it never goes blank and never turns busy.
+
+### 6.2 Interacted
+
+`[IMAGE: mockup, one stone touched: its threads lit in its colour, a ripple running through the network]`
+
+`[IMAGE: mockup, two people each holding a stone: the threads between the two stones connected and lit]`
+
+| Moment | What the network does |
+|---|---|
+| **One stone touched** | the stone's threads swell with light in its colour, a soft ripple runs outward through the network, and its threads grow halfway toward every other stone |
+| **Two people, each holding a stone** | the threads between their two stones grow from both sides until they meet, then light up and pulse between the stones |
+| **More people, more stones** | every pair of held stones connects, so the network grows with the number of people working together |
+| **Released** | the threads slowly draw back and the network returns to idle |
+
+`[IMAGE: sequence from above: one stone touched, a second stone held, the two connected, released]`
+
+### 6.3 Tracking area
+
+`[IMAGE: mockup, visitors in the interaction zone with a soft light at their feet]`
+
+In the interaction zone, the network continues from the main canvas across the shared edge, so the zone and the canvas read as one floor. When a visitor steps in:
+
+- a **soft, breathing light** appears under their feet and follows them as they walk;
+- the threads around them light up, as if the network notices them;
+- the light draws them toward the keystones;
+- when they leave the zone, the light fades and the network settles back.
+
+`[IMAGE: top view of the interaction zone with several visitors and their lights]`
