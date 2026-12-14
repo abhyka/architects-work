@@ -314,3 +314,31 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 | **Control** | the pattern is generated live by a show computer and sent to the Art-Net node over the installation's closed network |
 
 `[IMAGE: system diagram: show computer → network switch → Art-Net node → LED branches]`
+
+---
+
+## 5. Hall 5
+
+`[IMAGE: mockup, Hall 5 seen from the entrance, with the network on the raised canvas]`
+
+`[IMAGE: mockup, closer view of the raised canvas framed by plants]`
+
+Hall 5 carries an **echo of the network**. Visitors who followed the signal through the corridor find the same calm network again, this time standing up in front of them.
+
+### 5.1 Projection
+
+- The network is projected on a **raised canvas**: a vertical screen, so it can be seen from across the hall.
+- It shows **the same network as Hall 4**: the same threads, the same slow breathing, in white on black.
+- There is nothing to touch here. Hall 5 is a place to look and pause, and a reminder of the installation in Hall 4.
+
+`[IMAGE: front view of the raised canvas with its dimensions]`
+
+### 5.2 Tech
+
+| | |
+|---|---|
+| **Surface** | a raised canvas, used as a projection screen |
+| **Projector** | one, aimed at the canvas |
+| **Image** | generated live by a show computer, the same way as in Hall 4 |
+
+`[IMAGE: side view: projector, raised canvas and viewing area]`
