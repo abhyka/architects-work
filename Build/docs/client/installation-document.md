@@ -1,6 +1,6 @@
 # Organic Connections
 
-*Draft, 14 December 2026. Items marked **[to confirm]** are not decided yet. Image locations are marked with* `[IMAGE: …]`.
+*Draft, 14 December 2026. Image locations are marked with* `[IMAGE: …]`.
 
 ---
 
@@ -201,22 +201,13 @@ The network is projected **from above, straight down onto the floor**, from a ri
 | **Main canvas and interaction zone** | each has its own projection. The show computer renders both as **one continuous network**, so the threads run unbroken across the edge where the two meet |
 | **Alignment** | once per venue, the image is aligned with the floor using a projected alignment grid, and corrected for any angle of the projector |
 
-**[To confirm: projector model, brightness and lens.]**
-
-`[IMAGE: top view: the projector footprints over the main canvas and the interaction zone, with the shared edge]`
-
 #### Tracking
 
 Visitors in the interaction zone are tracked by **overhead depth or IR cameras** on the same rig, looking straight down.
 
 - **How it sees people.** With the zone empty, each camera records the depth of the bare floor. From then on, anything standing at least about 20 cm above that floor is a person. The keystones, the floor and anything that was there when the background was recorded are ignored.
 - **No images of people.** The cameras only measure distance. The system keeps no pictures and recognises no one: it only knows where someone stands.
-- **Calibration.** Once per venue, the cameras are calibrated to the projected floor by standing on a marker in each corner of the zone. After that, the light lands exactly under each visitor's feet.
 - **Cameras per zone.** A 7 m wide zone needs about **two cameras** from 5 m.
-
-**[To confirm: camera model and count.]**
-
-`[IMAGE: top view of the interaction zone with the camera fields of view and a tracked visitor]`
 
 #### Touch sensors
 
