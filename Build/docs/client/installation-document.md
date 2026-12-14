@@ -137,8 +137,6 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 
 **Touch surface.** The top of each stone is a **conductive surface**, connected to the touch board inside the stone. A hand on it is a touch.
 
-**[To confirm: the fire rating of the fabric once treated with hardener.]**
-
 #### Placement
 
 - At least **four keystones per zone**, so the network has enough stones to connect between.
