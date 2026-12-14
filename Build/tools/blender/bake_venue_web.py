@@ -89,11 +89,43 @@ def mesh_area(o):
 	return sum(p.area for p in o.data.polygons)
 
 
+# ======================================================================== fill light
+# 14 Dec (Halim: "light up the area behind the stands a little"): soft area lights under the roof over the
+# strips between the stands and the hall walls; bake only (the source .blend is not changed). The installation
+# (canvas + zone, x -10 .. 0) gets none, so the projections keep their contrast.
+# (x0, x1, z0, z1) in TD / glTF coordinates (Blender: x, y = -z), all at FILL_Y.
+FILL = [
+	(-23.5, -20.5, -11.5, 16.5),     # Hall 4, behind the stand at the back
+	(-20.0, 24.5, -11.8, -9.3),      # Hall 4, behind the north stands (side wall)
+	(-20.0, 24.5, 13.9, 16.8),       # Hall 4, behind the south stands
+	(82.6, 85.8, -22.8, 19.8),       # Hall 5, behind the stand
+	(63.5, 82.4, -22.8, -19.8),      # Hall 5, north end
+	(63.5, 82.4, 16.8, 19.8),        # Hall 5, south end
+]
+FILL_Y = 7.5
+FILL_W_PER_M2 = arg('--fill', 5.0)     # 0 = no fill light
+
+
+def add_fill():
+	if FILL_W_PER_M2 <= 0:
+		return
+	for i, (x0, x1, z0, z1) in enumerate(FILL):
+		ld = bpy.data.lights.new('web-fill-%d' % i, 'AREA')
+		ld.shape = 'RECTANGLE'; ld.size = x1 - x0; ld.size_y = z1 - z0
+		ld.energy = FILL_W_PER_M2 * ld.size * ld.size_y
+		ld.color = (1.0, 0.94, 0.86)                      # a little warm, like the hall tubes
+		o = bpy.data.objects.new(ld.name, ld)
+		o.location = ((x0 + x1) / 2, -(z0 + z1) / 2, FILL_Y)   # area lights point down (-Z) by default
+		s.collection.objects.link(o)
+	print('FILL', len(FILL), 'area lights,', FILL_W_PER_M2, 'W/m2', flush=True)
+
+
 # ======================================================================== prep
 def prep():
 	t0 = time.time()
 	for n in ('walk-haze',):                         # the quality pass's haze box would fog the bake
 		if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
+	add_fill()
 	objs = renderable_meshes()
 	for o in objs:
 		o.hide_set(False); o.hide_viewport = False; o.hide_select = False

@@ -93,6 +93,7 @@ controls.listenToKeyEvents(window); controls.keyPanSpeed = 20;
 function setView(v) {
   camera.position.set(v[0], v[1], v[2]);
   controls.target.set(v[3], v[4], v[5]);
+  if (typeof prevCam !== 'undefined') { prevCam.copy(camera.position); prevTarget.copy(controls.target); }   // a jump is allowed
   controls.update();
 }
 
@@ -313,7 +314,7 @@ function liveFrame() {
   stones.forEach((st, k) => { if (st.lid) st.lid.material.color.copy(st.lid.userData.base).multiplyScalar(1 + 6 * study.S.hold[k] + 4 * study.S.flash[k]); });
 }
 
-window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom, get study() { return study; } };
+window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom, keepInside, get study() { return study; } };
 
 // ------------------------------------------------------------------ UI
 const viewsEl = document.getElementById('views');
@@ -357,6 +358,31 @@ function walk(dt) {
   camera.position.add(move); controls.target.add(move);
 }
 
+// ------------------------------------------------------------------ collision with the building
+// The building (hall-walls / -floor / -ceiling in the model) is four boxes: Hall 4, the corridor, the side room
+// off the corridor, Hall 5. The camera and the orbit point stay inside them, MARGIN from every wall, floor and
+// ceiling. The corridor and the side room reach MARGIN into their neighbours, so the doorways stay open.
+// A move that would leave the building ends at the nearest point inside it (the camera slides along the wall).
+const MARGIN = 0.4;
+const ROOMS = [   // [x0, x1, y0, y1, z0, z1] in metres (glTF / TD coordinates)
+  [-24.0, 24.9, 0, 10.0, -12.0, 17.0],      // Hall 4
+  [63.2, 86.0, 0, 10.1, -23.0, 20.0],       // Hall 5
+  [36.9, 51.3, 0, 10.0, 5.4, 32.3],         // side room off the corridor
+].map(([x0, x1, y0, y1, z0, z1]) => new THREE.Box3(new THREE.Vector3(x0 + MARGIN, y0 + MARGIN, z0 + MARGIN), new THREE.Vector3(x1 - MARGIN, y1 - MARGIN, z1 - MARGIN)));
+// the corridor (ceiling 4.5 m) reaches into both halls and into the side room's doorway, so the boxes touch
+ROOMS.push(new THREE.Box3(new THREE.Vector3(24.9 - MARGIN, MARGIN, -0.2 + MARGIN), new THREE.Vector3(63.2 + MARGIN, 4.5 - MARGIN, 5.4 - MARGIN)));
+ROOMS.push(new THREE.Box3(new THREE.Vector3(36.9 + MARGIN, MARGIN, 5.4 - 2 * MARGIN), new THREE.Vector3(51.3 - MARGIN, 4.5 - MARGIN, 5.4 + 2 * MARGIN)));
+const tmpP = new THREE.Vector3(), best = new THREE.Vector3();
+// p moved outside the building: it stops at the walls of the room(s) it was in (prev), never jumps to another room
+function keepInside(p, prev) {
+  if (ROOMS.some(b => b.containsPoint(p))) { prev.copy(p); return false; }
+  let rooms = ROOMS.filter(b => b.containsPoint(prev)); if (!rooms.length) rooms = ROOMS;
+  let bd = Infinity;
+  for (const b of rooms) { b.clampPoint(p, tmpP); const d = tmpP.distanceToSquared(p); if (d < bd) { bd = d; best.copy(tmpP); } }
+  p.copy(best); prev.copy(p); return true;
+}
+const prevCam = new THREE.Vector3(1.5, 1.7, 2.3), prevTarget = new THREE.Vector3(-7, 0.6, 2.3);   // inside Hall 4
+
 // ------------------------------------------------------------------ loop
 setView(VIEWS['Zone edge']);
 const clock = new THREE.Clock();
@@ -366,6 +392,8 @@ renderer.setAnimationLoop(() => {
   ledUniforms.uTime.value += dt;
   walk(dt);
   controls.update();
+  keepInside(controls.target, prevTarget);              // zoom-to-cursor and pan move the orbit point too
+  if (keepInside(camera.position, prevCam)) camera.lookAt(controls.target);
   liveFrame();
   composer.render();
   frames++;

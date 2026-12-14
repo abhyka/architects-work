@@ -1167,3 +1167,14 @@
     - `__v10.view` gives the floor area the image covers, which the viewer uses for the crops.
   - **Interaction.** Hold the mouse on a keystone, or hold keys 1–4, to press it; two stones held grow their connection. The stone's lid glows while held. A click on the zone floor sends a visitor there.
   - **Speed.** 40–50 fps on the dev Mac with the app open. The study image is 1260 × 1680; a smaller one did not help.
+- **Venue viewer: fill light behind the stands, camera collision (14 Dec 2026, Halim: "light up the area behind the stands a little bit and put some collision to the building so we cannot go out while zooming or moving").**
+  - **Fill light.** The hall lamps in the model only glow; they light nothing in the bake. So the halls were black outside the stand spots. `bake_venue_web.py` now adds six soft area lights at 7.5 m (`FILL`, a little warm), in the bake only:
+    - Hall 4: behind the back stand, and along the two side walls behind the stands;
+    - Hall 5: behind the stand and at both ends.
+
+    They give 5 W per m² (`--fill`; 0 = off). 2 W per m² lit the floor too faintly to notice. The installation (canvas and zone) gets no fill.
+  - **Collision.** The building (the model's hall walls, floor and ceiling) is four boxes: Hall 4, the corridor (4.5 m ceiling), the side room off the corridor, and Hall 5. The camera and its orbit point stay 40 cm inside them while orbiting, zooming, panning or walking.
+    - The corridor boxes reach into their neighbours, so the doorways stay open.
+    - A move that would leave the building stops at the walls of the room it started in; the camera slides along them. Snapping to the nearest room first made a hard zoom-out jump from Hall 4 to Hall 5.
+    - The view buttons may still jump anywhere.
+    - Stands, curtains and stones have no collision: you can walk through them.
