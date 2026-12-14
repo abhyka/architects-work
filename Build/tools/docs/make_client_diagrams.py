@@ -306,7 +306,7 @@ def rig_section():
     b += rect(cx - 14, ry + 2, 28, 14, fill=ACCENT, stroke='none', rx=3) + text(cx + 22, ry + 32, 'depth / IR camera', 12, ACCENT, anchor='start')
     hs = 0.7
     for kx in (ox + 1.2 * s, ox + 2.9 * s):
-        b += egg(kx, fy, 40 * hs, 100 * hs)
+        b += egg(kx, fy, 40 * hs, 100 * hs, drop=TILT * hs)
     b += text(ox + 2.05 * s, fy - 100 * hs - 12, 'keystones (1 m)', 12)
     px = ox + (cd + 2.6) * s     # visitor
     b += circle(px, fy - 160 * hs - 10, 10, fill=INK, stroke='none') + line(px, fy - 160 * hs, px, fy - 80 * hs, sw=4) + line(px, fy - 80 * hs, px - 8, fy, sw=3) + line(px, fy - 80 * hs, px + 8, fy, sw=3)
@@ -407,14 +407,14 @@ def hall5_front():
 
 def hall5_side():
     s = 40.0
-    ox, fy = 70, 360
+    ox, fy = 90, 380
     b = text(ox + 7 * s, 40, 'SIDE VIEW', 13, MUTED, weight='bold')
     b += line(ox - 30, fy, ox + 14.5 * s, fy, stroke=MUTED, sw=2)
     # entrance wall with the projector above the door (left), canvases on their elevation (right)
-    b += rect(ox - 12, fy - 4.2 * s, 12, 4.2 * s, fill='#e5e5ea', stroke=MUTED, sw=1)
-    b += rect(ox - 12, fy - 3.0 * s, 12, 3.0 * s, fill='#ffffff', stroke=MUTED, sw=1)
+    b += rect(ox - 12, fy - 5.6 * s, 12, 5.6 * s, fill='#e5e5ea', stroke=MUTED, sw=1)
+    b += rect(ox - 12, fy - 3.5 * s, 12, 3.5 * s, fill='#ffffff', stroke=MUTED, sw=1)
     b += text(ox - 6, fy + 20, 'entrance from the corridor', 12, MUTED, anchor='start')
-    px, py = ox + 10, fy - 3.6 * s
+    px, py = ox + 10, fy - 5.0 * s
     cx = ox + 11 * s
     b += rect(cx, fy - 1 * s, 18, 1 * s, fill='#e5e5ea', stroke=INK, sw=1)
     b += rect(cx + 6, fy - 5 * s, 8, 4 * s, fill=CANVAS, stroke='none')
@@ -422,6 +422,7 @@ def hall5_side():
     b += rect(px, py - 6, 26, 16, fill=INK, stroke='none', rx=3)
     b += text(px + 2, py - 14, 'projector, above the entrance, angled toward the canvases', 12, anchor='start')
     b += dim(ox, fy + 44, cx + 6, fy + 44, '10–11.5 m', side=1)
+    b += dim(ox - 30, fy, ox - 30, py, '5 m', side=-1)
     b += text(cx + 30, fy - 3 * s, 'canvases', 12, anchor='start') + text(cx + 30, fy - 3 * s + 16, '4 m high', 12, MUTED, anchor='start')
     b += text(cx + 30, fy - 0.4 * s, 'on 1 m elevation', 12, MUTED, anchor='start')
     b += circle(ox + 6.5 * s, fy - 1.6 * s - 10, 9, fill=INK, stroke='none') + line(ox + 6.5 * s, fy - 1.6 * s, ox + 6.5 * s, fy - 0.8 * s, sw=4)

@@ -343,10 +343,10 @@ Hall 5 carries an **echo of the network**. Visitors who followed the signal thro
 | | |
 |---|---|
 | **Surface** | three canvases, 7 × 4 m together, on a 1 m elevation (7 × 5 m in all) |
-| **Projector** | one, mounted **above the entrance from the corridor** and angled toward the canvases, **10–11.5 m** away |
+| **Projector** | one, mounted **at 5 m above the entrance from the corridor** and angled toward the canvases, **10–11.5 m** away |
 | **Image** | generated live by a show computer, the same way as in Hall 4 |
 
-![Side view: the projector above the corridor entrance, angled toward the canvases 10–11.5 m away](img/diagrams/hall5_side.png)
+![Side view: the projector at 5 m above the corridor entrance, angled toward the canvases 10–11.5 m away](img/diagrams/hall5_side.png)
 
 ---
 
