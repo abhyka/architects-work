@@ -388,3 +388,189 @@ In the interaction zone, the network continues from the main canvas across the s
 - when they leave the zone, the light fades and the network settles back.
 
 `[IMAGE: top view of the interaction zone with several visitors and their lights]`
+
+---
+
+## 7. Setup, calibration, troubleshooting
+
+This part starts once the keystones, projectors, cameras and network are in place. It covers the installation in Hall 4.
+
+### 7.1 What you need
+
+**Software**
+- **TouchDesigner 2025** (built on version 2025.33230).
+- The project folder, with the working file **`finished.toe`**. Keep the folder together: the file reads its settings, networks and calibration from the folders next to it.
+
+**Hardware (Hall 4)**
+- The **show computer**, with a dedicated graphics card.
+- The **projectors** above the main canvas and the interaction zone.
+- The **overhead depth or IR cameras** above the interaction zone.
+- The **keystones**, each connected with one network cable to the **PoE network switch**, which also connects the show computer.
+
+### 7.2 Setting up, step by step
+
+Do these in order, once per venue. Each step is explained in Section 7.3.
+
+1. **Open the project.** Open `finished.toe` in TouchDesigner. Select `/project1/controls` and press **P** to open the **control panel**. Every setting in this section is on that panel unless it says otherwise.
+2. **Projectors.** Open the projector window and line up the image on the floor with the alignment grid (7.3.1).
+3. **Cameras.** With the interaction zone empty, capture the background (7.3.2).
+4. **Keystones.** Switch on the switch, keep hands off the stones while they start, turn on the network input and touch each stone once (7.3.3).
+5. **Stone positions.** Open **Place Keystones** and drag each stone to where it really stands. A new network grows around the stones in about four seconds (7.3.4).
+6. **Test.** Run **Dummy Run** for a few minutes without visitors, then switch it off and test with real people (7.4).
+7. **Save.** Press **Cmd+S** (Mac) or **Ctrl+S** (Windows). The settings are stored in the file and in the `config/` folder.
+
+### 7.3 Calibration
+
+Calibration makes the **projected image**, the **floor**, the **cameras** and the **stones** agree. Each result is saved, so it is done once per venue, not at every start.
+
+| What changed | Redo |
+|---|---|
+| A new venue | everything (7.3.1–7.3.4) |
+| A projector was moved or bumped | 7.3.1 |
+| A camera was moved, or something new stands in the interaction zone | 7.3.2 |
+| A stone was moved | 7.3.4 |
+| A keystone's board was replaced | nothing: the board calibrates itself when it starts (7.3.3) |
+
+#### 7.3.1 Projectors
+
+**Page: Projectors**
+
+1. **Display:** leave it at **-1**: the window opens on the first screen that isn't the computer's own. If it lands on the wrong screen, set the number by hand. To list the screens, open the Textport (*Dialogs → Textport*) and type: `[(m.index, m.displayName) for m in monitors]`
+2. **Projector Resolution:** the projector's own pixels. The image is fitted into it, with black around.
+3. **Open on Display** opens a borderless, full-screen window on the projector, with no cursor. **Esc** (with that window focused) or **Close** closes it.
+4. Turn on the **Alignment Grid**: a frame, a half-size square, a centre cross and the **seam** (the line where the main canvas meets the interaction zone) are drawn on the image.
+5. **Rotate 90** turns the image a quarter turn; **Flip X / Flip Y** if the image comes out mirrored.
+6. Move or zoom the projector until the grid's frame sits on the edges of the floor area. If the projector can't hang exactly straight, turn on **Corner Pin** and move the four corners until the frame fits.
+7. **Brightness** dims or brightens the whole image. Turn the grid off and save.
+
+Other settings on this page:
+- **Edge Fade** and **Zone Vignette**: how softly the images fade out at their outer edges.
+- **Join Seam** (on by default): no fade on the shared edge, so the network runs unbroken from the interaction zone into the main canvas.
+
+#### 7.3.2 Cameras (where people are)
+
+**Page: Inputs.** More settings are on the `tracking` component (`/project1/tracking`, page *Depth*).
+
+1. **Source: depth.** The camera image now feeds the tracking.
+2. **Capture the background.** With **nobody in the zone**, press **Capture Background**. The camera remembers the depth of the empty floor. From then on, a person is anything at least 20 cm above it (*Height Threshold*). The floor, the stones and anything that was there during the capture are ignored. The background is saved to `config/depth_background.npy`.
+3. **Check:** walk through the zone. The soft light should stay under your feet everywhere, including the corners.
+
+The cameras look straight down on the zone, so no further calibration is needed.
+
+Settings on the `tracking` component, Depth page (change only when needed):
+- **Depth Min / Max (m)**: only what is between these distances from the camera counts.
+- **Min Blob Size**: anything smaller is ignored (bags, small objects).
+- **Merge Distance**: two detections closer than this become one person.
+
+#### 7.3.3 Keystones (what counts as a touch)
+
+**Page: Inputs.**
+
+Each keystone calibrates itself, so normally there is nothing to set:
+- **At power-up** it waits a moment, then measures its untouched surface as its **baseline**. *Keep hands off the stones while the switch starts.*
+- **While running** the baseline follows slow changes (temperature, humidity) as long as nobody touches the stone.
+- **A touch** has to last 80 ms and a **release** 250 ms before it counts, so an uneven grip doesn't flicker on and off.
+- **Stuck touch:** a stone that reads "touched" for **60 s** releases and measures a new baseline. A *weak* touch (someone leaning against the stone rather than a hand on top) releases after **8 s**. A hand that is really still there simply touches again.
+- **Recalibrate by hand:** press the **BOOT** button on the stone's board, with hands off the stone. Or switch the stone off and on by unplugging its network cable.
+
+**Connecting:** turn on **OSC (ESP32)**. TouchDesigner listens on port **7000**. The first time, the operating system asks whether TouchDesigner may accept incoming connections: choose **Allow**. Then touch each stone: it should light up in the projection, and `touch/null_out_touch` shows `touched = 1` while a hand is on it. The keystones' network settings are in the [Keystone blueprint](keystone-blueprint.md), Section 6.
+
+#### 7.3.4 Stone positions (where the network grows)
+
+**Page: Main canvas v10 → Place Keystones (opens editor).**
+
+`[IMAGE: the keystone editor: a to-scale top view of the main canvas with the stones to drag]`
+
+1. A to-scale top view of the main canvas opens. The top is the back of the canvas; the bottom is the side facing the interaction zone and the visitors.
+2. **Drag each stone** to where it really stands. Measure from a corner of the projected canvas, or use the alignment grid as a reference.
+3. **On release** the positions are saved to `config/venue_poc.json` and a new network is grown around them. TouchDesigner pauses for about **four seconds** while it does this; that is normal.
+
+### 7.4 Running a show day
+
+**Before opening**
+1. Switch on the projectors, the network switch (hands off the stones while they start) and the show computer.
+2. Open `finished.toe` and open the projector window (Projectors → **Open on Display**).
+3. On the **Inputs** page check: **Dummy Run off**, Source **depth**, **OSC (ESP32)** on, **Keyboard Visitors** and **Keyboard (touch)** off.
+4. Walk through the interaction zone and touch every stone once.
+
+**During the day**
+- Nothing needs to be done. The network returns to idle by itself when the area is empty.
+- **Reset state** (Main canvas v10 page) clears all lights, touches and ripples without changing the network.
+- **Bake** grows a completely new network (about four seconds, the image pauses). Do this only when there are no visitors.
+
+**After closing**
+- Close the projector window and TouchDesigner. Save only if something was changed on purpose.
+
+**After a crash or power cut**
+1. Restart the computer and open `finished.toe`.
+2. Open the projector window again (it doesn't open by itself).
+3. Check the Inputs page (*Before opening*, step 3).
+4. Calibration is not lost: it is saved in `config/` and in the file.
+
+### 7.5 Troubleshooting
+
+#### 7.5.1 Tools for finding a problem
+
+| Tool | Where | What it tells you |
+|---|---|---|
+| **Dummy Run** | Inputs page | simulated visitors walk in, touch stones and leave, in a loop. If the projection reacts, the visuals work, and any problem is in the real inputs. **Dummy: Visitors Only** simulates people but leaves touch to the real stones |
+| **Test touch K1–K4** | Main canvas v10 page | touches a stone without the hardware |
+| **Keyboard** | while TouchDesigner is focused | **1 2 3 4** (hold) touch K1–K4; **q w e r** add or remove a visitor at one of four spots in front of the canvas |
+| **Projector image** | `/project1/output/null_out_joined` (view the node in TouchDesigner) | exactly what the projector gets |
+| **Touch output** | `/project1/touch/null_out_touch` | `touched` per stone, as the system sees it |
+| **People output** | `/project1/tracking/null_out_people` | every tracked person, with position in metres |
+| **Errors** | red or yellow marks on nodes; *Dialogs → Textport* | errors (red), warnings (yellow), messages |
+| **Frame rate** | TouchDesigner's top bar (FPS) | should stay at 60. Lower means the computer is overloaded |
+| **Network lights** | the RJ45 socket in the stone and the switch port | LINK on: cable and switch OK; ACT flickering: data flows |
+
+**First question for any problem: does Dummy Run work?**
+- **Yes:** the software works; the problem is a real input (cameras or keystones).
+- **No:** the problem is in the projection or the software (7.5.3).
+
+#### 7.5.2 Keystones
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| No stone reacts | input off, or TouchDesigner blocked by the firewall | **OSC (ESP32)** on (Inputs page); **Touch Input** on (Main canvas v10 page); allow TouchDesigner in the firewall |
+| One stone doesn't react | cable, switch port or board | check the network lights on the stone and the switch; plug the cable into another switch port |
+| Nothing arrives at all | the show computer has the wrong network address | set the show computer to the fixed address the keystones send to ([Keystone blueprint](keystone-blueprint.md), Section 6) |
+| A stone stays "touched" with no one on it | metal or a bag against it, a wet surface, or it started while being touched | remove the cause and press **BOOT** (hands off); otherwise it releases by itself after 8–60 s |
+| A stone triggers by itself | sensitivity too high for the stone | raise `TOUCH_ON` / `TOUCH_OFF` in the firmware (7.6) |
+| A touch is hard to trigger | sensitivity too low for the stone | lower `TOUCH_ON` / `TOUCH_OFF` in the firmware |
+
+#### 7.5.3 Projection
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Projector shows nothing / the computer's desktop | window not open, or on the wrong screen | **Open on Display**; set **Display** by hand (7.3.1) |
+| Window opens on the computer's own screen | no projector found when it opened | connect the projector first, then **Close** and **Open on Display** again |
+| Main canvas black | Loop Source not on v10, or brightness 0 | Main canvas v10 → **Loop Source: v10**, **Loop Brightness** above 0 |
+| Interaction zone black | zone render off | Interaction zone → **Zone Render** on |
+| Image mirrored or upside down | projector mounting | **Flip X / Flip Y** or **Rotate 90** (Projectors page), or the projector's own ceiling mode |
+| Threads don't line up where canvas and zone meet | **Join Seam** off | turn **Join Seam** on (Projectors page) |
+| Image stutters, FPS below 60 | computer overloaded | close other programs; lower **Connections** or **Hyphae** and **Bake** (fewer threads) |
+| The network looks different after a restart or Bake | a new network was grown | set **Seed** back to the previous number and **Bake** |
+| Image pauses for a few seconds | a Bake is running (also after moving a stone in the editor) | normal; wait about four seconds |
+
+#### 7.5.4 Tracking (visitors)
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Nobody is detected | Source not *depth*, camera not connected, people outside the depth range | Inputs → Source **depth**; check the camera cable; **Depth Min / Max** on the tracking component |
+| A visitor light where nobody stands ("ghost") | a new object in the zone, or the background was captured with people in it | remove the object, or **Capture Background** again with the zone empty |
+| Visitors appear while someone types | keyboard visitors (q w e r) are on | turn off **Keyboard Visitors** on the Inputs page |
+| One person shows as two | two parts of the body detected separately | raise **Merge Distance** on the tracking component |
+| Simulated people walk around during the show | Dummy Run left on | **Dummy Run** off |
+
+### 7.6 Files and settings
+
+| File | What it holds | Venue-specific? |
+|---|---|---|
+| `finished.toe` | the whole project: projector window, the look and all settings | partly (display numbers) |
+| `config/venue_poc.json` | canvas and zone size, keystone positions | yes |
+| `config/depth_background.npy` | the empty-floor depth background | yes, redo per venue |
+| `firmware/keystone_esp32/` | the keystone board program; the touch thresholds are at the top (`TOUCH_ON`, `TOUCH_OFF`, `MAX_HOLD_MS`) | no |
+
+- **Backups:** TouchDesigner may also save numbered copies (`finished.1.toe`, `finished.2.toe`, …). These are earlier versions; the one to open is always `finished.toe`.
+- **Before changing a venue:** copy the `config/` folder, so the previous venue can be restored.
+- **Changing the firmware** (for example the touch thresholds) needs the Arduino IDE; the steps are in `firmware/keystone_esp32/README.md`.
