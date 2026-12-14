@@ -267,7 +267,7 @@ This part starts once the stones, projectors and camera are in place.
 
 **Software**
 - **TouchDesigner 2025** (the project was built on version 2025.33230).
-- The project folder, with the working file **`polishing.toe`**. Keep the folder together: the file reads its settings, networks and calibration from the folders next to it.
+- The project folder, with the working file **`finished.toe`**. Keep the folder together: the file reads its settings, networks and calibration from the folders next to it.
 
 **Hardware per main canvas + interaction zone**
 - A computer (the PoC runs on Macs) with a dedicated graphics card.
@@ -280,7 +280,7 @@ This part starts once the stones, projectors and camera are in place.
 
 Do these in order, once per room. Each step is explained in more detail in Section 4.3.
 
-1. **Open the project.** Open `polishing.toe` in TouchDesigner. Select `/project1/controls` and press **P** to open the **control panel**. Everything in this manual is on that panel unless it says otherwise.
+1. **Open the project.** Open `finished.toe` in TouchDesigner. Select `/project1/controls` and press **P** to open the **control panel**. Everything in this manual is on that panel unless it says otherwise.
 2. **Projectors.** Connect the projector and open the projector window (Projectors page). Line up the image on the floor using the alignment grid (4.3.1).
 3. **Depth camera.** With the interaction zone empty, capture the background. Then run **Auto Calibrate** by standing on each corner marker in turn (4.3.2).
 4. **Keystones.** Plug in the boards, switch on their input and touch each stone once (4.3.3).
@@ -369,7 +369,7 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 
 **Before opening**
 1. Switch on the projectors, the computer and the keystone boards (hands off the stones while the boards start).
-2. Open `polishing.toe`, open the projector windows (Projectors → **Open on Display**).
+2. Open `finished.toe`, open the projector windows (Projectors → **Open on Display**).
 3. On the **Inputs** page check: **Dummy Run off**, Source **depth**, **Serial (USB)** or **OSC** on.
 4. Walk through the zone and touch every stone once.
 5. Turn **Keyboard Visitors** and **Keyboard (touch)** off if anyone might type on the show computer (4.5.1).
@@ -444,7 +444,7 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 
 #### 4.5.5 After a crash or power cut
 
-1. Restart the computer, open `polishing.toe`.
+1. Restart the computer, open `finished.toe`.
 2. Open the projector windows again (they don't open by themselves).
 3. Check the Inputs page (4.4, *Before opening*).
 4. Calibration is not lost: it is saved in `config/` and in the file.
@@ -453,14 +453,14 @@ Each board calibrates its own sensor, so normally there is nothing to set:
 
 | File | What it holds | Room-specific? |
 |---|---|---|
-| `polishing.toe` | the whole project, including projector windows, the look and all settings | partly (display numbers) |
+| `finished.toe` | the whole project, including projector windows, the look and all settings | partly (display numbers) |
 | `config/venue_poc.json` | canvas and zone size, keystone positions | yes |
 | `config/depth_background.npy` | the empty-room depth background | yes, redo per room |
 | `config/tracking_calibration.json` | the camera-to-floor mapping | yes, redo per room |
 | `firmware/keystone_esp32/` | the keystone board program; the touch thresholds are at the top (`TOUCH_ON`, `TOUCH_OFF`, `MAX_HOLD_MS`) | no |
 | `docs/decisions.md` | why everything is the way it is | no |
 
-- **Backups:** TouchDesigner may also save numbered copies (`polishing.1.toe`, `polishing.2.toe`, …). These are earlier versions; the one to open is always `polishing.toe`.
+- **Backups:** TouchDesigner may also save numbered copies (`finished.1.toe`, `finished.2.toe`, …). These are earlier versions; the one to open is always `finished.toe`.
 - **Before changing a venue:** copy the `config/` folder, so the previous room can be restored.
 - **Changing the firmware** (for example the touch thresholds) needs the Arduino IDE; the steps are in `firmware/keystone_esp32/README.md`.
 

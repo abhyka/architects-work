@@ -25,7 +25,7 @@ Everything also runs without hardware (see Quick start below).
 
 ## Quick start (no hardware)
 
-1. Open **`polishing.toe`**, the working file.
+1. Open **`finished.toe`**, the working file.
 2. Open the parameters of **`/project1/controls`**, the control panel (select it and press P).
 3. Page **Inputs** → turn on **Dummy Run**. Simulated visitors walk in, touch stones and leave, in a loop.
 4. Watch `output/null_out_joined` (canvas + zone as one image, what the projector shows), or the two images on their own: `output/null_out_main_canvas` and `output/null_out_tracked_area`.
@@ -113,7 +113,7 @@ Then go to `http://localhost:8765/mycelium-3d.html`, or add `#zone` to the addre
 
 | Folder | What |
 |---|---|
-| `polishing.toe` | the working file (v10). `visual.toe` = the v9 version, `functionality.toe` = the functionality phase, kept for reference |
+| `finished.toe` | the working file (v10). `polishing.toe` = the last polishing-stage file, `visual.toe` = the v9 version, `functionality.toe` = the functionality phase, kept for reference |
 | `code/python/<comp>/`, `code/glsl/<comp>/` | every extension, callback and shader, synced with the operators in TouchDesigner |
 | `code/python/growth/` | the network generator `network_v10.py`, runnable outside TouchDesigner |
 | `config/` | the venue (`venue_poc.json`: canvas 4 × 2.5 m, interaction zone 4 × 3 m) and room-specific calibration |
