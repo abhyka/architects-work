@@ -278,3 +278,39 @@ New areas are added next to the minimum area. Each new area brings at least **4 
 | **Minimum** | one main canvas area and its interaction zone |
 | **More areas** | areas added in depth (keystones and a projector each) or in width (plus an interaction zone each) |
 | **More projectors per area** | a second projector on the same area, from another angle, to fill in the shadows of visitors and stones |
+
+---
+
+## 4. Corridor
+
+`[IMAGE: mockup, the corridor seen from Hall 4, with the LED branches along the walls]`
+
+`[IMAGE: mockup, in front of the main entrance, where the branches start, looking toward Hall 5]`
+
+The corridor links the two halls. Here the network leaves the floor and becomes **light branches** along the corridor, guiding visitors from the main entrance toward each hall.
+
+### 4.1 The LED branches
+
+- **LED lights in the shape of branches** run along the corridor.
+- They start **in the middle, in front of the main entrance**, and grow outward in two directions: one branch toward **Hall 4**, one toward **Hall 5**.
+- Like the network in Hall 4, they are **white light**, organic in shape, and calm.
+
+`[IMAGE: elevation of the corridor wall with the branch shape, the starting point at the main entrance and the two directions]`
+
+### 4.2 What visitors see
+
+- **A soft glow, all the time.** The branches are always faintly lit, so they read as part of the space even when nothing moves.
+- **A signal toward each hall.** Every few seconds, a pulse of light leaves the main entrance and travels out along both branches, one toward Hall 4 and one toward Hall 5. It invites visitors arriving at the entrance to follow it into the halls.
+- **Calm rhythm.** The pulses are slow and spaced out, in the same quiet mood as the installation.
+
+`[IMAGE: sequence of three frames: the pulse leaving the entrance, halfway, arriving at the hall]`
+
+### 4.3 Tech
+
+| | |
+|---|---|
+| **LEDs** | addressable LED strips (each LED can be set separately), 12 V, mounted along the branch shapes |
+| **Driver** | an **Art-Net** node: it receives the light pattern over the network and drives the strips |
+| **Control** | the pattern is generated live by a show computer and sent to the Art-Net node over the installation's closed network |
+
+`[IMAGE: system diagram: show computer → network switch → Art-Net node → LED branches]`
