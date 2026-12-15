@@ -1,14 +1,14 @@
 # Organic Connections: how we made it
 
-*Draft chapter for the final report: the technology and the design of the projected network. Halim, DEVINE bachelor thesis (with Irina, who works on the materials and the physical stones), for ARCHITECT@WORK Kortrijk 2027. Written 9 December 2026, at the end of the proof-of-concept phase. "We" in this chapter is Halim working with an AI coding assistant (Section 6). Images are in `img/`, numbered in the order they appear.*
+*How we made the technology and the design of the projected network: a chapter for the final report, shared with ARCHITECT@WORK. Halim, DEVINE bachelor thesis (with Irina, who works on the materials and the physical stones), for ARCHITECT@WORK Kortrijk 2027. Written 9 December 2026 at the end of the proof-of-concept phase, updated 15 December 2026. "We" in this chapter is Halim working with an AI coding assistant (Section 6). Images are in `img/`, numbered in the order they appear.*
 
 ---
 
 ## 1. In short
 
-Organic Connections is a living network projected onto the floor of Kortrijk Xpo. It looks like mycelium hanging in the dark between a set of standing stones. When a visitor touches a stone (a **keystone**), its threads light up, a soft ripple runs through the network and the threads reach toward the other stones. When two people hold two stones at the same time, the stones connect. Walking through the interaction zone in front of the canvas brings a light that follows your feet. When everyone leaves, the network slowly settles back to rest.
+Organic Connections is a living network projected onto the floor of Kortrijk Xpo. It looks like mycelium hanging in the dark between a set of standing stones. When a visitor touches a stone (a **keystone**), its threads light up and a soft ripple runs out around it, while the other stones softly invite a second person. When two people hold two stones at the same time, the threads between them grow toward each other, meet, turn blue and carry light. Walking through the interaction zone in front of the canvas brings a light that follows your feet. When everyone leaves, the network slowly settles back to rest.
 
-It took us about five weeks, from the first TouchDesigner sketches on 2 November to a working proof of concept on 9 December. In that time we built and rejected **ten visual directions** before arriving at the final one, *v10 · hanging mycelium*. In the same period we built the full interaction loop, with real touch stones, a depth camera and two projectors. This chapter tells that story: what we tried, what each attempt taught us, why we chose what we chose, and how the final system works.
+It took us about five weeks, from the first TouchDesigner sketches on 2 November to a working proof of concept on 9 December. In that time we built and rejected **ten visual directions** before arriving at the final one, *v10 · hanging mycelium*. In the same period we built the full interaction loop, with real touch stones, a depth camera and projection. In the week after, we made the connections clearer after client feedback, prepared the jury setup, and placed the installation in a 3D model of the venue to show the client what it will look like. This chapter tells that story: what we tried, what each attempt taught us, why we chose what we chose, and how the final system works.
 
 ---
 
@@ -81,8 +81,8 @@ The installation runs through five **states**:
 |---|---|
 | **Idle** | Nobody there. The network breathes: a few soft lights drift slowly through it and reveal parts of it, then let it fall back into the dark. |
 | **Approaching** | Someone enters the interaction zone. A light follows their feet, and the threads of the zone light up around them. |
-| **Interacting** | Someone touches a keystone. The stone's threads swell with light, a ripple runs out through the network, and its threads grow halfway toward every other stone. |
-| **Network** | Two or more stones are held at the same time. The threads between them grow from both stones until they meet, flash and pulse between them. |
+| **Interacting** | Someone touches a keystone. The stone's threads swell with light, a ripple runs out around it, and its threads reach a little way toward the other stones. The other stones pulse softly, inviting a second person. |
+| **Network** | Two or more stones are held at the same time. The threads between them grow from both stones until they meet, turn blue and carry light back and forth; the rest of the network dims. |
 | **Leaving** | People walk away. The network releases slowly and returns to idle. |
 
 The emotion we aimed for, decided on 7 December, is **calm**: "even at its highest moments calm, with enough movement that it reads alive". That one word ended up steering most of the late decisions (Section 4.7).
@@ -132,7 +132,7 @@ Before polishing any look, we built the **whole interaction loop with placeholde
 
 The **first real keystone** worked on 26 November: an ESP32-S3 microcontroller with a foil pad as a capacitive touch sensor and an LED strip. It sent its touches over USB to TouchDesigner, which switched to *interacting*. The Kinect tracked a person at the desk on 24 November.
 
-The touch rules were set here and never changed:
+The touch rules were set here; only how far a single touch reaches changed later (Section 4.10):
 - **one stone touched** → it reaches **halfway** toward every other stone;
 - **two or more stones touched** → the network forms **between** them;
 - **released** → the growth shrinks back.
@@ -228,9 +228,9 @@ At the final jury (17 December) we show the installation on a **scale model of H
 What we show, and how:
 - **The real keystones:** the touch boards are connected as in the proof of concept, so the jury can touch the stones on the model and see the network answer (keys 1–4 on the laptop as a backup).
 - **Simulated visitors:** a scale model has no room for people to walk in, so visitors in the zone are simulated. Dummy Run got a **Visitors Only** option: simulated people walk into the zone, wander and leave, while touch stays real.
-- **One image for one projector:** the PoC uses two projectors, one per zone. For the model, the canvas and the zone are joined into **one image** at the same scale (canvas on top of the zone, the network running across the seam), so a single projector covers both.
+- **One image for one projector:** in the test room the canvas and the zone each had a projector. For the model, the canvas and the zone are joined into **one image** at the same scale (canvas on top of the zone, the network running across the seam), so a single projector covers both.
 
-The **Model** page in the control panel fits that image to the model:
+The **Projectors** page in the control panel fits that image to the model. Since 11 December this is one projector component for every case: its **Show** setting picks canvas and zone joined (the jury), the canvas only, or the zone only, so a second projector later is a copy with another Show setting.
 - **Projector resolution:** the image is fitted into the projector's own resolution, with black around it.
 - **Rotate 90°:** canvas plus zone (4 × 5.5 m) is deeper than it is wide, so it is turned to use more of a widescreen projector. It can be switched off if the model stands the other way.
 - **Flip:** horizontal and vertical, for however the projector is mounted.
@@ -240,12 +240,48 @@ The **Model** page in the control panel fits that image to the model:
 ![Model projector output with the alignment grid: rotated, the main canvas on the left, the interaction zone on the right; the line just left of the centre cross is the seam](img/26_model_projector_grid.jpg)
 
 **Setting up on the day:**
-1. Open the model window on the projector and switch on the grid.
+1. Open the projector window on the projector and switch on the grid.
 2. Set rotate, flip and the corner pin until the grid's frame sits on the model's edges.
 3. Drag the stones in the keystone editor to where they stand on the model, so the network grows around them.
 4. Turn on Dummy Run with Visitors Only, plug in the keystone boards and touch each stone once.
 
 The image keeps the PoC's proportions (canvas 4 × 2.5 m, zone 4 × 3 m). If the model has other proportions, only the venue file changes: the network is generated for whatever size it is given.
+
+### 4.10 11 December: clear connections (client feedback)
+
+The client's feedback after seeing v10: *"the connection between stones needs to be more obvious: right now it looks like all 4 stones connect when I press one."* They were right. One held stone lit all of its routes, grew halfway along every one of them, and its ripple ran through the whole network. A real connection was the same white light, only brighter.
+
+We changed the touch, again in the browser study first, without changing the network itself:
+- **One touch stays local.** A single held stone reaches only a quarter of the way toward the others, and its glow and ripple fade within about a metre.
+- **The other stones invite.** While one stone is held, the untouched stones pulse softly at their base: a hint that a second person is needed. We kept this subtle; when the invitation was as bright as the touch, it repeated the original problem.
+- **A connection is a different event.** Both fronts grow and meet in the middle, a wave runs out from the meeting point, the route turns **blue** and carries small packets of light both ways, and the rest of the network dims.
+
+Measured from the projector's view, a connected route now stands out about 2.5 times more from the rest of the network than before, plus the colour. The same day it was ported to TouchDesigner.
+
+![Before and after: one touch with the old rule (left) lights the whole network; one touch now (middle) stays local; two stones held (right): the connection meets, turns blue and carries light](img/27_v10_clear_connections.jpg)
+
+### 4.11 11 December: one projector, fewer parts
+
+With the look settled, we removed everything the proof of concept no longer used, so the project is easier to hand over and to understand:
+- **One projector component** instead of separate canvas, zone and model windows (Section 4.9).
+- **The state and network components** were removed. The touch and connection rules now live where the light is computed, so nothing read them any more. The experience states stay part of the concept (Section 3).
+- **The webcam tracking source and the angled test-room projector** were removed: the Kinect or simulated walkers cover tracking, and every projector hangs straight down.
+- **The glow:** 18 hand-built nodes per image were replaced by one TouchDesigner Bloom TOP, after an automatic search found settings that match the old glow to within about 1/255 per pixel.
+
+### 4.12 12–15 December: the installation in the venue
+
+To show the client what the installation will look like at the fair, we placed it in a **3D model of Kortrijk Xpo** in Blender: Hall 4, the corridor and Hall 5, with the hall heights from the venue's datasheets and lighting after earlier editions of the fair. The keystones stand at the positions from the TouchDesigner venue file, and the recorded network plays on the projected floor.
+
+We then used that model in three ways:
+- **Live in TouchDesigner:** the model is imported into the project as a **venue preview**, with the live network projected onto its floor. Touching a stone or starting a Dummy Run shows the result in the hall right away, and a camera tour records a walkthrough video.
+- **In the browser:** a three.js viewer with the light baked in at high quality. It runs the live browser study on the floor, so you can click a keystone in the hall and watch the network answer.
+- **As renders:** high-quality still images (Blender's Cycles renderer) for the client document, including the corridor's LED branches (redrawn as simple, curving branches in the network's own line style), the three raised canvases in Hall 5, and simple figures as visitors.
+
+![The venue preview in TouchDesigner: a stone touched during a Dummy Run](img/28_venue_preview_td.jpg)
+![A render of Hall 4 from the edge of the interaction zone](img/29_venue_render_hall4.jpg)
+![The corridor: LED branches carry a signal from the main entrance toward Hall 4](img/30_venue_render_corridor.jpg)
+
+The model is a presentation tool, not part of the show: the show outputs are unchanged. The keystone positions in it are provisional until the final placement blueprint.
 
 ---
 
@@ -264,8 +300,11 @@ The image keeps the PoC's proportions (canvas 4 × 2.5 m, zone 4 × 3 m). If the
 | A network hanging between the stones, in a volume up to their height | joins the tops of the standing stones, and the threads sagging toward the floor give depth from above | a flat floor network |
 | Canvas and zone as one network | visitors should feel they walk *into* the same organism | a separate effect at people's feet (rings, streaming branches) |
 | One board and one cable per stone | a stone's touch can never be mistaken for another's | one board reading several stones |
-| A closed LAN for the venue, if USB-C doesn't reach (planned) | the venue network is off limits and guest Wi-Fi is too unreliable; Ethernet runs 100 m and PoE powers the board over the same cable | venue or guest networks |
-| Touch over USB for the proof of concept | reliable at the desk; Wi-Fi/OSC is kept for the venue | Wi-Fi first |
+| Keystones on a closed network with Ethernet and Power over Ethernet for the show (14 Dec) | USB-C reaches only about 4 m; the venue network is off limits and guest Wi-Fi is too unreliable; Ethernet runs 100 m and PoE powers the board over the same cable | USB at venue distances, venue or guest networks |
+| Touch over USB for the proof of concept | reliable at the desk | Wi-Fi first |
+| A single touch stays local; a connection is a different event (11 Dec) | the client saw "all 4 stones connect when I press one"; a connection has to look different from a touch | one touch lighting the whole network |
+| One projector component with a Show setting (11 Dec) | the jury projects canvas and zone as one image; any other setup is a copy with another Show setting | separate windows per surface |
+| The venue as a 3D model for presentation only (13 Dec) | the client needs to see the installation in the hall; the show outputs stay untouched | building the show inside the venue model |
 | TouchDesigner nodes first, code only where needed | easier to read and change for the team; code only where nodes can't (the network generator, the line shader, the touch rules) | writing everything in code |
 
 ---
@@ -293,7 +332,8 @@ The technical build was done together with an AI coding assistant: **Claude Code
 - **Nodes for everything else:** glow, tone curve, edge fades, projector mapping, recorders, the control panel.
 - **Measuring instead of guessing:** frame times, which operator costs what, how far tracked feet land from the projected marker, how bright a thread is at a given point.
 - **Debugging:** for example a flicker in v9 (found by measuring frame-to-frame differences), touches that got stuck on crumpled foil, and the whole network going black after an hour of idle (tiny numbers that the shader read as invalid).
-- **Documentation:** the decisions log, the port plans, the README, the annotations inside the TouchDesigner project, and the first draft of this chapter.
+- **The venue:** the Blender scripts that trim and light the venue model, place the stones and grow the corridor branches; the venue preview in TouchDesigner; the three.js viewer; the renders and diagrams in the client document.
+- **Documentation:** the decisions log, the port plans, the README, the annotations inside the TouchDesigner project, the client document, and the first draft of this chapter.
 
 ### 6.3 What it couldn't do, and how we handled it
 
@@ -313,9 +353,9 @@ The full record is in the git history (one commit per step) and in `docs/decisio
 - **Main canvas:** 4 × 2.5 m of floor, projected straight down by projector 1 (1280 × 800). Four keystones (K1–K4) stand on it at their positions from the venue file.
 - **Interaction zone:** 4 × 3 m of floor in front of the canvas, projected by projector 2. A Kinect depth camera tracks people there.
 - **Test room versus venue:** in our test room, projector 2 could only stand at an angle, so its image is corner-pin mapped. This is for testing only. In the real installation (Hall 4) every zone, including the interaction zone, is projected straight down from the 5 m rig, with overhead tracking added for the interaction zone.
-- **Keystones:** each stone gets an ESP32-S3 board with a capacitive pad (the physical stones aren't made yet; the boards are tested with foil pads). A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. The boards connect over USB (OSC over Wi-Fi is also supported).
+- **Keystones:** each stone gets an ESP32-S3 board with a capacitive pad (the physical stones aren't made yet; the boards are tested with foil pads). A touch has to last 80 ms and a release 250 ms before it counts, so a hand on crumpled foil doesn't flicker. In the proof of concept the boards connect over USB (OSC over Wi-Fi is also supported); for the show they move to Ethernet with Power over Ethernet (Section 7.7).
 - **Hanging stones:** decorative stones hung from the ceiling (5 m). They are not connected to TouchDesigner or to the visuals.
-- **Computers:** Mac A runs the main canvas and the keystones; Mac B runs the zone and the Kinect.
+- **Computers:** in the test room, Mac A ran the main canvas and the keystones and Mac B the zone and the Kinect. For the jury, one computer drives one projector above the scale model, with canvas and zone joined into one image (Section 4.9).
 - **Keystone connection:** each stone has its own ESP32 board on its own USB-C cable, so the signals of different stones can never be confused. This works at the desk, but USB-C is only specified for short runs (Section 7.7).
 
 ### 7.2 The software
@@ -323,19 +363,19 @@ The full record is in the git history (one commit per step) and in `docs/decisio
 Everything runs in one TouchDesigner project (`finished.toe`), made of components with fixed data formats between them:
 
 ```
-inputs                      logic                     visuals                       outputs
-tracking  (people)   ──┐    state   (idle → ...)  ─┐   render_v10                    output
-touch     (keystones) ─┼──▶ network (connections) ─┼─▶  main canvas  → loop ───────▶ main canvas projector
-config    (venue)    ──┘                            └─▶  zone         ─────────────▶ interaction zone projector
+inputs                        visuals                              outputs
+tracking  (people)   ──┐      render_v10                           output → projector
+touch     (keystones) ─┼────▶   main canvas → loop ──────────────▶   Show: canvas + zone (jury),
+config    (venue)    ──┘        interaction zone ────────────────▶         canvas only, zone only
+                              venue (preview only: the installation in the 3D hall)
 ```
 
 - **config** reads the venue file: canvas size, keystone positions and sizes, tracked area.
 - **tracking** turns the Kinect (or simulated walkers, the mouse or keys) into people with a position in metres.
 - **touch** turns the boards (or keys, or random test touches) into "stone K1 is held".
-- **network** applies the touch rules: which stones reach toward which.
-- **state** decides the mood: idle, approaching, interacting, network or leaving.
-- **render_v10** draws the mycelium (below).
-- **output** makes one image per projector, with an edge fade, the mapping, and a combined test view.
+- **render_v10** draws the mycelium and applies the touch rules: how far a touch reaches, which stones invite, when two stones connect (below).
+- **output** makes one image per surface with an edge fade, and the **projector** component shows the chosen image with its alignment grid, rotation, flip and corner pin.
+- **venue** is the preview of the installation in the 3D model of the hall (Section 4.12); it is not a show output.
 - **controls** is a single control panel for everything: look, network, projectors, inputs, calibration, Dummy Run.
 
 ### 7.3 The network
@@ -351,8 +391,8 @@ That is about 210,000 thread segments for the canvas and about 210,000 for the z
 
 - Every thread segment is drawn as a thin quad by one shader. Nothing is drawn brightly by default: the network sits in near-darkness and is **revealed by light**.
 - **Idle:** ten soft lights drift slowly through the volume and breathe (about a 7-second cycle). Lower threads are dimmer, so depth reads even from straight above. The threads sway slightly as in a draft, and the camera drifts very slowly.
-- **Touch:** the stone's light swells; a ripple runs outward along the network distance; its threads grow toward the other stones.
-- **Two stones held:** the band between them grows from both ends until the fronts meet, flashes, then pulses gently both ways.
+- **Touch:** the stone's light swells; a ripple runs outward and fades within about a metre; its threads reach a quarter of the way toward the other stones, which pulse softly to invite a second person.
+- **Two stones held:** the band between them grows from both ends until the fronts meet; a wave runs out from the meeting point, the band turns blue and carries packets of light both ways, and the rest of the network dims.
 - **Visitors in the zone:** each brings a breathing light that follows their feet and lights the zone's threads around them.
 - **Glow** is TouchDesigner's Bloom TOP, tuned until it matches the study's bloom (first rebuilt by hand from 18 nodes, then matched with one Bloom TOP: 11 Dec).
 
@@ -375,6 +415,7 @@ Every room is different: where the projectors hang, where the camera looks from,
 - **Distance range:** only what is between 1.5 and 4 m from the camera counts. Nothing too close to the lens or beyond the zone is counted.
 - **Four corners:** the camera sees the zone from its own position, and the projection itself may be stretched or mapped (in our test room, by the angled projector), so a simple scale doesn't line them up (the light drifted off people's feet). Instead, the system shows a ring on the floor in each corner of the zone. A person stands on it, the system records where the camera sees them, and after four corners it calculates a perspective mapping from camera to floor. Camera and projector then agree through the rings themselves, with no measuring tape.
 - **Auto Calibrate:** the first manual run was "one step behind": each corner was captured while Halim was already walking back to the laptop to press the button. Now the ring moves from corner to corner by itself and captures each one only when someone has stood still on it for two seconds. Result in the room: precise.
+- **At the venue:** the tracking cameras hang straight down over the zone, like the projectors, so the four-corner step was needed for our test room rather than for the hall.
 - **Saved per room:** the background and the corner mapping are saved as files that belong to that room, and are redone in every new space. When calibration is finished, the marker ring switches itself off. (We once found a "ghost visitor" that had been standing in a corner for 74 minutes: the marker from an unfinished calibration.)
 
 **3. Keystones: what counts as a touch.** Each board calibrates its own sensor.
@@ -403,10 +444,10 @@ Every room is different: where the projectors hang, where the camera looks from,
 - Longer runs need active cables or hubs. Each hub repeats the signal, and USB allows at most five in a chain, which gives about **20–30 m** in theory. Every extra active part is another point of failure at a fair.
 - In the venue, the cable from a stone has to run to the computer on the rig or at the edge of the floor: 5 m up to the rig plus several metres across. That is already past what a passive cable allows.
 
-**The plan if USB-C doesn't reach: a closed LAN just for the installation.**
+**The plan for the show: a closed network just for the installation** (decided 14 December).
 - We are not allowed on the venue network, and a guest network is too unreliable for touch signals that must arrive within a fraction of a second.
 - So the installation gets its own network: a dedicated switch, cables to every stone and computer, and fixed addresses (static IPs).
-- Each stone's board sends its touches as OSC messages over that network. The firmware already sends OSC over Wi-Fi, and TouchDesigner already receives it, so only the transport changes.
+- Each stone's board sends its touches as OSC messages over that network. The firmware already sends OSC over Wi-Fi, and TouchDesigner already receives it, so only the transport changes: the board program still needs Ethernet support.
 - An Ethernet cable runs up to **100 m**. With **Power over Ethernet (PoE)** the same cable also powers the board and its LEDs, so each stone needs one cable.
 - Hardware note: the ESP32-S3 has no built-in Ethernet. It would need an Ethernet module (for example a W5500), or a board with Ethernet and PoE built in (for example ESP32-PoE boards based on the original ESP32).
 
@@ -415,7 +456,11 @@ Every room is different: where the projectors hang, where the camera looks from,
 - **the corridor:** LED lights shaped as branches, starting at the main entrance and pulsing toward each hall;
 - **Hall 5:** projection onto raised canvases.
 
-Each area gets its own computer, all connected over the closed LAN. This raises one open question: how the areas stay in sync, so that a touch in Hall 4 can pulse down the corridor and reach Hall 5. Each computer could run its own network with the touches shared over the LAN, or one computer could send its state to the others.
+For this phase we kept the three areas apart:
+- **the corridor's** light pattern is generated by a show computer and sent to an Art-Net node, which drives the LED strips, over the closed network;
+- **Hall 5** shows a recorded video of the network in the proof of concept: it does not react to Hall 4.
+
+A live link, so that a touch in Hall 4 pulses down the corridor and reaches Hall 5, can be added later: each computer could run its own network with the touches shared over the network, or one computer could send its state to the others.
 
 The cabling (routes, lengths, switches, possibly fibre for the longest runs) will be decided if the project is built.
 
@@ -446,7 +491,7 @@ The proof of concept was built so that size and place are data, not code. The ve
 2. **More stones or a wider zone:** make the stone count a setting (the first two rows of the table). This is the biggest software change, because generator, study and shader change together.
 3. **More zones side by side:** the list of zones, with one network per zone.
 4. **More projectors per zone:** edge blending, only where shadows turn out to be a problem.
-5. **Corridor and Hall 5:** their own computers, driven by touches shared from Hall 4 (the sync question in Section 7.7).
+5. **Corridor and Hall 5 live:** driven by touches shared from Hall 4 (the live link in Section 7.7).
 
 Each step works on its own, so the installation can stop at any step and still be complete.
 
@@ -456,17 +501,20 @@ Each step works on its own, so the installation can stop at any step and still b
 - the full loop (idle → approaching → interacting → network → leaving), with simulated and real input;
 - keystones over USB, tested with real boards;
 - Kinect tracking, tested at the desk;
-- both projector outputs with mapping;
-- 60 fps on the development laptop.
+- clear connections: a single touch stays local, two held stones connect in blue;
+- one projector output for the jury, with grid, rotation, flip and corner pin;
+- 60 fps on the development laptop;
+- the installation in a 3D model of the venue: a live preview in TouchDesigner, a browser viewer, and renders for the client document.
 
 **Still to test or decide:**
 - the full setup in one room: both projectors, the Kinect and all four stones together, with visitors who don't know the system;
 - touch through the real stones: the stones aren't made yet, so touch is tested with foil pads on the boards;
 - the show PC's performance, at the final resolution;
-- how Hall 4, the corridor and Hall 5 stay in sync over the closed LAN (Section 7.7);
+- a live link between Hall 4, the corridor and Hall 5 (Section 7.7); in the proof of concept Hall 5 plays a recorded video;
 - the minimum area on the real floor: confirm the projection size per zone with the client and facility manager;
-- the keystone connection at venue distances: USB-C (about 4 m passive) or the closed LAN with PoE (Section 7.7); cabling to be decided if the project is built;
-- the scale model for the jury: its size, and the projector set up and aligned on the day (Section 4.9);
+- Ethernet with PoE for the keystones: decided for the show, but the board program doesn't support the Ethernet module yet; cabling to be decided if the project is built (Section 7.7);
+- the scale model for the jury (17 December): its size, and the projector set up and aligned on the day (Section 4.9);
+- the keystone positions in the venue model are provisional until the final placement blueprint;
 - the software limits for a larger build: 4 keystones and 3 zone stones per network, one zone per file, one camera (Section 7.8).
 
 ---
@@ -480,6 +528,7 @@ Each step works on its own, so the installation can stop at any step and still b
 - **An AI assistant speeds up building, not deciding.** It made it possible to try ten directions in five weeks, but only because the brief, the rules and the checks were written down, and every design call stayed with us.
 - **Calibrate the way people actually behave.** The first corner calibration was off because it measured where Halim was walking, not where he stood. Waiting until someone stands still fixed it.
 - **Small details make it feel like one organism**, like a thread crossing the seam between two projectors at the right height.
+- **Let the client see it early.** The client's first look at v10 showed that a touch and a connection looked too alike, something we had stopped noticing. Seeing the installation in the venue model did the same for its scale and place in the hall.
 
 ---
 
@@ -509,4 +558,8 @@ Each step works on its own, so the installation can stop at any step and still b
 | 24 | Final canvas and interaction zone | 9 Dec |
 | 25 | Keystone editor | 9 Dec |
 | 26 | Model projector output with the alignment grid | 10 Dec |
+| 27 | Clear connections: before, one touch now, two stones connected | 11 Dec |
+| 28 | The venue preview in TouchDesigner | 13 Dec |
+| 29 | Render of Hall 4 from the interaction zone | 15 Dec |
+| 30 | Render of the corridor with the LED branches | 15 Dec |
 
