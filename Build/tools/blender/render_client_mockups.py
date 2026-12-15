@@ -14,6 +14,8 @@ BUILD = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__
 sys.argv = ['x', '--']
 td = lambda x, y, z: (x, -z, y)
 exec(open(BUILD + '/tools/blender/hall5_three_canvases.py').read(), {'__name__': 'hall5'})
+sys.argv = ['x', '--', '--base', os.environ.get('LED_BASE', '4')]
+exec(open(BUILD + '/tools/blender/led_branch_glow.py').read(), {'__name__': 'led'})   # LED look on the corridor branches
 T = 40.0
 S = {  # name: (cam TD xyz, look TD xyz, time s, hfov)
  'hall4_zone_edge': ((1.5, 1.7, 2.3), (-7.0, 0.6, 2.3), T, 65),
