@@ -54,7 +54,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const PROJ_ALBEDO = 0.02;         // Blender's projection-v10-* base colour (the glTF carries a stand-in)
+const PROJ_ALBEDO = 0.005;         // Blender's projection-v10-* base colour (the glTF carries a stand-in)
 const VC_SCALE = 8;               // bake_venue_web.py stores vertex-colour light / 8
 const HFOV = 65;                  // same horizontal field of view as the TD / Blender cameras
 const status = document.getElementById('status');
@@ -202,6 +202,7 @@ function bakedMaterial(src, kind, lm) {
   const common = { side: src.side, transparent: src.transparent, opacity: src.opacity, alphaTest: src.alphaTest };
   if (name.startsWith('LED_Strip')) return ledMaterial;
   if (name === 'Globe_Opal_White') return globeMaterial;
+  if (name.startsWith('HallLight_RoundLED_Warm')) return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 2.75, 2.1) });   // stand walk lamps
   if (name.startsWith('HallLight_RoundLED')) return new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.2, 3.5) });
   if (name.startsWith('HallLight_Tube')) return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 3, 2.4) });
   if (name === 'Hall_ExitSign_Green') return new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.55, 0.16) });
@@ -226,13 +227,14 @@ function bakedMaterial(src, kind, lm) {
 // the hanging glass stones too: a diffuse bake sees almost no colour on glass, so they are lit by the capture instead.
 const pbrMaterials = [];
 function pbrMaterial(src, common, extra, vc = false) {
-  const velvet = (src.name || '').startsWith('Curtain_Velvet'), glass = (src.name || '').startsWith('Stone_Prism');
+  const stands = (src.name || '').startsWith('Curtain_Black'), velvet = stands || (src.name || '').startsWith('Curtain_Velvet'), glass = (src.name || '').startsWith('Stone_Prism');
   const Mat = velvet ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
   const m = new Mat({ ...common, color: baseColor(src),
     roughness: src.roughness, metalness: src.metalness, normalMap: src.normalMap || null,
     normalScale: src.normalScale ? src.normalScale.clone() : undefined, envMapIntensity: ENV_GAIN, ...extra });
   if (glass) Object.assign(m, { color: new THREE.Color(0.9, 0.92, 0.95), envMapIntensity: 2.5 });
   if (velvet) Object.assign(m, { sheen: 1, sheenColor: new THREE.Color(0.30, 0.30, 0.32), sheenRoughness: 0.45, envMapIntensity: 1.6 });
+  if (stands) m.sheen = 0.3;             // the stand curtains' matte black (corridor_look.py)
   m.userData.vcGain = { value: VC_SCALE };
   m.userData.tint = { value: new THREE.Color(1, 1, 1) };   // keystone lids glow while held (liveFrame)
   m.onBeforeCompile = sh => {
@@ -264,11 +266,27 @@ const globeMaterial = new THREE.ShaderMaterial({      // opal glass globe: brigh
     void main() {
       #include <logdepthbuf_fragment>
       float f = max(dot(normalize(vN), normalize(vV)), 0.0);
-      gl_FragColor = vec4(vec3(0.75, 0.71, 0.66) * (0.9 + 2.2 * pow(f, 1.6)), 1.0); }`,
+      gl_FragColor = vec4(vec3(0.75, 0.71, 0.66) * (0.9 + 1.1 * pow(f, 1.6)), 1.0); }`,
 });
 
 // reflections: one capture per area (Hall 4, corridor, Hall 5) from the middle of it, after the materials are set
+// Blender's big overhead area lights (bake_venue_web.py: FILL and WASH) only exist in the bake. Cycles also mirrors them
+// in the polished floor and the curtains, so they are shown to the capture as glowing rectangles (and to nothing else).
+// [x0, x1, z0, z1, W/m2]; a lamp's brightness is W/m2 / pi.
+const AREA_LIGHTS = [
+  [-23.5, -20.5, -11.5, 16.5, 5], [-20.0, 24.5, -11.8, -9.3, 5], [-20.0, 24.5, 13.9, 16.8, 5],
+  [82.6, 85.8, -22.8, 19.8, 5], [63.5, 82.4, -22.8, -19.8, 5], [63.5, 82.4, 16.8, 19.8, 5],
+  [-20.0, -11.4, -9.3, 13.9, 1.8], [1.9, 24.5, -9.3, 13.9, 6], [-11.4, 1.9, -9.3, -3.2, 1.8], [-11.4, 1.9, 7.8, 13.9, 1.8],
+  [63.5, 82.6, -19.8, -3.0, 6], [63.5, 82.6, 9.0, 16.8, 6], [74.5, 82.6, -3.0, 9.0, 6]];
+const ENV_AREA = { hall4: 1, corridor: 1, hall5: 0.3 };   // Hall 5: the capture sits in the open, under the lamps; matched to Cycles by eye
 function captureEnvironments() {
+  const lamps = new THREE.Group();
+  for (const [x0, x1, z0, z1, w] of AREA_LIGHTS) {
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), new THREE.MeshBasicMaterial({
+      color: new THREE.Color(1, 0.88, 0.74).multiplyScalar(w / Math.PI), toneMapped: false }));
+    q.rotation.x = Math.PI / 2; q.position.set((x0 + x1) / 2, 7.5, (z0 + z1) / 2); lamps.add(q);   // faces down
+  }
+  scene.add(lamps);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
   const cam = new THREE.CubeCamera(0.05, 200, rt);
@@ -276,13 +294,35 @@ function captureEnvironments() {
   const areas = { hall4: [-4.5, 2.0, 2.3], corridor: [44.0, 2.0, 2.5], hall5: [68.0, 2.2, 2.5] };
   const env = {};
   for (const [k, p] of Object.entries(areas)) { cam.position.set(...p); cam.update(renderer, scene); env[k] = pmrem.fromCubemap(rt.texture).texture; }
-  scene.remove(cam); rt.dispose(); pmrem.dispose();
+  scene.remove(cam); scene.remove(lamps); rt.dispose(); pmrem.dispose();
   const box = new THREE.Box3(), c = new THREE.Vector3();
+  // objects that run through all three areas (hall floor, ceiling, walls, zebra): one clipped copy per area,
+  // each with its own reflections. By their centre they would all mirror the dark tunnel.
+  const ranges = { hall4: [-1e3, 24.9], corridor: [24.9, 63.2], hall5: [63.2, 1e3] };
+  const spanning = [];
+  scene.traverse(o => {
+    if (!o.isMesh || !pbrMaterials.includes(o.material)) return;
+    box.setFromObject(o); if (box.min.x < 20 && box.max.x > 68) spanning.push(o);
+  });
+  renderer.localClippingEnabled = true;
+  for (const o of spanning) {
+    const src = o.material;
+    for (const [area, [x0, x1]] of Object.entries(ranges)) {
+      const m = src.clone();                             // clone() drops the shader patch and copies userData: restore both
+      m.userData = src.userData; m.onBeforeCompile = src.onBeforeCompile; m.customProgramCacheKey = src.customProgramCacheKey;
+      m.clippingPlanes = [new THREE.Plane(new THREE.Vector3(1, 0, 0), -x0), new THREE.Plane(new THREE.Vector3(-1, 0, 0), x1)];
+      m.envMap = env[area]; m.envMapIntensity *= ENV_AREA[area];
+      if (lmMaterials.includes(src)) lmMaterials.push(m);
+      const q = area === 'hall4' ? o : new THREE.Mesh(o.geometry, m);
+      if (q === o) o.material = m; else { q.name = o.name + '-' + area; q.userData = o.userData; o.add(q); }
+    }
+  }
   scene.traverse(o => {
     if (!o.isMesh || !pbrMaterials.includes(o.material)) return;
     box.setFromObject(o).getCenter(c);
     const area = c.x < 24.9 ? 'hall4' : c.x < 63.2 ? 'corridor' : 'hall5';
-    o.material.envMap = env[area]; o.material.needsUpdate = true;
+    if (o.material.envMap) return;                       // a clipped copy, done above
+    o.material.envMap = env[area]; o.material.envMapIntensity *= ENV_AREA[area]; o.material.needsUpdate = true;
   });
 }
 
@@ -332,6 +372,14 @@ gltf.scene.traverse(o => {
   if (kind === 'lm' && !o.geometry.attributes.uv1) console.warn('no lightmap UV on', o.name);
 });
 scene.add(gltf.scene);
+{ // a black strip under the seam between canvas and zone: the polished floor shone through the gap as a light line
+  const b = new THREE.Box3(), all = new THREE.Box3();
+  gltf.scene.traverse(o => { if (o.isMesh && /^projection-(canvas|zone)/.test(o.name)) all.union(b.setFromObject(o)); });
+  if (!all.isEmpty()) {
+    const u = new THREE.Mesh(new THREE.PlaneGeometry(all.max.x - all.min.x, all.max.z - all.min.z), new THREE.MeshBasicMaterial({ color: 0x010101 }));
+    u.rotation.x = -Math.PI / 2; u.position.set((all.min.x + all.max.x) / 2, all.min.y - 0.002, (all.min.z + all.max.z) / 2); scene.add(u);
+  }
+}
 captureEnvironments();
 console.log('venue meshes', stats, 'lightmaps', [...lmNames]);
 // ------------------------------------------------------------------ live study + keystone touch
