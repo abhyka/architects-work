@@ -584,3 +584,38 @@ Each keystone calibrates itself, so normally there is nothing to set:
 - **Backups:** TouchDesigner may also save numbered copies (`finished.1.toe`, `finished.2.toe`, …). These are earlier versions; the one to open is always `finished.toe`.
 - **Before changing a venue:** copy the `config/` folder, so the previous venue can be restored.
 - **Changing the firmware** (for example the touch thresholds) needs the Arduino IDE; the steps are in `firmware/keystone_esp32/README.md`.
+
+### 7.7 Known limits of the proof of concept
+
+The proof of concept runs one area in Hall 4. These limits are known; each can be lifted, but needs work first:
+
+- **Four keystones per main canvas.** More stones need a software change.
+- **Lights for four visitors at a time** in the interaction zone.
+- **Keystones over USB.** In the proof of concept the keystone boards connect to the computer with USB cables: up to **two boards**, and cables up to about **4 m**. The show uses the planned **closed network** instead (Ethernet with Power over Ethernet, up to 100 m per cable, Section 3.4).
+- **One depth camera.** A full 7 m interaction zone likely needs about **two overhead cameras**.
+- **One main canvas and one interaction zone** per project file. Extra areas (Section 3.5) and the corridor LEDs (Section 4) are not in it yet; Hall 5 plays a recorded video (Section 5).
+- **Images at most 1280 px wide**, the limit of TouchDesigner's non-commercial licence. A commercial licence lifts it.
+- **One computer per hall.** Hall 4, the corridor and Hall 5 each need their own computer; how they stay in sync is still open.
+
+---
+
+## 8. Words used in this document
+
+| Word | Meaning |
+|---|---|
+| **Keystone** | a standing stone that visitors touch; it has a touch board inside |
+| **Hanging stone** | a decorative stone hung from the ceiling; not connected to the system |
+| **Main canvas** | the projected floor area with the keystones |
+| **Interaction zone** | the projected floor area in front of the main canvas, where visitors are tracked |
+| **Awareness zone** | the space around the installation from which visitors first see it |
+| **Throw ratio** | projector distance ÷ image width; 0.7 gives a 7 m image from 5 m |
+| **Bake** | growing a new network (about four seconds) |
+| **Seed** | the number that decides which network is grown; the same seed always gives the same network |
+| **Baseline** | a touch board's measurement of its untouched stone; a touch is a rise above it |
+| **Corner pin** | stretching the image's four corners so it fits the floor exactly |
+| **Join Seam** | leaving the shared edge between the main canvas and the interaction zone unfaded, so the threads run across |
+| **Dummy Run** | simulated visitors and touches, for testing without people |
+| **Control panel** | `/project1/controls` in TouchDesigner: every setting in one place (select it, press **P**) |
+| **OSC** | the network messages the keystone boards send (for example `/keystone/K1/touch 1`) |
+| **Closed network** | a network only for the installation, separate from the venue's |
+| **Power over Ethernet (PoE)** | power and data over one network cable |
