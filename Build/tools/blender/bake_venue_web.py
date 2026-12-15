@@ -37,7 +37,7 @@ os.makedirs(WEB, exist_ok=True); os.makedirs(ASSETS, exist_ok=True)
 
 EMIT_MATS = {'Globe_Opal_White', 'Hall_ExitSign_Green', 'HallLight_RoundLED_Cool', 'HallLight_Tube_Warm',
 	'LED_Strip_White_Pulse'}                 # Stone_Prism_Opal (hanging stones) is lit glass: baked
-VIDEO_MATS = set()          # Hall 5: the video sits on projection-hall5-screen, the displays are baked
+VIDEO_MATS = {'projection-v10-hall5'}   # Hall 5: the three canvases (hall5-canvases, 15 Dec) carry the projection video
 DENSITY_SCALE = {'keystone-': 10.0}   # name prefix -> lightmap density factor (keystone relief comes from its normal map)
 VC_DENSITY = 30.0          # faces per m2 above which an object gets vertex colours instead of a lightmap
 VC_FACES = 20000           # or more faces than this

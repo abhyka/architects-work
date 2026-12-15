@@ -227,7 +227,7 @@ gltf.scene.traverse(o => {
   const info = bakeInfo(o);
   const kind = info.bake || 'other';
   const src = o.material;
-  if (kind === 'video') {          // projection-canvas / -zone / -hall5-screen (the Hall 5 displays behind it are baked)
+  if (kind === 'video') {          // projection-canvas / -zone, and hall5-canvases (three panels, 15 Dec) with the canvas image
     const isZone = /zone/.test(o.name) || /zone/.test(o.parent?.name || '');
     // as in Blender: a very dark lit surface (spot pools from the bake) + the video as emission
     const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(PROJ_ALBEDO, PROJ_ALBEDO, PROJ_ALBEDO), roughness: 1, metalness: 0,
