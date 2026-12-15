@@ -589,13 +589,13 @@ Each keystone calibrates itself, so normally there is nothing to set:
 
 The proof of concept runs one area in Hall 4. These limits are known; each can be lifted, but needs work first:
 
-- **Four keystones per main canvas.** More stones need a software change.
-- **Lights for four visitors at a time** in the interaction zone.
-- **Keystones over USB.** In the proof of concept the keystone boards connect to the computer with USB cables: up to **two boards**, and cables up to about **4 m**. The show uses the planned **closed network** instead (Ethernet with Power over Ethernet, up to 100 m per cable, Section 3.4).
-- **One depth camera.** A full 7 m interaction zone likely needs about **two overhead cameras**.
-- **One main canvas and one interaction zone** per project file. Extra areas (Section 3.5) and the corridor LEDs (Section 4) are not in it yet; Hall 5 plays a recorded video (Section 5).
+- **One area per project file:** one main canvas with **four keystones**, and its interaction zone. More stones in an area, or extra areas (Section 3.5), need a software change.
+- **Lights for four visitors at a time** in the interaction zone. A fifth visitor gets a light when one of the others leaves.
+- **Keystone boards over USB or Wi-Fi.** The board program does not support the Ethernet module of Section 3.4 yet. The boards tested so far send their touches over a USB cable (up to about 4 m) or over Wi-Fi.
+- **One depth camera.** The project reads one camera; a 7 m interaction zone needs about two (Section 3.4), which have to be combined first.
+- **No corridor LEDs** in the project yet (Section 4).
+- **Hall 5 plays a recorded video** and does not react to Hall 4 (Section 5.1).
 - **Images at most 1280 px wide**, the limit of TouchDesigner's non-commercial licence. A commercial licence lifts it.
-- **One computer per hall.** Hall 4, the corridor and Hall 5 each need their own computer; how they stay in sync is still open.
 
 ---
 
