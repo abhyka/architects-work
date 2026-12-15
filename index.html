@@ -116,6 +116,13 @@ composer.addPass(new RenderPass(scene, camera));
 // only real light sources bloom (threshold above the brightest lit surface), small radius: a wide radius on
 // half-res buffers gave blocky, rectangular halos and a grey veil over the whole image
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.15, 1.6);
+// three.js cuts its glow blur off at one sigma, where the weight is still 60 %: every glow got square edges (the
+// rectangular halos). Same widths here, but the blur runs out to three sigma, where it has faded to nothing.
+bloom.separableBlurMaterials = bloom.separableBlurMaterials.map((old, i) => {
+  const sigma = [3, 5, 7, 9, 11][i], n = sigma * 3, m = bloom.getSeperableBlurMaterial(n);
+  m.uniforms.gaussianCoefficients.value = Array.from({ length: n }, (_, k) => 0.39894 * Math.exp(-0.5 * k * k / (sigma * sigma)) / sigma);
+  old.dispose(); return m;
+});
 const bloomSetSize = bloom.setSize.bind(bloom);
 bloom.setSize = (w, h) => bloomSetSize(Math.round(w / 2), Math.round(h / 2));   // half-res bloom: ~20 ms -> a few ms at 2048 px
 composer.addPass(bloom);
@@ -236,7 +243,7 @@ function pbrMaterial(src, common, extra, vc = false) {
   if (velvet) Object.assign(m, { sheen: 1, sheenColor: new THREE.Color(0.30, 0.30, 0.32), sheenRoughness: 0.45, envMapIntensity: 1.6 });
   if (stands) m.sheen = 0.3;             // the stand curtains' matte black (corridor_look.py)
   m.userData.vcGain = { value: VC_SCALE };
-  m.userData.tint = { value: new THREE.Color(1, 1, 1) };   // keystone lids glow while held (liveFrame)
+  m.userData.tint = { value: new THREE.Color(1, 1, 1) };
   m.onBeforeCompile = sh => {
     sh.uniforms.vcGain = m.userData.vcGain; sh.uniforms.bakedTint = m.userData.tint;
     if (vc) {
@@ -392,21 +399,24 @@ function uvMap(mesh) {
     return [T[0][0] + s * (T[1][0] - T[0][0]) + t * (T[2][0] - T[0][0]), T[0][1] + s * (T[1][1] - T[0][1]) + t * (T[2][1] - T[0][1])]; };
 }
 const byName = n => { let m = null; gltf.scene.traverse(o => { if (o.isMesh && o.name === n) m = o; }); return m; };
-const stones = [];                                      // per keystone: its meshes, its lid (glows while held)
+const stones = [];                                      // per keystone: its meshes (the stone itself never lights up: only the network reacts)
 gltf.scene.traverse(o => {
   const m = o.isMesh && /^keystone-0(\d)-(.*)$/.exec(o.name); if (!m) return;
-  const k = +m[1] - 1; (stones[k] ||= { meshes: [], lid: null }).meshes.push(o); o.userData.stone = k;
-  if (m[2] === 'sensor-lid') stones[k].lid = o;     // every mesh has its own material (bakedMaterial)
+  const k = +m[1] - 1; (stones[k] ||= { meshes: [] }).meshes.push(o); o.userData.stone = k;
 });
 let study = null;                                       // the study's window.__v10 once loaded
 if (LIVE) {
   const canvasMesh = byName('projection-canvas'), zoneMesh = byName('projection-zone');
   const toCanvas = uvMap(canvasMesh), toZone = uvMap(zoneMesh);
+  { // the study's zone as deep as the model's, at the canvas' scale (4 m of model canvas = 2.5 m in the study)
+    const b = new THREE.Box3(), depth = m => { b.setFromObject(m); return b.max.x - b.min.x; };
+    STUDY.ZD = +(depth(zoneMesh) / depth(canvasMesh) * STUDY.CD).toFixed(3);
+  }
   // keystone floor positions in the study's canvas (m from its left / back edge), from the venue model
   const ks = stones.map(st => { const b = new THREE.Box3(); st.meshes.forEach(m => b.expandByObject(m)); const c = b.getCenter(new THREE.Vector3());
     const [u, v] = toCanvas(c.x, c.z); return [(u * STUDY.CW).toFixed(3), (v * STUDY.CD).toFixed(3)].join(','); });
   const frame = document.createElement('iframe');
-  frame.id = 'study'; frame.src = 'study/mycelium-3d.html?embed&ks=' + ks.join(';');
+  frame.id = 'study'; frame.src = 'study/mycelium-3d.html?embed&zd=' + STUDY.ZD + '&ks=' + ks.join(';');
   document.body.appendChild(frame);
   const wait = setInterval(() => {
     const w = frame.contentWindow, c = frame.contentDocument && frame.contentDocument.querySelector('canvas');
@@ -448,7 +458,6 @@ if (LIVE) {
 function liveFrame() {
   if (!study) return;
   canvasTex.needsUpdate = true;                         // the study's latest frame (one upload, both crops)
-  stones.forEach((st, k) => { if (st.lid && st.lid.material.userData.tint) st.lid.material.userData.tint.value.setScalar(1 + 6 * study.S.hold[k] + 4 * study.S.flash[k]); });
 }
 
 window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom, keepInside, get study() { return study; } };
