@@ -75,7 +75,18 @@ const VIEWS = {
 };
 
 // ------------------------------------------------------------------ renderer
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// Blender renders with AgX + the 'Medium High Contrast' look: contrast 1.2 in AgX log space (config.ocio).
+// Fitted against Blender's own curve: pivot 0.691 matches it to ~0.01 (three's AgX base is ~0.03 off).
+{
+  const a = 'color = agxDefaultContrastApprox( color );';
+  if (THREE.ShaderChunk.tonemapping_pars_fragment.includes(a))
+    THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(a,
+      'color = clamp( ( color - 0.691 ) * 1.2 + 0.691, 0.0, 1.0 );\n\t' + a);
+  else console.warn('AgX look not applied: three.js AgX code changed');
+}
+// logarithmic depth: the Hall 5 canvases sit 5 mm in front of their frames, which a normal depth buffer
+// can't tell apart from 70 m away (Hall 4): they flickered
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping;          // Blender's view transform
@@ -139,8 +150,8 @@ function videoTexture(file) {
 let canvasTex, zoneTex;
 if (LIVE) {                                             // one image (canvas + zone from above), two crops of it
   canvasTex = new THREE.Texture();
-  canvasTex.colorSpace = THREE.SRGBColorSpace; canvasTex.flipY = false; canvasTex.generateMipmaps = false;
-  canvasTex.minFilter = THREE.LinearFilter; canvasTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  canvasTex.colorSpace = THREE.SRGBColorSpace; canvasTex.flipY = false; canvasTex.generateMipmaps = true;   // mipmaps: no shimmer from far away
+  canvasTex.minFilter = THREE.LinearMipmapLinearFilter; canvasTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   zoneTex = canvasTex.clone();                          // shares the image (uploaded once a frame), own crop
 } else {
   canvasTex = videoTexture('v10_canvas_7x4.mp4');
@@ -151,9 +162,14 @@ if (LIVE) {                                             // one image (canvas + z
 const ledUniforms = { uTime: { value: 0 } };
 const ledMaterial = new THREE.ShaderMaterial({
   uniforms: ledUniforms,
-  vertexShader: `varying float vU;
-    void main() { vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-  fragmentShader: `uniform float uTime; varying float vU;
+  vertexShader: `#include <common>
+    #include <logdepthbuf_pars_vertex>
+    varying float vU;
+    void main() { vU = uv.x; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: `#include <logdepthbuf_pars_fragment>
+    uniform float uTime; varying float vU;
     const float B = 0.035;
     float ramp(float x) {                      // TD pulse keys (pos, value)
       float k[8] = float[8](0.0, 0.33, 0.44, 0.485, 0.497, 0.502, 0.512, 1.0);
@@ -163,6 +179,7 @@ const ledMaterial = new THREE.ShaderMaterial({
       return B;
     }
     void main() {
+      #include <logdepthbuf_fragment>
       float clock = fract(uTime / 6.0);                  // one wave every 6 s from the entrance
       float x = vU / 18.0 - (-0.55 + 1.55 * clock);      // u = metres along the branch
       float p = (ramp(x) - B) / (1.0 - B);              // 0 between pulses, 1 at the pulse
@@ -189,7 +206,7 @@ function bakedMaterial(src, kind, lm) {
   if (name.startsWith('HallLight_Tube')) return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 3, 2.4) });
   if (name === 'Hall_ExitSign_Green') return new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.55, 0.16) });
   if (kind === 'lm' && lightmaps[lm]) {
-    const m = pbrMaterial(src, common, { lightMap: lightmaps[lm], lightMapIntensity: Math.PI });
+    const m = pbrMaterial(src, common, { lightMap: lightmaps[lm], lightMapIntensity: 1 });
     lmMaterials.push(m);
     return m;
   }
@@ -201,35 +218,52 @@ function bakedMaterial(src, kind, lm) {
   return src;
 }
 
-// The bake carries the diffuse light. These materials add what it can't: the model's roughness, metalness and
-// normal maps, with reflections from a capture of the venue itself (envFor). Diffuse light from the
-// environment is switched off so the baked light isn't counted twice. 'vc' meshes read their baked light
-// from the vertex colours (irradiance / VC_SCALE) instead of a lightmap.
+// The bake carries the diffuse result with Blender's own surface colours (light x colour, node textures and bump
+// included), shown as it is. These materials add what a bake can't: reflections (the model's roughness, metalness
+// and normal maps) from a capture of the venue itself (captureEnvironments). Three's own diffuse is switched off
+// (no lights, lightmap and environment diffuse removed) so nothing is counted twice. 'vc' meshes read the bake
+// from their vertex colours (stored / VC_SCALE) instead of a lightmap. Velvet keeps the environment term for its sheen;
+// the hanging glass stones too: a diffuse bake sees almost no colour on glass, so they are lit by the capture instead.
 const pbrMaterials = [];
 function pbrMaterial(src, common, extra, vc = false) {
-  const m = new THREE.MeshStandardMaterial({ ...common, map: src.map, color: baseColor(src),
+  const velvet = (src.name || '').startsWith('Curtain_Velvet'), glass = (src.name || '').startsWith('Stone_Prism');
+  const Mat = velvet ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial;
+  const m = new Mat({ ...common, color: baseColor(src),
     roughness: src.roughness, metalness: src.metalness, normalMap: src.normalMap || null,
     normalScale: src.normalScale ? src.normalScale.clone() : undefined, envMapIntensity: ENV_GAIN, ...extra });
-  m.userData.vcGain = { value: VC_SCALE * Math.PI };
+  if (glass) Object.assign(m, { color: new THREE.Color(0.9, 0.92, 0.95), envMapIntensity: 2.5 });
+  if (velvet) Object.assign(m, { sheen: 1, sheenColor: new THREE.Color(0.30, 0.30, 0.32), sheenRoughness: 0.45, envMapIntensity: 1.6 });
+  m.userData.vcGain = { value: VC_SCALE };
+  m.userData.tint = { value: new THREE.Color(1, 1, 1) };   // keystone lids glow while held (liveFrame)
   m.onBeforeCompile = sh => {
-    sh.uniforms.vcGain = m.userData.vcGain;
+    sh.uniforms.vcGain = m.userData.vcGain; sh.uniforms.bakedTint = m.userData.tint;
     if (vc) {
       sh.vertexShader = 'attribute vec4 color;\nvarying vec3 vIrr;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vIrr = color.rgb;');
       sh.fragmentShader = 'varying vec3 vIrr;\n' + sh.fragmentShader;
     }
-    sh.fragmentShader = 'uniform float vcGain;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>',
-      '#include <lights_fragment_maps>\n' + (vc ? '  irradiance += vIrr * vcGain;\n' : '') + '  iblIrradiance = vec3(0.0);');
+    sh.fragmentShader = 'uniform float vcGain;\nuniform vec3 bakedTint;\n' + sh.fragmentShader
+      .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n  vec3 bakedRad = vec3(0.0);\n' +
+        (vc ? '  bakedRad = vIrr * vcGain;\n' : '  #ifdef USE_LIGHTMAP\n  bakedRad = lightMapIrradiance; irradiance -= lightMapIrradiance;\n  #endif\n') +
+        (velvet || glass ? '' : '  iblIrradiance = vec3(0.0);\n'))
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += bakedRad * bakedTint;');
   };
-  m.customProgramCacheKey = () => vc ? 'baked-vc' : 'baked-lm';
+  m.customProgramCacheKey = () => (vc ? 'baked-vc' : 'baked-lm') + (velvet ? '-velvet' : '') + (glass ? '-glass' : '');
   pbrMaterials.push(m);
   return m;
 }
 const ENV_GAIN = 1.0;
 const globeMaterial = new THREE.ShaderMaterial({      // opal glass globe: bright core, softer toward the rim
-  vertexShader: `varying vec3 vN; varying vec3 vV;
-    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-  fragmentShader: `varying vec3 vN; varying vec3 vV;
-    void main() { float f = max(dot(normalize(vN), normalize(vV)), 0.0);
+  vertexShader: `#include <common>
+    #include <logdepthbuf_pars_vertex>
+    varying vec3 vN; varying vec3 vV;
+    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv;
+      #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: `#include <logdepthbuf_pars_fragment>
+    varying vec3 vN; varying vec3 vV;
+    void main() {
+      #include <logdepthbuf_fragment>
+      float f = max(dot(normalize(vN), normalize(vV)), 0.0);
       gl_FragColor = vec4(vec3(0.75, 0.71, 0.66) * (0.9 + 2.2 * pow(f, 1.6)), 1.0); }`,
 });
 
@@ -283,10 +317,11 @@ gltf.scene.traverse(o => {
   if (kind === 'video') {          // projection-canvas / -zone, and hall5-canvases (three panels, 15 Dec) with the canvas image
     const isZone = /zone/.test(o.name) || /zone/.test(o.parent?.name || '');
     // as in Blender: a very dark lit surface (spot pools from the bake) + the video as emission
-    const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(PROJ_ALBEDO, PROJ_ALBEDO, PROJ_ALBEDO), roughness: 1, metalness: 0,
-      emissive: 0xffffff, emissiveMap: isZone ? zoneTex : canvasTex, emissiveIntensity: 1,
-      side: THREE.DoubleSide });   // the Hall 5 screen plane faces away from the visitor; Blender draws both sides
-    if (lightmaps[info.lm]) { m.lightMap = lightmaps[info.lm]; m.lightMapIntensity = Math.PI; lmMaterials.push(m); }
+    const m = pbrMaterial({ name: 'video', color: new THREE.Color(PROJ_ALBEDO, PROJ_ALBEDO, PROJ_ALBEDO), roughness: 1, metalness: 0 },
+      { side: THREE.DoubleSide },   // the Hall 5 screen plane faces away from the visitor; Blender draws both sides
+      { emissive: 0xffffff, emissiveMap: isZone ? zoneTex : canvasTex, emissiveIntensity: 1, envMapIntensity: 0,
+        ...(lightmaps[info.lm] ? { lightMap: lightmaps[info.lm], lightMapIntensity: 1 } : {}) });
+    lmMaterials.push(m);
     o.material = m;
     stats.video++;
     return;
@@ -313,7 +348,7 @@ const stones = [];                                      // per keystone: its mes
 gltf.scene.traverse(o => {
   const m = o.isMesh && /^keystone-0(\d)-(.*)$/.exec(o.name); if (!m) return;
   const k = +m[1] - 1; (stones[k] ||= { meshes: [], lid: null }).meshes.push(o); o.userData.stone = k;
-  if (m[2] === 'sensor-lid') { o.material = o.material.clone(); o.userData.base = o.material.color.clone(); stones[k].lid = o; }
+  if (m[2] === 'sensor-lid') stones[k].lid = o;     // every mesh has its own material (bakedMaterial)
 });
 let study = null;                                       // the study's window.__v10 once loaded
 if (LIVE) {
@@ -365,7 +400,7 @@ if (LIVE) {
 function liveFrame() {
   if (!study) return;
   canvasTex.needsUpdate = true;                         // the study's latest frame (one upload, both crops)
-  stones.forEach((st, k) => { if (st.lid) st.lid.material.color.copy(st.lid.userData.base).multiplyScalar(1 + 6 * study.S.hold[k] + 4 * study.S.flash[k]); });
+  stones.forEach((st, k) => { if (st.lid && st.lid.material.userData.tint) st.lid.material.userData.tint.value.setScalar(1 + 6 * study.S.hold[k] + 4 * study.S.flash[k]); });
 }
 
 window.__venue = { scene, camera, controls, stats, setView, VIEWS, renderer, composer, bloom, keepInside, get study() { return study; } };
@@ -380,8 +415,8 @@ document.getElementById('bloom').oninput = e => bloom.strength = +e.target.value
 document.getElementById('lmgain').oninput = e => {
   const g = +e.target.value;
   for (const m of lmMaterials) {
-    if (m.lightMap) m.lightMapIntensity = Math.PI * g;
-    else if (m.userData.vcGain) m.userData.vcGain.value = VC_SCALE * Math.PI * g;
+    if (m.lightMap) m.lightMapIntensity = g;
+    else if (m.userData.vcGain) m.userData.vcGain.value = VC_SCALE * g;
   }
 };
 const playBtn = document.getElementById('play');
