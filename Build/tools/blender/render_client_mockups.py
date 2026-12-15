@@ -1,7 +1,7 @@
 """Client-document mockups from the Blender venue (15 Dec 2026), rendered in Cycles.
 
-Grows the corridor branches (grow_corridor_branches.py) and builds Hall 5's three canvases
-(hall5_three_canvases.py) in memory, then renders each named shot (camera and look-at in TD coordinates).
+Builds Hall 5's three canvases (hall5_three_canvases.py) in memory (the corridor keeps the model's
+original branches: the curving ones from grow_corridor_branches.py were rolled back on 15 Dec), then renders each named shot (camera and look-at in TD coordinates).
 The .blend is not saved. Then run tools/docs/mockup_glow.sh to add the glow and copy into docs/client/img/renders.
 
   ENGINE=CYCLES Blender --background Blender/venue_walkthrough.blend \
@@ -11,8 +11,7 @@ import bpy, sys, math, os
 argv = sys.argv[sys.argv.index('--') + 1:]
 OUT = argv[0]; SHOTS = argv[1].split(',') ; SAMPLES = int(argv[2]) if len(argv) > 2 else 32
 BUILD = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-sys.argv = ['x', '--', '--seed', '7']
-exec(open(BUILD + '/tools/blender/grow_corridor_branches.py').read(), {'__name__': 'grow'})
+sys.argv = ['x', '--']
 td = lambda x, y, z: (x, -z, y)
 exec(open(BUILD + '/tools/blender/hall5_three_canvases.py').read(), {'__name__': 'hall5'})
 T = 40.0
