@@ -103,13 +103,24 @@ FILL = [
 	(63.5, 82.4, 16.8, 19.8),        # Hall 5, south end
 ]
 FILL_Y = 7.5
+# Expo wash (15 Dec, Halim: "the expo area looks pitch black"): a soft overhead light over the open hall floor,
+# with a 2 m margin around the installation (canvas + zone) and the space in front of the Hall 5 canvases
+# kept out, so the projections keep their contrast.
+WASH = [
+	(-20.0, -11.4, -9.3, 13.9),      # Hall 4, west of the installation
+	(1.9, 24.5, -9.3, 13.9),         # Hall 4, east (toward the corridor)
+	(-11.4, 1.9, -9.3, -3.2),        # Hall 4, north of the installation
+	(-11.4, 1.9, 7.8, 13.9),         # Hall 4, south of it
+	(63.5, 82.6, -19.8, -3.0),       # Hall 5, north of the canvases
+	(63.5, 82.6, 9.0, 16.8),         # Hall 5, south
+	(74.5, 82.6, -3.0, 9.0),         # Hall 5, behind the canvases
+]
+WASH_W_PER_M2 = arg('--wash', 5.0)      # 0 = no wash
 FILL_W_PER_M2 = arg('--fill', 5.0)     # 0 = no fill light
 
 
 def add_fill():
-	if FILL_W_PER_M2 <= 0:
-		return
-	for i, (x0, x1, z0, z1) in enumerate(FILL):
+	for i, (x0, x1, z0, z1) in enumerate(FILL if FILL_W_PER_M2 > 0 else []):
 		ld = bpy.data.lights.new('web-fill-%d' % i, 'AREA')
 		ld.shape = 'RECTANGLE'; ld.size = x1 - x0; ld.size_y = z1 - z0
 		ld.energy = FILL_W_PER_M2 * ld.size * ld.size_y
@@ -118,6 +129,15 @@ def add_fill():
 		o.location = ((x0 + x1) / 2, -(z0 + z1) / 2, FILL_Y)   # area lights point down (-Z) by default
 		s.collection.objects.link(o)
 	print('FILL', len(FILL), 'area lights,', FILL_W_PER_M2, 'W/m2', flush=True)
+	for i, (x0, x1, z0, z1) in enumerate(WASH if WASH_W_PER_M2 > 0 else []):
+		ld = bpy.data.lights.new('web-wash-%d' % i, 'AREA')
+		ld.shape = 'RECTANGLE'; ld.size = x1 - x0; ld.size_y = z1 - z0
+		ld.energy = WASH_W_PER_M2 * ld.size * ld.size_y
+		ld.color = (1.0, 0.95, 0.88)
+		o = bpy.data.objects.new(ld.name, ld)
+		o.location = ((x0 + x1) / 2, -(z0 + z1) / 2, FILL_Y)
+		s.collection.objects.link(o)
+	print('WASH', len(WASH), 'area lights,', WASH_W_PER_M2, 'W/m2', flush=True)
 
 
 SOFT_BLEND = arg('--soft-blend', 0.75)   # web bake only: spot edges at least this soft (stand spots were .35)
