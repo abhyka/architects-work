@@ -1,0 +1,6 @@
+/* export_pdf.sh --flow: short picture documents, sections run on */
+h1 { font-size: 22pt; line-height: 1.2; }
+h2 { font-size: 15pt; margin: 8mm 0 2mm; break-before: auto !important; }
+table { break-inside: avoid; margin: 2mm 0 3mm; }
+h2 + p, p:has(+ table), p:has(+ figure) { break-after: avoid; }
+td img { max-height: 92mm; }
