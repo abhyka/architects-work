@@ -117,6 +117,7 @@ WASH = [
 	(74.5, 82.6, -3.0, 9.0),         # Hall 5, behind the canvases
 ]
 WASH_W_PER_M2 = arg('--wash', 6.0)      # 0 = no wash
+WASH_DIM = {0: 0.3, 2: 0.3, 3: 0.3}   # around the Hall 4 installation: dimmer, so the projection leads (15 Dec 2026)
 FILL_W_PER_M2 = arg('--fill', 5.0)     # 0 = no fill light
 
 
@@ -133,8 +134,8 @@ def add_fill():
 	for i, (x0, x1, z0, z1) in enumerate(WASH if WASH_W_PER_M2 > 0 else []):
 		ld = bpy.data.lights.new('web-wash-%d' % i, 'AREA')
 		ld.shape = 'RECTANGLE'; ld.size = x1 - x0; ld.size_y = z1 - z0
-		ld.energy = WASH_W_PER_M2 * ld.size * ld.size_y
-		ld.color = (1.0, 0.95, 0.88)
+		ld.energy = WASH_W_PER_M2 * ld.size * ld.size_y * WASH_DIM.get(i, 1.0)
+		ld.color = (1.0, 0.88, 0.74)
 		o = bpy.data.objects.new(ld.name, ld)
 		o.location = ((x0 + x1) / 2, -(z0 + z1) / 2, FILL_Y)
 		s.collection.objects.link(o)
@@ -169,6 +170,35 @@ def face_inward():
 			bm.to_mesh(o.data); o.data.update()
 		bm.free()
 		print('INWARD', name, 'flipped', len(flip), 'faces', flush=True)
+
+
+def flip_inside_out(objs):
+	"""Closed shapes whose normals point inward (mirrored or badly modelled, e.g. the white stand walls): the bake
+	measures the normal side, so they came out black. A closed part with a negative volume is inside out: flip it."""
+	import bmesh
+	for o in objs:
+		if kind_of(o) == 'emit' or o.name.startswith('led-branch'): continue   # they glow, nothing is baked on them: leave as modelled
+		bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+		seen = set(); flip = []; parts = 0
+		for f0 in bm.faces:
+			if f0.index in seen: continue
+			part = []; stack = [f0]; seen.add(f0.index); closed = True
+			while stack:
+				f = stack.pop(); part.append(f)
+				for e in f.edges:
+					if len(e.link_faces) != 2: closed = False
+					for g in e.link_faces:
+						if g.index not in seen: seen.add(g.index); stack.append(g)
+			if not closed: continue
+			c = part[0].verts[0].co.copy(); vol = 0.0
+			for f in part:
+				v = f.verts
+				for i in range(1, len(v) - 1): vol += (v[0].co - c).dot((v[i].co - c).cross(v[i + 1].co - c)) / 6
+			if vol < -1e-7: flip += part; parts += 1
+		if flip:
+			bmesh.ops.reverse_faces(bm, faces=flip); bm.to_mesh(o.data); o.data.update()
+			print('FLIPPED', o.name, parts, 'parts', len(flip), 'faces', mats_of(o), flush=True)
+		bm.free()
 
 
 def soften_lights():
@@ -215,6 +245,7 @@ def prep():
 	objs = [o for o in renderable_meshes() if o.type == 'MESH']
 	select(objs)
 	bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+	flip_inside_out(objs)
 
 	report = []
 	for o in objs:
