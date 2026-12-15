@@ -1195,3 +1195,7 @@
   - **Ground** near black; **Hall 5** 20 cm between the canvases plus slim frames (a black gap between black canvases didn't read).
   - **Viewer:** stones don't light up on touch; the square halos came from three.js' bloom blur being cut off at one sigma, now three.
   - **Still to do:** TouchDesigner (`venue_poc.json`, the projection clips, the FBX) has the old layout.
+
+- **Keystone firmware cleaned up (15 Dec 2026, Halim).** Removed: the LED strip + corridor code, the test button, the `led_pin_test` sketch (all switched off; in git history). 407 -> 304 lines, no NeoPixel library needed. README rewritten for one pad per board. Touch rules unchanged.
+  - **Checked:** compiles for K1 and K4; old and new sketch print exactly the same messages on 5 simulated hours of random pad readings. **Not flashed yet, no board test.**
+  - **Open:** `WEAK_PEAK` .60 comes from bare foil (hand +3.7). A hand through a coating that reads less lets go after 8 s: measure the coated stone, then tune (README, "Tuning for a new material"). K1 may still run the build without `RELEASE_MS`: reflash both.
