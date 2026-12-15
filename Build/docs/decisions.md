@@ -969,3 +969,221 @@
 - **Kept:** media (renders, raw frames, stills); `network` + `state` and the output test view (nothing visual reads them, only the test view's info panel, but the experience states are part of the concept; Halim's call later); orbit view, recorders, Dummy Run, keyboard / mouse visitors, Kinect debug image, shader info DATs.
 - **Then also removed (Halim: "remove network, state and test view as well; they will be communicated to the client and do not affect the PoC"):** `/project1/network` (NetworkExt), `/project1/state` (StateExt), and the output test view (`glsl_testview` + its shader, `text_panel`, `comp_test`, `null_out_test`) with its Info Panel switch (output and control panel) and the layout / panel code in `OutputExt` (now only `JoinedPx`). Checked first that nothing else read them: render_v10 has its own touch / connection logic and never read `op.Network` or `op.State`. The output COMP's viewer now shows `null_out_joined`. The experience states stay in the concept, the contracts (marked removed) and the client documentation.
 - **Final tidy (11 Dec 2026):** three network notes still described removed parts (config: hanging stones / Version menu; control panel: two projector windows / angled corner pin; visuals: noise / movie loop sources) and were rewritten; the projector component was relaid out (three node pairs overlapped, flow now left to right without crossing). Whole file checked: no overlapping nodes, no node outside its note box, no backward wires, no script errors.
+
+## 13 Dec 2026 — Venue model: trimmed copy for the installation
+
+- **Source:** Irina's venue model `Blender/floor-plan_final copy.blend` (outside Build, not in git), textures in `Blender/textures/`. It is real scale in metres: Hall 4, the corridor (about 40 m) and Hall 5.
+- **What made it heavy:** 509k faces and 263 lights. The weight was the truss stands (55 %) and four copies of a 42k-face keystone (33 %), plus 176 area fill lights. The raised building block was only 199 faces (doubled, with a roof) and mainly blocked the view.
+- **Trimmed copy** `Blender/venue_trimmed.blend` (Halim: keep Hall 5, shrink the unused areas so they need no light). Made by `tools/blender/trim_venue.py` from the original, which is never changed:
+  - Kept areas: Hall 4 around the stands and installation, the corridor, the entrance lobby and Hall 5 around its stands and screens. The building block is replaced by a clean floor and walls of those areas, with no roof. The hall structure is cut to the areas.
+  - Lights outside the areas removed: 134 fill lights.
+  - Keystones: one 4k-face mesh, shared.
+  - Trusses: planar + 0.3 collapse decimate. A close-up at eye level looked the same, and the trusses went from 104k to 40k faces.
+  - Curtains: subdivide once in the viewport; renders are unchanged.
+  - Old cubes removed; the old v9 video unlinked, its planes kept as black projection placeholders.
+  - Textures relinked to `//textures/`. The Windows-path node library is now part of the file.
+  - Result: **107k faces, 129 lights.**
+- **Canvas 7 × 4 m** (Halim: 0.7 throw ratio from 5 m; 5 / 0.7 = 7.1 m wide, 4.0 m tall at 16:9). The marker is 7 m wide facing the interaction zone and 4 m deep, x −9.36..−5.36, sharing the zone's edge. Keystone 4 is outside it in the model (not moved, Halim's call). TouchDesigner is still 4 × 2.5 m (16:10) until the venue config changes.
+- **Venue lighting and surfaces as A@W Kortrijk (13 Dec 2026; Halim: "check venue lighting of A@W and Kortrijk Xpo based on previous editions and implement that").**
+  - Kortrijk Xpo technical datasheets:
+    - Hall 4: 115.5 × 66.6 m, 10 m high, polished concrete floor, concrete-slab walls, steel-beam ceiling, LED round + tube lights.
+    - Hall 5: 68.8 × 68.7 m, 10.1 m high, asphalt-concrete floor, Gyproc ceiling, LED lights + wall uplighters.
+    - The Transit (corridor) has a 4 m clearance.
+  - A@W event photo (A@W Kortrijk page): the hall lighting is off and the hall reads black. Stands are black truss with black drapes and bright white interiors; glowing floor globes line the aisles; spot pools on a dark floor.
+  - `tools/blender/trim_venue.py` now builds the real heights (10 / 10.1 m; roof structure and fill lights raised) and a ceiling in collection `hall-ceiling`.
+  - New `tools/blender/light_venue.py` (run after trimming):
+    - hall fixtures barely glow, and the fill lights drop from 240 to 6 W;
+    - the truss is black;
+    - stand spots are 1000 W at about 4000 K;
+    - the floor globes glow, with a 25 W light in each;
+    - floors per hall (dark satin polished concrete; asphalt in Hall 5);
+    - 16 dim wall uplighters in Hall 5;
+    - a near-black world;
+    - EEVEE ray tracing + fast GI.
+  - Not verified: the photo is A@W's own and its venue/edition is not labelled; no lux values were published.
+- **Projection in the venue model (13 Dec 2026):** `tools/blender/project_venue.py` (run after trim + light) puts the v10 recording on the floor. Clips in `Blender/projection/`, made from `media/renders/v10_one_network_60s`:
+  - the canvas clip is cropped to 16:9 with the seam edge kept, for 7 × 4 m;
+  - the zone clip is 4:3 as is, for the model's 7 × 5.25 m zone.
+  - Each is an emission on a black satin floor, with its own render collection `projection`.
+  - The Hall 5 screen wall gets the canvas clip, and a 40 W cool spill light stands in for the projector's grey level on the stones.
+  - Open points:
+    - The clip still shows TouchDesigner's 4 × 2.5 m network stretched, so the stones don't sit on its stone hubs. Swap the clips once TouchDesigner renders 7 × 4 and the stones are placed.
+    - The model's stone spots (1,500–2,000 W) put a bright grey pool over the canvas, which in reality would wash out the projection.
+- **Stone lights dimmed and softened (13 Dec 2026, Halim: "dim them, they are also pretty sharp").** The hard grey disc on the canvas came mostly from `Spot`, 700 W straight over the stones with a hard edge (blend 0.15, radius 0). The six `stones-*` side spots and `hanging-stones-spot` had hard edges too.
+  - Now, in `light_venue.py`:
+    - `Spot`: 120 W, blend 1.0, radius 0.6 m;
+    - side spots: 600 W, blend 0.75, radius 0.35 m;
+    - `hanging-stones-spot`: 250 W, blend 0.8, radius 0.35 m.
+  - The projection is now the brightest thing on the canvas. The stones read mainly through the projection and soft top light.
+- **Pin spots on the keystones (13 Dec 2026, Halim: "a bit more" light on the stones).** Brightening the overhead `Spot` brought the grey disc back (tried 220 W and 850 W side spots: barely visible on the stones). `light_venue.py` now gives each keystone its own narrow spot instead:
+  - each spot hangs on the truss line 1.6 m toward the zone;
+  - 300 W, 1.4 m pool at the stone, soft edge;
+  - the overhead `Spot` is back to 120 W.
+  - The stones read from the visitors' side, and the projection around them stays clean.
+  - The spots follow the stones: rerun the script after placing them.
+- **Keystones placed in the venue model (13 Dec 2026, Halim: TD config layout).** `tools/blender/place_keystones.py` reads `config/venue_poc.json` and scales the layout from the 4 × 2.5 m TouchDesigner canvas onto the model's 7 × 4 m canvas, keeping the proportions:
+  - K1 (-8.37, -4.31), K2 (-8.26, -1.63), K3 (-6.40, -3.48), K4 (-6.48, -0.37);
+  - every stone is about 1 m or more from the canvas edges; K4 is no longer outside the canvas;
+  - the pin spots follow (rerun `light_venue.py`).
+  - Rejected: putting the stones on the current clip's hubs (that clip's layout differs, K2 by about 1.7 m, and one stone would overhang the back edge).
+  - The projection lines up only after TouchDesigner renders the 7 × 4 canvas with this layout and the clips are swapped (`project_venue.py`).
+  - **Provisional (Halim, 13 Dec):** this placement is not correct. Halim will draw a blueprint of the zones and keystone placement for the client. The model, the TD config and the 7 × 4 clips get updated from that blueprint.
+- **Venue model in TouchDesigner (13 Dec 2026), step 1.** New component `venue` (`op.Venue`) in `polishing.toe`. It is a preview only: the show outputs are unchanged.
+  - `fbx_venue` (FBX COMP) imports `../Blender/td/venue.fbx`:
+    - 154 geometry COMPs, no errors;
+    - lights and cameras off: TD lights the scene itself;
+    - Merge Geometry off, so the projection planes and stones keep their own names for texturing.
+  - Checked against Blender: metres, Y up, TD z = minus Blender y. The canvas, zone, Hall 5 screen and stones are where they should be.
+  - TD's import cache `TDImportCache/` is git-ignored.
+  - Next: render_v10's live outputs on the projection planes, lights, camera and render.
+- **Venue in TD, step 2 (13 Dec 2026): live projection on the floor.**
+  - The FBX planes came in without texture coordinates. So `venue` has its own rectangles, `geo_canvas` (7 × 4 m), `geo_zone` (7 × 5.25 m) and `geo_hall5` (7.05 × 1.98 m), placed and turned to match the model. The FBX planes have Render off, with Keep Parameter Values on so a re-import keeps that.
+  - Constant MATs show `op.Output`'s `null_out_main_canvas` / `null_out_tracked_area`, and the canvas middle band (crop) on the Hall 5 screen. Constant MATs because a projection is light, not a lit surface.
+  - Checked with a "TOP LEFT" test card from above: not mirrored, image top = back of the canvas.
+  - `render_venue` (1280 × 720) with `cam_visitor` or `cam_top`, out at `null_out_venue`. About 1.7 ms, and it cooks only when viewed.
+  - The rest of the hall is still black: the FBX Phong materials don't react to the ambient light yet. Lighting is the next step.
+- **Venue in TD, lighting (13 Dec 2026).**
+  - Eleven TD lights after `light_venue.py`, with dimmers tuned by eye against the Blender renders (TD has no watts):
+    - `light_ambient` at 0.15;
+    - `light_pin_k1`–`k4` at 0.45, 28° cones. Each follows its stone: position by expression and Look At on `fbx_venue/keystone_0N`;
+    - four green-wall spots at 2.0;
+    - `light_top` at 0.25;
+    - `light_hanging` at 0.8.
+  - No shadows.
+  - Fixes for things the FBX didn't carry:
+    - the ambient colour came in black, so Ambient uses Diffuse is now on;
+    - the leaves on the green walls and the Hall 5 plants are geometry-nodes instances, which FBX writes empty. `export_venue_td.py` now realizes them with a Realize Instances modifier before export (+540k faces; the FBX is 26 MB);
+    - the per-leaf random green became the ramp's middle green.
+  - Every Import resets the imported parameters, and Keep Parameter Values didn't keep them. So `fbx_venue_callbacks` (synced file `code/python/venue/fbx_venue_callbacks.py`, `onImport`) re-applies the fixes; tested with a re-import.
+  - Render about 4 ms on the GPU, and only while viewed.
+- **Working file `finished.toe` (13 Dec 2026, Halim).** Halim saved `polishing.toe` as `finished.toe` to mark the new stage. All further work goes to `finished.toe`; `polishing.toe` stays in git as the last polishing-stage file.
+- **Venue walkthrough camera (13 Dec 2026).** A camera that tours the installation in the venue preview, built with nodes:
+  - `table_walk` holds one row per move: name, seconds, camera position and look-at point. A row that repeats the one before is a pause.
+  - `timer_walk` (Timer CHOP with the table as Segments DAT) plays the rows in order and eases each channel to the row's values (Ease In-Out).
+  - `cam_walk` follows the timer and looks at `null_walk_target`.
+  - The tour: corridor → zone edge → zone side → stones close up → hanging stones → behind the canvas → overview → corridor → Hall 5 screen → back. 96 s, looping.
+  - Two 3 s sideways turns (before the corridor and at Hall 5) keep the look-at point from swinging through the camera, which would flip the view.
+  - Code only for what nodes can't do:
+    - `timer_walk_callbacks` restarts at the end when Walk Loop is on;
+    - `parexec_venue` forwards the Start / Previous / Next pulses.
+  - New Venue page on the venue COMP: Camera (Visitor / Top / Walkthrough), Walk Play, Walk Loop, Walk Start, Previous Stop, Next Stop.
+  - The "overview" stop moved from (0.5, 5.5, -7.5) to (3.0, 4.2, 2.3) because the first spot was inside a stand wall. Every stop was checked in a render.
+- **Walkthrough video (13 Dec 2026).**
+  - `venue/moviefileout_walk` records `null_out_venue`: ProRes, 1280 × 720, 60 fps, limited to 96 s, which is one loop. `execute_rec` keeps it cooking while it records.
+  - First recording: `media/renders/venue_walkthrough/walkthrough_96s.mov`, 5,760 frames. Converted to `walkthrough_96s.mp4` (h264, 28 MB). Git-ignored like the other renders.
+  - Recorded with Dummy Run on, visitors and touches.
+  - A scene-cut check found no jumps or flips.
+- **Venue preview render quality (13 Dec 2026, Halim: "lighting and render quality is pretty bad").** Halim chose to upgrade the live TouchDesigner render rather than render the tour offline in Blender. Built with nodes only:
+  - `render_venue` now renders in HDR (`rgba16float`) with 8x anti-aliasing (was 8-bit, 4x).
+  - `ssao_venue` (SSAO TOP) adds ambient occlusion: contact shadows under the stones and in corners. Radius 0.45, contrast 1.0; stronger settings crushed the leaf walls.
+  - `bloom_venue` adds glow on bright parts: threshold 0.8, intensity 0.9.
+  - `lookup_tone` is a highlight roll-off. Values up to 0.75 pass unchanged, brighter ones ease toward white instead of clipping. The curve lives in `table_tonecurve` → `ramp_tonecurve`, index range 0–4.
+  - The projection MATs (`mat_canvas`, `mat_zone`, `mat_hall5`) now use colour 1.8, and with HDR their brightest lines feed the bloom. 16x anisotropic filtering keeps the thin v10 lines readable at grazing angles: before, they mostly vanished.
+  - Plant lights 2.0 → 2.8, top light 0.25 → 0.35.
+  - Shadow maps were not used. The stones' shadows would fall on the projection planes, which use Constant MATs and don't take light, so the shadows wouldn't show; SSAO grounds the stones instead.
+  - Cost: about 7.8 ms GPU in total (was about 3.9), only while the preview is viewed.
+  - Not changed: the corridor stays flat, because its lamp spheres are emissive meshes with no light of their own.
+  - The walkthrough video recorded earlier today predates this upgrade.
+- **Corridor and Hall 5 in the venue preview (13 Dec 2026, Halim: "corridor and Hall 5 also matter for the video"; the branches should carry "a signal going towards each hall, starting from the middle, in front of the entrance").**
+  - **Lights.** 13 more cone lights, after `light_venue.py`'s rig in Blender:
+    - eight corridor downlights every 4.8 m (x 27–60.6, 4.3 m high, dimmer 0.6);
+    - a spot on the Hall 5 screen wall;
+    - two soft overhead fills;
+    - two uplighters by the Hall 5 entrance.
+  - **Signal on the LED branches.** Nodes only, no shader:
+    - The FBX kept the strips' texture coordinate (Blender's `led_uv`): u is the distance in metres from the entrance end, 0–16.9 m on both branches. So one 1-D image drives both branches symmetrically.
+    - `geo_led` re-uses the imported strip geometry (select POPs → merge → `math_led_u` divides u by 18) with `mat_led`, a Constant MAT. The import callback hides the original lit strip parts.
+    - The pulse: `table_led_pulse` → `ramp_led_pulse` gives a bright head, a 2 m tail and a faint base glow so the branches stay visible. `transform_led` slides it outward, driven by `lfo_led` (one wave every 6 s, then a short pause). `level_led` sets the brightness to 5, so the bloom catches it.
+    - Rejected: a GLSL MAT on world x (code where nodes suffice), and copying Blender's repeating 4 m wave train (Halim asked for a signal going out from the middle).
+  - **Walkthrough.** New stops at the corridor entrance (x 44.2): face the door, look toward Hall 4, back to the door, look toward Hall 5. The door view in between keeps the look-at point from swinging through the camera. The tour is now 122 s, and `moviefileout_walk` takes its length and file name from `table_walk`.
+  - **Cost:** the preview is about 12 ms GPU with 24 lights, still only while viewed.
+- **Walkthrough video, new look (13 Dec 2026).**
+  - Recorded `media/renders/venue_walkthrough/walkthrough_123s.mov` (ProRes) and `.mp4` (h264, 35 MB): 123 s, 7,380 frames, Dummy Run on, the corridor signal restarted with the tour.
+  - The first take (122 s) turned to face the black stand curtain for about 4 s between the overview and the corridor.
+  - The turn now pans in two 2 s steps: past the south plant wall, then the globe row at the corridor mouth. The stones stay in view almost the whole time.
+  - A brightness scan of the final video finds no near-black stretches. The 122 s take was deleted.
+- **PBR materials in the venue preview (13 Dec 2026, Halim: "let's first try upgrading TD materials").** The live render was at its limit: the Non-Commercial licence caps images at 1280 px (a 1920 × 1080 request came out 1280 × 720 with a warning), and the Mac GPU caps anti-aliasing at 8x (16x and 32x looked identical). So the fidelity work went into shading.
+  - **Materials.** The FBX COMP only brings Phong MATs. `tools/blender/export_materials_td.py` writes Blender's Principled BSDF values to `config/venue_materials.json`: base colour, metallic, roughness, specular, emission. A few values are fixed stand-ins where Blender builds them with node setups: wood ramp, wall mix, the animated glows, the light fixtures and the leaves.
+  - **Import callback.** `fbx_venue_callbacks.apply_materials()` makes a `pbr_<name>` MAT next to each Phong MAT and switches the geometry to it. The keystones keep their base-colour and normal maps (Phong `diffusemap` / `normalmap`). 123 of 126 objects use PBR; the other 3 are the hidden FBX projection planes. A re-import rebuilds it all (tested). `USE_PBR = False` gives the Phong look back.
+  - **Lights.** `envlight_venue` is a soft environment light from `ramp_envmap`: a dark gradient, floor 0.012 → ceiling 0.08. Every light dimmer ×3, because PBR lighting is physically scaled and the scene was far too dark at the Phong levels. Pin spots ×1.5 more.
+  - **Shadows.** Soft shadows (soft2d, 2048) on the four plant-wall lights, so the leaves shade each other. Shadows elsewhere would mostly fall on the projection surfaces, which use Constant MATs and don't show them.
+  - **Fixes.** The Hall 5 screen spot was re-aimed higher (cone 36°) because it blew out the white end of the zebra floor.
+  - **Visible gains:** the wooden frames on the plant walls, leaf depth, the keystones' relief, metal trusses and fixtures, and the polished floor's sheen.
+  - **Limits:** no real reflections of the scene, since TouchDesigner has no screen-space reflections; floors reflect only the environment gradient and the lights.
+  - **Cost:** the preview records at about 59 fps (a 5 s test gave 302 frames).
+- **PBR tuning pass (13 Dec 2026, Halim: "tune it first").**
+  - **Keystones were grey: an exporter bug.** A colour that comes from a texture in Blender fell back to 0.5 grey, which TouchDesigner multiplies with the texture. The exporter now writes 1.0 for texture-driven base colours, and the keystones are white with their relief.
+  - **Floor globes.** Their emit dropped from 2.0 to 0.75, because they blew out to flat white discs. `light_globe_0..7` are small warm point lights at each globe (dimmer 1.2, 3 m reach), like Blender's glow lights, so the globes cast pools on the floor.
+  - **Exit sign.** Emission brought down (it was a flat cyan block).
+  - **Entrance.** `light_entrance` is a soft wash on the door wall where the two LED branches start; the entrance stop was almost black.
+  - **Exposure.** +20 % by narrowing `lookup_tone`'s index range to 0–3.333. No extra node: the curve stays the same, it just reads brighter input.
+  - **Cost:** 34 lights, recording at 59.3 fps (a 10 s test gave 603 frames).
+- **Walkthrough in Blender too (13 Dec 2026, Halim: "let's try it in Blender as well").** `tools/blender/walkthrough_blender.py` opens `Blender/venue_trimmed.blend` and saves a copy, `Blender/venue_walkthrough.blend`; the original is not touched.
+  - **Camera.** It adds `cam-walkthrough` (65° horizontal, Track To the `walk-target` empty), keyed from `config/venue_walkthrough.tsv`, an export of TD's `venue/table_walk`. Re-export the table after changing the tour. Each row becomes a key at the end of its move. Flat Bezier handles at 1/3 and 2/3 of each move give exactly TD's ease in-out (smoothstep), so both tours match frame for frame (checked against the TD video at 8 stops).
+  - **Corridor LEDs.** The strip's pulse is swapped for TD's: u = metres / 18, wave offset −0.55 + 1.55 × (time / 6 s), the same ramp keys, peak emission 25.
+  - **Projections.** The v10 movies loop. Render settings: 1920 × 1080, 60 fps, PNG frames to `media/renders/venue_walkthrough_blender/frames/`.
+  - **What Blender adds over TD:** real raytraced soft shadows, light pools on the floor, glassy hanging stones, and full HD (TD Non-Commercial stops at 1280).
+  - **Cost.** EEVEE at 64 samples takes about 9 s per frame (about 18 h for 7,380 frames). At 16 samples it is about 3 s per frame (about 6 h) and looks the same in a close-up crop.
+- **Blender render package for the RTX 5060 workstation (13 Dec 2026, Halim).** `tools/blender/make_render_package.sh` builds `Blender/render_package/venue_walkthrough_render/` and a zip of it, 161 MB. Inside:
+  - the walkthrough `.blend`, its `projection/` and `textures/`;
+  - `render_windows.bat` / `render_linux.sh` (SAMPLES 64, or 16 for about 3× faster; finished frames are skipped, so a stopped render resumes; with ffmpeg it also writes the MP4);
+  - a README.
+
+  The `.blend` is saved with `relative_remap=False`, so it keeps `//textures/` and `//projection/`. Blender's default remap pointed the copy back at the original folder, and the first unzip test rendered pink. Tested by unzipping elsewhere and rendering two frames: identical to the original file.
+- **Blender check frames before the workstation render (13 Dec 2026, Halim: "render couple frames from each hall and corridor").** 17 frames at 64 samples (about 9 s each on the MacBook), rendered from an unzipped copy of the package: Hall 4 ×8, corridor ×5, Hall 5 ×4. Results:
+  - **OK:** the camera matches the TD tour; the projection movies loop past 60 s; the keystone textures load.
+  - **Fixed: the LED wave was invisible.** Base emission 0.9 and head 25 both clipped to white under AgX. Now the base is about 0.2 (`B = 0.013`) and the head 15. Checked over three frames 0.3 s apart: a bright head travels out from the entrance.
+  - **Noted, not changed:** the 3 s `turn_back` in Hall 5 passes a dark wall; Hall 5 shows Blender's four display screens.
+- **Three.js venue viewer with baked light (14 Dec 2026, Halim: "bake the light in high quality, put projection videos and use ThreeJS navigation", no walkthrough camera).** `viewer/venue/index.html`, served by `viewer/serve.py` (Python's server cannot do the Range requests videos need), launch config `venue-viewer`, http://localhost:8770. Assets in `viewer/venue/assets/` (git-ignored) come from `tools/blender/bake_venue_web.py`, run in stages: prep → bake → denoise → export.
+  - **Prep.** Source is `Blender/venue_walkthrough.blend`. `venue_trimmed.blend` lost its zone projection surface and the movie materials when it was saved on 13 Dec at 17:41; the walkthrough copy still has them. Geometry-nodes instances (leaves, truss parts) are realized and transforms applied. Each object is classed:
+    - lightmap: big simple surfaces. The keystones also get lightmaps at 10× density, so the normal-map relief ends up in the light.
+    - vertex colours: dense meshes, i.e. the leaves (about 600k faces) and trusses.
+    - glowing: globes, LEDs, lamps, exit sign. Not baked.
+    - video: projection surfaces. They are baked and get the video on top.
+
+    Lightmap UVs: each object is unwrapped on its own, scaled to 40 px per metre, and the object rectangles are shelf-packed into 4096 px atlases. Blender's multi-object UV packing does not run in background mode.
+  - **Bake.** Cycles "Diffuse", light only (direct + indirect, no surface colour). The viewer multiplies it with the full-resolution textures and colours.
+    - Halim's file has bake "Selected to Active" on, which made every bake land on one object (empty atlases). The script switches it off.
+    - The projection videos are wired in as emissive textures, which made Cycles about 4× slower. For the bake they become a flat dim glow (0.01), and caustics are off.
+    - Vertex colours hold light / 8, because glTF colours are 0–1.
+    - Lightmaps: half-float EXR, then Open Image Denoise through the compositor. The raw bake is kept as `lm_XX_raw.exr`.
+  - **Viewer.** Three.js 0.170, the same as the v10 study.
+    - Materials: unlit `MeshBasicMaterial`, colour × texture × baked light (lightmap intensity π matches Blender's diffuse pass). Colours Blender builds with node setups come from `config/venue_materials.json`, the same stand-ins as the TD preview.
+    - Projections: a dark lit surface plus the v10 video as emission.
+    - Corridor LEDs: TD's pulse as a small shader.
+    - Look: AgX tone mapping (Blender's view transform) and UnrealBloom.
+    - Navigation: orbit, pan, zoom to cursor, WASD walk with Q/E for height, and jump buttons for the walkthrough stops. Sliders for exposure, bloom and baked-light gain.
+    - The lightmaps need `flipY = true`: with false, the keystones came out black with a bright patch.
+  - **HQ bake (14 Dec):** 4096 px atlases, 40 px/m, 128 samples, denoised: 13 min on the Mac (M-series GPU), 4 atlases (~100 MB EXR) + a 12 MB glb.
+  - **Speed:** at Retina size (2048 × 1536) the GPU frame was about 25 ms. Almost all of that was 4× MSAA on the post-processing buffers: without it, 8 ms with bloom and 4 ms without. MSAA is now off when the pixel ratio is 2 or more, and bloom runs at half resolution.
+  - The Hall 5 video plane faces away from the visitor. Three.js only drew its back, so it was invisible; video surfaces are now double-sided, the same as Blender.
+  - **What it can't do:** no reflections (polished floors are matte) and no light from the moving LED wave onto the walls.
+- **Venue viewer: the live web study instead of the videos (14 Dec 2026, Halim: "instead of video, can we use our web study so when we click one of the keystones, it reacts?").**
+  - **How it works.** The viewer loads `reference/mycelium-3d.html?embed` in a frame behind its own image. The server maps `/study/` to `reference/`. The study renders the canvas and the zone from straight above. Each frame, its image goes onto the projection surfaces as their glow, cropped once for the canvas (the Hall 5 screen uses the canvas crop, as before) and once for the zone. `#video` brings back the TD videos.
+  - **Embed mode in the study.** Without parameters the study behaves as before.
+    - `?embed`: zone view, no drift, no panel or overlays, no outline.
+    - A nearly orthographic camera (3° field of view instead of 30°). The network hangs about 1 m above the floor, and with 30° a perspective camera drew it about 10 % off from its stones.
+    - `?ks=x,y;…`: keystone floor positions. The viewer works them out from where `keystone-01..04` stand on `projection-canvas` in the venue model, so the network grows from under the 3D stones. The placement is still provisional until the blueprint.
+    - `__v10.view` gives the floor area the image covers, which the viewer uses for the crops.
+  - **Interaction.** Hold the mouse on a keystone, or hold keys 1–4, to press it; two stones held grow their connection. The stone's lid glows while held. A click on the zone floor sends a visitor there.
+  - **Speed.** 40–50 fps on the dev Mac with the app open. The study image is 1260 × 1680; a smaller one did not help.
+- **Venue viewer: fill light behind the stands, camera collision (14 Dec 2026, Halim: "light up the area behind the stands a little bit and put some collision to the building so we cannot go out while zooming or moving").**
+  - **Fill light.** The hall lamps in the model only glow; they light nothing in the bake. So the halls were black outside the stand spots. `bake_venue_web.py` now adds six soft area lights at 7.5 m (`FILL`, a little warm), in the bake only:
+    - Hall 4: behind the back stand, and along the two side walls behind the stands;
+    - Hall 5: behind the stand and at both ends.
+
+    They give 5 W per m² (`--fill`; 0 = off). 2 W per m² lit the floor too faintly to notice. The installation (canvas and zone) gets no fill.
+  - **Collision.** The building (the model's hall walls, floor and ceiling) is four boxes: Hall 4, the corridor (4.5 m ceiling), the side room off the corridor, and Hall 5. The camera and its orbit point stay 40 cm inside them while orbiting, zooming, panning or walking.
+    - The corridor boxes reach into their neighbours, so the doorways stay open.
+    - A move that would leave the building stops at the walls of the room it started in; the camera slides along them. Snapping to the nearest room first made a hard zoom-out jump from Hall 4 to Hall 5.
+    - The view buttons may still jump anywhere.
+    - Stands, curtains and stones have no collision: you can walk through them.
+- **Client document: Cycles renders from the Blender venue (14–15 Dec 2026, Halim: "Mock-ups needs to be more high fidelity").**
+  - **Renders.** `tools/blender/render_client_mockups.py` renders named shots from `Blender/venue_walkthrough.blend` in Cycles (GPU Metal + CPU, 96 samples, denoised, 1080p, about 1.5 min a shot). The .blend is not saved by it.
+    - The compositor's glare makes background renders black, so it is off; `tools/docs/mockup_glow.sh` adds the glow with ffmpeg afterwards (`format=gbrp` first: blending in YUV turned the images purple) and copies the shots into `docs/client/img/renders/`.
+    - Renders go under new file names when they change, so viewers that cache images by path show the new ones.
+    - GPU-only was slower than GPU + CPU on the M3 (53 s against about 30 s per test shot), so both stay on.
+  - **Corridor branches** (Halim: "simple branches not knots", then "more curvy and organic"). `tools/blender/grow_corridor_branches.py`: one wavy stem of five fine threads per wall (three stop between 45 and 90 % of the length), side branches every 0.7–1.3 m that curve, split up to twice and taper to single threads. Rejected: a braided bundle (looked like a tree) and knots with sagging bands. The branches keep only the `led_uv` map (u = metres from the entrance), because TD reads the first UV map.
+  - **Hall 5:** three canvases, 7 × 4 m in all, on a 1 m black plinth, projector at 5 m (`tools/blender/hall5_three_canvases.py`). Saved into both .blend files (the old ones kept as `*_before_14dec.blend`); the FBX for TD was re-exported from the walkthrough file. Not yet re-imported in TD.
+  - **Interaction states on the floor** (hero, zone visitors). Stills from the TD recordings instead of the idle video: the two-stone connection frame is warped onto the venue's keystones (`tools/blender/warp_canvas_still.py`), the zone frame is the brightest second of the zone recording. Held stones get glowing tops. Stills in `media/stills/v10/blender_states/`.
+  - **People** (Halim: "add people to the renders", then "keep mannequins"). Stylised faceless mannequins built in Blender (`tools/blender/add_people.py`: a joint skeleton turned into a body by the Skin modifier; poses reach, walk, stand), two with a hand on the held stones, three walking through the zone, plus a dim fill light so they are not black shapes. Rejected: realistic people from MPFB / MakeHuman (free, about 310 MB of downloads, hand-made skins, not photo-scanned); photo-scanned people need an account.

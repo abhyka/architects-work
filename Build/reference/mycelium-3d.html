@@ -154,7 +154,11 @@ import {ShaderPass} from 'three/addons/postprocessing/ShaderPass.js';
 // ---------- venue: PoC main canvas 4 x 2.5 m (config/venue_poc.json) ----------
 // world: x = floor x - 2, z = floor y - 1.25 (back wall at -1.25), y = height
 const CW = 4, CD = 2.5, VH = 0.95;
-const KS_FLOOR = [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
+// embed mode (14 Dec, the venue viewer viewer/venue): ?embed = canvas + zone straight from above, no panel;
+// ?ks=x,y;x,y;x,y;x,y = keystone floor positions (m) as placed in the venue model. Without parameters: unchanged.
+const QS = new URLSearchParams(location.search), EMBED = QS.has('embed');
+const KS_FLOOR = QS.get('ks') ? QS.get('ks').split(';').map(p => p.split(',').map(Number))
+  : [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
 // 7 Dec: the keystones hang; their nodes sit at the top of the volume, right under the stones' bottoms
 const KS = KS_FLOOR.map(([x, y]) => [x - CW / 2, VH, y - CD / 2]);
 const PAIRS = [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]];
@@ -795,7 +799,7 @@ const persp = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, .05, 50)
 persp.position.set(2.9, 2.4, 3.4);
 // projector view: a camera above the canvas (perspective, like a projector) that drifts slowly, so the
 // high threads shift against the low ones (the 3D reads from straight above)
-const ortho = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, .1, 30);
+const ortho = new THREE.PerspectiveCamera(EMBED ? 3 : 30, innerWidth / innerHeight, .1, EMBED ? 400 : 30);   // embed: nearly orthographic, so the network sits under its stones
 ortho.up.set(0, 0, -1);
 let cam = persp;
 const controls = new OrbitControls(persp, renderer.domElement);
@@ -1318,11 +1322,12 @@ $('ptitle').onclick = () => $('panel').classList.toggle('min');
 let VIEW = 'orbit';
 const setView = v => {                                                // true / 'top' = projector, 'zone' = canvas + zone from above
   VIEW = v === true ? 'top' : v === false ? 'orbit' : v; const top = VIEW !== 'orbit';
-  cam = top ? ortho : persp; rpass.camera = cam; controls.enabled = !top; frame.visible = VIEW !== 'top';
+  cam = top ? ortho : persp; rpass.camera = cam; controls.enabled = !top; frame.visible = VIEW !== 'top' && !EMBED;
   $('vTop').classList.toggle('on', VIEW === 'top'); $('vOrbit').classList.toggle('on', VIEW === 'orbit'); $('vZone').classList.toggle('on', VIEW === 'zone');
 };
 $('vTop').onclick = () => setView('top'); $('vOrbit').onclick = () => setView('orbit'); $('vZone').onclick = () => setView('zone');
 if (location.hash === '#top') setView('top'); if (location.hash === '#zone') setView('zone');
+if (EMBED) { setView('zone'); $('drift').value = 0; $('panel').style.display = 'none'; document.querySelectorAll('.hud').forEach(h => h.style.display = 'none'); }
 $('walkers').addEventListener('change', () => Z.W.forEach((w, i) => { if (i < 3) w.on = $('walkers').checked; }));
 Z.W.forEach((w, i) => { if (i < 3) w.on = $('walkers').checked; });
 
@@ -1447,7 +1452,10 @@ function tick(now, manual) {
   requestAnimationFrame(tick);
 }
 resize(); build(); requestAnimationFrame(tick);
-window.__v10 = {S, U, Z, setStyle(st) { style = st; build(); }, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
+window.__v10 = {S, U, Z, KS, CW, CD, ZONE,
+  // embed: the floor (y = 0) area the zone view shows: x in [-hw, hw], z in [zc - hh, zc + hh], image top = -z
+  get view() { const hh = zoneH * Math.tan(ortho.fov * Math.PI / 360); return {zc: (ZONE.z1 - CD / 2) / 2, hh, hw: hh * ortho.aspect}; },
+  setStyle(st) { style = st; build(); }, press, release, setDemo, setView, build, renderer, composer, get info() { return netInfo; },
   // debug: advance the simulation by n frames of dt without waiting for the browser, then measure
   step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) { last = performance.now() - dt * 1000; tick(performance.now(), true); } },
   measure() { const gl = renderer.getContext(), t0 = performance.now(); for (let i = 0; i < 10; i++) composer.render(); gl.finish();

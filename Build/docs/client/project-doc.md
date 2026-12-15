@@ -2,7 +2,7 @@
 
 *For ARCHITECT@WORK. Draft, 10 December 2026, at the end of the proof-of-concept phase. Items marked **[to confirm]** are not decided yet. Drawings marked "concept" are being redrawn and will be replaced.*
 
-**Companion document:** the [Operations manual](operations-manual.md) explains how to set up, calibrate, run and troubleshoot the installation. This document explains *what* the installation is, *where* it goes, and *what it needs*.
+**Companion document:** the [Installation document](installation-document.md) explains how to set up, calibrate, run and troubleshoot the installation (Section 7). This document explains *what* the installation is, *where* it goes, and *what it needs*.
 
 ---
 
@@ -125,7 +125,7 @@ The three areas are about **90 m apart** in a straight line (cable runs will be 
 | **Floor** | a flat, light-coloured, matte surface takes the projection best **[to confirm: floor surface, or a projection floor laid on top]** |
 | **Power** | for projectors, computers, the network switch and the LED corridor **[to confirm: number of circuits and load]** |
 | **Network** | **none from the venue.** The installation runs on its own closed network (Section 5.2); it must not connect to the venue or guest networks |
-| **Set-up time** | **[to confirm: build-up and calibration time, see the Operations manual for the steps]** |
+| **Set-up time** | **[to confirm: build-up and calibration time, see the Installation document, Section 7, for the steps]** |
 
 ### 5.2 Hardware
 
@@ -147,7 +147,7 @@ The three areas are about **90 m apart** in a straight line (cable runs will be 
 
 - **TouchDesigner** runs the installation. It generates the network for any floor size and any stone positions, so a new venue needs new measurements, not new software.
 - The **positions of the stones** are set by dragging them on a to-scale top view; the network grows around them in seconds.
-- **Calibration** (projectors to the floor, cameras to the projection, touch sensors to the stones) is done once per venue and saved. See the Operations manual.
+- **Calibration** (projectors to the floor, cameras to the projection, touch sensors to the stones) is done once per venue and saved. See the Installation document, Section 7.3.
 - **Current limits** of the proof of concept, which the show build has to extend: four keystones per network, one main canvas plus one interaction zone per project file, one tracking camera, images at most 1280 px wide (development licence).
 
 ---
