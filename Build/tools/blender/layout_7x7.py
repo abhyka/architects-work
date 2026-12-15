@@ -112,7 +112,7 @@ for o in D.objects:
 	if o.name.startswith('green-wall-') or (o.type == 'LIGHT' and o.name.startswith('plants-')):
 		o.hide_render = True; o.hide_viewport = True
 
-# --- flower path: a low bed along each side of the projection; the front stays open
+# --- flowers: low beds instead of the plant walls
 rnd = random.Random(7)
 def clump(name, blades, flowers):
 	bm = bmesh.new()
@@ -139,18 +139,26 @@ def box(name, x0, x1, y0, y1, z0, z1, m):
 	bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1, matrix=Matrix.Translation(((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)) @ Matrix.Diagonal((x1 - x0, y1 - y0, z1 - z0, 1)))
 	me = D.meshes.new(name); bm.to_mesh(me); bm.free(); me.materials.append(m)
 	o = D.objects.new(name, me); col.objects.link(o); return o
-BX0, BX1, BW, OFF = X0, X0 + 7.0, .60, .25                 # along the projection, 60 cm wide, 25 cm beside it
-for side, y in (('south', Y0 - OFF - BW), ('north', Y0 + W + OFF)):
-	box(f'flower-bed-{side}', BX0, BX1, y, y + BW, 0, .08, edge); box(f'flower-soil-{side}', BX0 + .02, BX1 - .02, y + .02, y + BW - .02, .075, .085, soil)
-	nx, ny = 46, 4
-	for i in range(nx):
-		for j in range(ny):
-			o = D.objects.new(f'flower-{side}-{i:02d}-{j}', rnd.choice(clumps)); col.objects.link(o)
-			o.location = (BX0 + .1 + (i + rnd.uniform(.2, .8)) * (7 - .2) / nx, y + .07 + (j + rnd.uniform(.2, .8)) * (BW - .14) / ny, .08)
-			o.rotation_euler.z = rnd.uniform(0, 6.283); o.scale = [rnd.uniform(.75, 1.15)] * 3
-	l = D.objects.new(f'flower-light-{side}', D.lights.new(f'flower-light-{side}', 'AREA')); col.objects.link(l)
-	l.location = ((BX0 + BX1) / 2, y + BW / 2, 4.75); d = l.data; d.shape = 'RECTANGLE'; d.size, d.size_y = 6.6, .3
-	d.spread = math.radians(25); d.energy = arg('--bed-light', 12.0); d.color = (1, .9, .78)      # one long soft light per bed
+# across the corridor, on the line of the old plant walls at the back edge of the canvas (Halim, 15 Dec); each side has
+# a 1.6 m opening (the same width as the open corridor), so people and wheelchairs can walk through
+BW, OPEN = .60, 1.60
+BX = -9.61 - BW / 2                                        # the walls' centre line
+for side, ya, yb in (('south', -13.98, Y0 - .25), ('north', Y0 + W + .25, 9.02)):
+	mid = (ya + yb) / 2
+	for part, y0, y1 in (('a', ya, mid - OPEN / 2), ('b', mid + OPEN / 2, yb)):
+		n = f'{side}-{part}'; L = y1 - y0
+		box(f'flower-bed-{n}', BX, BX + BW, y0, y1, 0, .08, edge)
+		box(f'flower-soil-{n}', BX + .02, BX + BW - .02, y0 + .02, y1 - .02, .075, .085, soil)
+		nl, nw = round(L * 6.6), 4
+		for i in range(nl):
+			for j in range(nw):
+				o = D.objects.new(f'flower-{n}-{i:02d}-{j}', rnd.choice(clumps)); col.objects.link(o)
+				o.location = (BX + .07 + (j + rnd.uniform(.2, .8)) * (BW - .14) / nw, y0 + .1 + (i + rnd.uniform(.2, .8)) * (L - .2) / nl, .08)
+				o.rotation_euler.z = rnd.uniform(0, 6.283); o.scale = [rnd.uniform(.75, 1.15)] * 3
+		l = D.objects.new(f'flower-light-{n}', D.lights.new(f'flower-light-{n}', 'AREA')); col.objects.link(l)
+		l.location = (BX + BW / 2, (y0 + y1) / 2, 4.75); d = l.data; d.shape = 'RECTANGLE'; d.size, d.size_y = .3, L - .2
+		d.spread = math.radians(25); d.energy = arg('--bed-light', 1.8) * L; d.color = (1, .9, .78)   # one long soft light per bed
+		print(f'BED {n} {L:.2f} m, y {y0:.2f} .. {y1:.2f}')
 
 # --- Hall 5: 20 cm between the canvases (still 7 m in all) and a slim light frame around each, so they read as three
 cv = D.objects['hall5-canvases']; HX, HY, HZ0, HZ1 = 73.27, -6.04, 1.0, 5.0
