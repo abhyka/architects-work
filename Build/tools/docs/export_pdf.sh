@@ -9,7 +9,7 @@ CSS="$(cd "$(dirname "$0")" && pwd)/pdf.css"
 HTML="$DIR/.$NAME.print.html"
 EXTRA=(--css "file://$CSS"); [ "$2" = --flow ] && EXTRA=(--css "file://$(dirname "$CSS")/pdf_flow.css")
 TITLE="$(grep -m1 '^# ' "$MD" | sed 's/^# //')"
-pandoc "$MD" -f markdown -t html5 --standalone --metadata title="$TITLE" --variable title= \
+pandoc "$MD" -f markdown+lists_without_preceding_blankline -t html5 --standalone --metadata title="$TITLE" --variable title= \
   --css "file://$CSS" "${EXTRA[@]}" --resource-path "$DIR" -o "$HTML"
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --disable-gpu --no-pdf-header-footer \
   --allow-file-access-from-files --virtual-time-budget=20000 --print-to-pdf="$DIR/$NAME.pdf" "file://$HTML" 2>/dev/null

@@ -177,7 +177,7 @@ The keystones are made of **Trevira CS stretch fabric on an aluminium frame**, s
 
 | What a visitor does | What happens |
 |---|---|
-| **Touches one stone** | its threads light up and swell, a soft ripple runs through the network, and its threads grow halfway toward every other stone. They draw back when the hand is lifted |
+| **Touches one stone** | its threads light up and swell, a soft ripple runs through the network, and its threads grow a short way toward the other stones. They draw back when the hand is lifted |
 | **Holds a stone while someone else holds another** (one person can hold only one stone) | the threads between those stones grow from both sides until they meet, then light up and pulse between them |
 | **Stands or leans next to a stone without touching it** | nothing: the stone only reacts to a hand on its conductive top |
 | **Lets go** | the network slowly releases and returns to rest |
@@ -378,7 +378,7 @@ When nobody is there, the network **breathes**. Soft lights drift slowly through
 
 | Moment | What the network does |
 |---|---|
-| **One stone touched** | the stone's threads swell with light in its colour, a soft ripple runs outward through the network, and its threads grow halfway toward every other stone |
+| **One stone touched** | the stone's threads swell with light in its colour, a soft ripple runs outward through the network, and its threads grow a short way toward the other stones |
 | **Two people, each holding a stone** | the threads between their two stones grow from both sides until they meet, then light up and pulse between the stones |
 | **More people, more stones** | every pair of held stones connects, so the network grows with the number of people working together |
 | **Released** | the threads slowly draw back and the network returns to idle |
