@@ -1204,3 +1204,8 @@
   - `render_client_mockups.py` renders the saved model (no lit stones, the web bake's expo light) with network stills captured from the study at the new stone positions (`media/stills/v10/blender_states/7x7_*.jpg`). In the stills the network is 1.8x brighter than in the model, and the corridor branches are dimmed between pulses in the pulse sequence only, so the light shows in a still.
   - `mockup_glow.sh` copies into `docs/client/img` only with `--copy`; `svg2png.sh` exports a drawing.
   - **Approved and replaced (15 Dec, Halim):** all client renders, mockups and top views are the 7 x 7 m layout (Cycles, 128 samples, 1080p); `installation-document.pdf` exported again. One touched stone reaches "a short way" in the text (a quarter since 11 Dec, was "halfway"). The keystone editor image still shows the old layout: needs TouchDesigner.
+
+- **Matte floors (15 Dec 2026, Halim: "it should be matte, check the client reference").** The A@W event photo shows dark matte carpet with a white zebra path; the globes glow on it but aren't mirrored. The model's hall floor was polished concrete with a thin glossy clear coat, which mirrored globes, lamps, LED branches and the Hall 5 canvases.
+  - `tools/blender/floor_matte.py`: hall floors, carpet and zebra to roughness 1, specular .05, no coat. Saved in `venue_walkthrough.blend` (backup: `venue_walkthrough_before_matte_floor_15dec.blend`).
+  - **Zebra path stays one continuous path** from the installation in Hall 4, through the corridor between the halls, into Hall 5.
+  - **Not updated:** the web viewer (it never showed reflections; its next bake picks this up) and the TouchDesigner preview.
