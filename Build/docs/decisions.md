@@ -1208,4 +1208,5 @@
 - **Matte floors (15 Dec 2026, Halim: "it should be matte, check the client reference").** The A@W event photo shows dark matte carpet with a white zebra path; the globes glow on it but aren't mirrored. The model's hall floor was polished concrete with a thin glossy clear coat, which mirrored globes, lamps, LED branches and the Hall 5 canvases.
   - `tools/blender/floor_matte.py`: hall floors, carpet and zebra to roughness 1, specular .05, no coat. Saved in `venue_walkthrough.blend` (backup: `venue_walkthrough_before_matte_floor_15dec.blend`).
   - **Zebra path stays one continuous path** from the installation in Hall 4, through the corridor between the halls, into Hall 5.
-  - **Not updated:** the web viewer (it never showed reflections; its next bake picks this up) and the TouchDesigner preview.
+  - **Web viewer:** same matte floors (`MATTE` in `viewer/venue/index.html`: floors, carpet, zebra and flower soil get no reflections). No new bake: the light maps hold only diffuse light, the viewer adds reflections live (an earlier note here said it never showed any; wrong since the PBR shading of 15 Dec). Checked before / after in six views, with the network and a two-stone touch.
+  - **Not updated:** the TouchDesigner preview.

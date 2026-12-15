@@ -232,6 +232,8 @@ function bakedMaterial(src, kind, lm) {
 // (no lights, lightmap and environment diffuse removed) so nothing is counted twice. 'vc' meshes read the bake
 // from their vertex colours (stored / VC_SCALE) instead of a lightmap. Velvet keeps the environment term for its sheen;
 // the hanging glass stones too: a diffuse bake sees almost no colour on glass, so they are lit by the capture instead.
+// Matte floors (15 Dec 2026, after the A@W photo: dark carpet and a matte white zebra path, floor_matte.py): no reflections.
+const MATTE = /^(Hall[45]_Floor|Fair_Zebra|Corridor_Carpet|Flower_Soil)/;
 const pbrMaterials = [];
 function pbrMaterial(src, common, extra, vc = false) {
   const stands = (src.name || '').startsWith('Curtain_Black'), velvet = stands || (src.name || '').startsWith('Curtain_Velvet'), glass = (src.name || '').startsWith('Stone_Prism');
@@ -241,6 +243,7 @@ function pbrMaterial(src, common, extra, vc = false) {
     normalScale: src.normalScale ? src.normalScale.clone() : undefined, envMapIntensity: ENV_GAIN, ...extra });
   if (glass) Object.assign(m, { color: new THREE.Color(0.9, 0.92, 0.95), envMapIntensity: 2.5 });
   if (velvet) Object.assign(m, { sheen: 1, sheenColor: new THREE.Color(0.30, 0.30, 0.32), sheenRoughness: 0.45, envMapIntensity: 1.6 });
+  if (MATTE.test(src.name || '')) Object.assign(m, { roughness: 1, envMapIntensity: 0 });
   if (stands) m.sheen = 0.3;             // the stand curtains' matte black (corridor_look.py)
   m.userData.vcGain = { value: VC_SCALE };
   m.userData.tint = { value: new THREE.Color(1, 1, 1) };
@@ -278,7 +281,7 @@ const globeMaterial = new THREE.ShaderMaterial({      // opal glass globe: brigh
 
 // reflections: one capture per area (Hall 4, corridor, Hall 5) from the middle of it, after the materials are set
 // Blender's big overhead area lights (bake_venue_web.py: FILL and WASH) only exist in the bake. Cycles also mirrors them
-// in the polished floor and the curtains, so they are shown to the capture as glowing rectangles (and to nothing else).
+// in glossy surfaces and the curtains, so they are shown to the capture as glowing rectangles (and to nothing else).
 // [x0, x1, z0, z1, W/m2]; a lamp's brightness is W/m2 / pi.
 const AREA_LIGHTS = [
   [-23.5, -20.5, -11.5, 16.5, 5], [-20.0, 24.5, -11.8, -9.3, 5], [-20.0, 24.5, 13.9, 16.8, 5],
@@ -379,7 +382,7 @@ gltf.scene.traverse(o => {
   if (kind === 'lm' && !o.geometry.attributes.uv1) console.warn('no lightmap UV on', o.name);
 });
 scene.add(gltf.scene);
-{ // a black strip under the seam between canvas and zone: the polished floor shone through the gap as a light line
+{ // a black strip under the seam between canvas and zone: the floor shone through the gap as a light line
   const b = new THREE.Box3(), all = new THREE.Box3();
   gltf.scene.traverse(o => { if (o.isMesh && /^projection-(canvas|zone)/.test(o.name)) all.union(b.setFromObject(o)); });
   if (!all.isEmpty()) {
