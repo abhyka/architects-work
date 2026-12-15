@@ -120,12 +120,30 @@ def add_fill():
 	print('FILL', len(FILL), 'area lights,', FILL_W_PER_M2, 'W/m2', flush=True)
 
 
+SOFT_BLEND = arg('--soft-blend', 0.75)   # web bake only: spot edges at least this soft (stand spots were .35)
+SOFT_SIZE = arg('--soft-size', 0.30)     # and light sources at least this big (m), for soft shadows (were 5 cm)
+
+
+def soften_lights():
+	"""The hall's spots have hard edges and tiny sources (fine in a still, harsh in a walk-around). Soften them
+	for the viewer's bake only; the Blender files keep their own lights."""
+	n = 0
+	for o in s.objects:
+		if o.type != 'LIGHT' or o.hide_render or o.data.type != 'SPOT':
+			continue
+		L = o.data
+		if L.spot_blend < SOFT_BLEND or L.shadow_soft_size < SOFT_SIZE:
+			L.spot_blend = max(L.spot_blend, SOFT_BLEND); L.shadow_soft_size = max(L.shadow_soft_size, SOFT_SIZE); n += 1
+	print('SOFT', n, 'spots softened to blend', SOFT_BLEND, 'size', SOFT_SIZE, flush=True)
+
+
 # ======================================================================== prep
 def prep():
 	t0 = time.time()
 	for n in ('walk-haze',):                         # the quality pass's haze box would fog the bake
 		if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
 	add_fill()
+	soften_lights()
 	objs = renderable_meshes()
 	for o in objs:
 		o.hide_set(False); o.hide_viewport = False; o.hide_select = False
