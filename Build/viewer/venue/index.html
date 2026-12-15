@@ -269,7 +269,7 @@ if (LIVE) {
   const ks = stones.map(st => { const b = new THREE.Box3(); st.meshes.forEach(m => b.expandByObject(m)); const c = b.getCenter(new THREE.Vector3());
     const [u, v] = toCanvas(c.x, c.z); return [(u * STUDY.CW).toFixed(3), (v * STUDY.CD).toFixed(3)].join(','); });
   const frame = document.createElement('iframe');
-  frame.id = 'study'; frame.src = '/study/mycelium-3d.html?embed&ks=' + ks.join(';');
+  frame.id = 'study'; frame.src = 'study/mycelium-3d.html?embed&ks=' + ks.join(';');
   document.body.appendChild(frame);
   const wait = setInterval(() => {
     const w = frame.contentWindow, c = frame.contentDocument && frame.contentDocument.querySelector('canvas');
