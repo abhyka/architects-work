@@ -9,11 +9,12 @@ import base64, math, os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'docs', 'client', 'img', 'diagrams')
-MOCK = os.path.join(ROOT, 'docs', 'client', 'img', 'mockups')
+RENDERS = os.environ.get('RENDERS', os.path.join(ROOT, 'docs', 'client', 'img', 'renders'))
 
 INK = '#1d1d1f'; MUTED = '#6e6e73'; LINE = '#c7c7cc'
 CANVAS = '#2b2b2e'; ZONE = '#4a4a50'; AWARE = '#eef0f3'
 STONE = '#f4f1ea'; ACCENT = '#3a7bd5'; LED = '#e0a030'
+ZONE_D = 3        # depth of the interaction zone in m (15 Dec 2026: canvas 4 + zone 3 = 7 x 7 m of projection)
 FONT = "font-family='Helvetica Neue, Helvetica, Arial, sans-serif'"
 
 
@@ -86,8 +87,8 @@ def site_map():
     b += rect(X(37.4), Y(4.6), 13.4 * s, 1.0 * s, fill='#f2f2f4', stroke='none')
     # installation in Hall 4: main canvas 4 m deep (x -9.36..-5.36), zone in front, 7 m wide around z 2.3
     b += rect(X(-9.36), Y(-1.2), 4 * s, 7 * s, fill=CANVAS, stroke='none')
-    b += rect(X(-5.36), Y(-1.2), 4 * s, 7 * s, fill=ZONE, stroke='none')
-    for zx, zz in [(-8.7, -0.2), (-7.6, 1.3), (-8.4, 3.4), (-6.3, 4.6)]:
+    b += rect(X(-5.36), Y(-1.2), ZONE_D * s, 7 * s, fill=ZONE, stroke='none')
+    for zx, zz in [(-9.36 + y, 5.8 - x) for x, y in STONES]:
         b += circle(X(zx), Y(zz), 3.2, fill=STONE, stroke='none')
     # LED branches from the entrance (x 44.2) toward each hall
     b += line(X(44.2), Y(0.6), X(27.3), Y(0.6), stroke=LED, sw=4)
@@ -125,7 +126,7 @@ def site_map():
 # ---------------------------------------------------------------------------------------------- Hall 4 zones
 def zones():
     s = 60.0
-    W, cw, cd, zd = 1000, 7, 4, 4
+    W, cw, cd, zd = 1000, 7, 4, ZONE_D
     ox = (W - cw * s) / 2
     top = 150
     b = ''
@@ -151,7 +152,7 @@ def zones():
     b += text(ox + cw * s / 2 + 16, fy + 1.4 * s, 'visitor flow', 14, ACCENT, anchor='start')
     b += dim(ox, top - 14, ox + cw * s, top - 14, '7 m', side=-1)
     b += dim(ox + cw * s + 16, top, ox + cw * s + 16, top + cd * s, '4 m', side=1)
-    b += dim(ox + cw * s + 16, top + cd * s, ox + cw * s + 16, fy, '4 m', side=1)
+    b += dim(ox + cw * s + 16, top + cd * s, ox + cw * s + 16, fy, f'{ZONE_D} m', side=1)
     h = int(top - 1.4 * s + (cd + zd + 4.4) * s + 40)
     return svg(W, h, b)
 
@@ -291,10 +292,10 @@ def rig_section():
     s = 70.0
     ox, fy = 80, 460
     b = ''
-    cd, zd = 4, 4
+    cd, zd = 4, ZONE_D
     b += line(ox - 40, fy, ox + (cd + zd + 2.2) * s, fy, stroke=MUTED, sw=2)
     b += rect(ox, fy, cd * s, 8, fill=CANVAS, stroke='none') + rect(ox + cd * s, fy, zd * s, 8, fill=ZONE, stroke='none')
-    b += text(ox + cd * s / 2, fy + 30, 'main canvas (4 m)', 13) + text(ox + (cd + zd / 2) * s, fy + 30, 'interaction zone (4 m)', 13)
+    b += text(ox + cd * s / 2, fy + 30, 'main canvas (4 m)', 13) + text(ox + (cd + zd / 2) * s, fy + 30, f'interaction zone ({zd} m)', 13)
     ry = fy - 5 * s
     b += rect(ox - 20, ry - 10, (cd + zd) * s + 40, 12, fill='#e5e5ea', stroke=MUTED, sw=1)
     b += text(ox - 26, ry - 14, 'rig, about 5 m', 13, anchor='start', weight='bold')
@@ -308,10 +309,10 @@ def rig_section():
     for kx in (ox + 1.2 * s, ox + 2.9 * s):
         b += egg(kx, fy, 40 * hs, 100 * hs, drop=TILT * hs)
     b += text(ox + 2.05 * s, fy - 100 * hs - 12, 'keystones (1 m)', 12)
-    px = ox + (cd + 2.6) * s     # visitor
+    px = ox + (cd + 1.9) * s     # visitor
     b += circle(px, fy - 160 * hs - 10, 10, fill=INK, stroke='none') + line(px, fy - 160 * hs, px, fy - 80 * hs, sw=4) + line(px, fy - 80 * hs, px - 8, fy, sw=3) + line(px, fy - 80 * hs, px + 8, fy, sw=3)
     b += f"<ellipse cx='{px}' cy='{fy - 2}' rx='26' ry='5' fill='{ACCENT}' opacity='0.5'/>"
-    b += text(px + 30, fy - 30, 'visitor, light at the feet', 12, anchor='start')
+    b += text(px, fy - 160 * hs - 46, 'visitor, light', 12) + text(px, fy - 160 * hs - 30, 'at the feet', 12)
     # computer + switch at the side
     bx = ox + (cd + zd) * s + 1.0 * s
     b += rect(bx, fy - 120, 110, 40, fill='#ffffff', stroke=INK, rx=4) + text(bx + 55, fy - 95, 'show computer', 12)
@@ -361,7 +362,7 @@ def system_corridor():
 def area_plan(areas, zones_, title, cols=1, rows=1):
     """areas: list of (col, row) main canvas areas (row 0 = back); zones_: list of cols with an interaction zone."""
     s = 40.0
-    cw, cd, zd = 7, 4, 4
+    cw, cd, zd = 7, 4, ZONE_D
     W = max(120 + cols * cw * s, 680)
     ox, top = (W - cols * cw * s) / 2, 70
     b = text(W / 2, 40, title, 15, INK, weight='bold')
@@ -392,7 +393,7 @@ def hall5_front():
     b += line(ox - 50, fy, ox + cw * s + 120, fy, stroke=MUTED, sw=2)
     b += rect(ox, fy - el * s, cw * s, el * s, fill='#e5e5ea', stroke=INK, sw=1.5)
     b += text(ox + cw * s / 2, fy - el * s / 2 + 5, 'elevation', 13, MUTED)
-    gap = 0.12
+    gap = 0.2          # as in the venue model (layout_7x7.py)
     pw = (cw - 2 * gap) / 3
     for i in range(3):
         x = ox + i * (pw + gap) * s
@@ -448,17 +449,17 @@ def main():
 
 
 def annotated():
-    """hall4_overview mockup with labels (the photo is embedded, so the SVG works on its own)."""
-    with open(os.path.join(MOCK, 'hall4_overview.jpg'), 'rb') as f:
+    """hall4_zone_edge render with labels (the photo is embedded, so the SVG works on its own)."""
+    with open(os.path.join(RENDERS, 'hall4_zone_edge.jpg'), 'rb') as f:
         data = base64.b64encode(f.read()).decode()
     W, H = 1600, 900
     b = f"<image href='data:image/jpeg;base64,{data}' x='0' y='0' width='{W}' height='{H}'/>"
     labels = [  # (point x, y, label x, y, text)   in px of the 1600 x 900 image
-        (800, 22, 1000, 90, 'hanging stones'),
-        (640, 400, 360, 330, 'keystones'),
-        (870, 520, 1130, 470, 'main canvas'),
-        (800, 790, 1060, 760, 'interaction zone'),
-        (260, 230, 150, 150, 'plant walls (venue)'),
+        (760, 75, 400, 130, 'hanging stones'),
+        (495, 480, 270, 340, 'keystones'),
+        (800, 560, 800, 455, 'main canvas'),
+        (860, 720, 1180, 800, 'interaction zone'),
+        (1400, 455, 1400, 340, 'flower beds'),
     ]
     for px, py, lx, ly, t in labels:
         b += f"<line x1='{px}' y1='{py}' x2='{lx}' y2='{ly}' stroke='#ffffff' stroke-width='1.5'/>"

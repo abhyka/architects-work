@@ -1199,3 +1199,8 @@
 - **Keystone firmware cleaned up (15 Dec 2026, Halim).** Removed: the LED strip + corridor code, the test button, the `led_pin_test` sketch (all switched off; in git history). 407 -> 304 lines, no NeoPixel library needed. README rewritten for one pad per board. Touch rules unchanged.
   - **Checked:** compiles for K1 and K4; old and new sketch print exactly the same messages on 5 simulated hours of random pad readings. **Not flashed yet, no board test.**
   - **Open:** `WEAK_PEAK` .60 comes from bare foil (hand +3.7). A hand through a coating that reads less lets go after 8 s: measure the coated stone, then tune (README, "Tuning for a new material"). K1 may still run the build without `RELEASE_MS`: reflash both.
+
+- **Interaction zone = 3 m deep (15 Dec 2026, Halim).** Canvas 7 x 4 + zone 7 x 3 = 7 x 7 m of projection, now the same in the drawings, `installation-document.md`, `project-doc.md` and the venue model.
+  - `render_client_mockups.py` renders the saved model (no lit stones, the web bake's expo light) with network stills captured from the study at the new stone positions (`media/stills/v10/blender_states/7x7_*.jpg`). In the stills the network is 1.8x brighter than in the model, and the corridor branches are dimmed between pulses in the pulse sequence only, so the light shows in a still.
+  - `mockup_glow.sh` copies into `docs/client/img` only with `--copy`; `svg2png.sh` exports a drawing.
+  - **Waiting for approval:** test renders in `media/renders/client_test_15dec/`; the client images and the PDF are still the old ones. The keystone editor image needs TouchDesigner.

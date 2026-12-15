@@ -52,8 +52,8 @@ In Hall 4, the installation is made of three zones, seen from the visitors' side
 | Zone | What happens there |
 |---|---|
 | **Awareness zone** | the distance from which we aim to catch people's attention. Nothing is placed in it: visitors see the installation from here and are drawn toward it |
-| **Interaction zone** | the floor directly in front of the main canvas. Overhead depth or IR cameras track visitors, and a soft light follows their feet |
-| **Main canvas** | the floor with the keystones, where the network lives and where visitors touch the stones |
+| **Interaction zone** | the floor directly in front of the main canvas, 7 m wide and 3 m deep. Overhead depth or IR cameras track visitors, and a soft light follows their feet |
+| **Main canvas** | the floor with the keystones, 7 m wide and 4 m deep, where the network lives and where visitors touch the stones |
 
 ![The three zones in Hall 4](img/diagrams/hall4_zones.png)
 
@@ -200,10 +200,11 @@ The network is projected **from above, straight down onto the floor**, from a ri
 
 | | |
 |---|---|
-| **One zone** | one projector image: **7 m wide × 4 m deep** |
+| **Main canvas** | one projector image: **7 m wide × 4 m deep** |
+| **Interaction zone** | one projector image: **7 m wide × 3 m deep**. Together with the main canvas, the projected floor is **7 × 7 m** |
 | **Lens** | a short-throw lens with a **throw ratio of about 0.7** (distance ÷ image width: 5 m ÷ 7 m ≈ 0.7) |
-| **Projectors per zone** | at least **one**. A second projector on the same area, from another angle, fills in the shadows cast by visitors and stones |
-| **Main canvas and interaction zone** | each has its own projection. The show computer renders both as **one continuous network**, so the threads run unbroken across the edge where the two meet |
+| **Projectors per area** | at least **one**. A second projector on the same area, from another angle, fills in the shadows cast by visitors and stones |
+| **One continuous image** | the main canvas and the interaction zone each have their own projection. The show computer renders both as **one continuous network**, so the threads run unbroken across the edge where the two meet |
 | **Alignment** | once per venue, the image is aligned with the floor using a projected alignment grid, and corrected for any angle of the projector |
 
 #### Tracking
@@ -259,8 +260,8 @@ The installation is not one fixed size. It is designed as a **minimum area** tha
 |---|---|
 | **Main canvas area** | 7 × 4 m, one projector image |
 | **Keystones** | **4**, placed with the rules in Section 3.3 (zigzag pattern, spacing, distance to the edge, the open corridor) |
-| **Projectors** | **1** above the area |
-| **Interaction zone** | in front of the main canvas, with its own projector and overhead tracking cameras |
+| **Projectors** | **1** above the main canvas |
+| **Interaction zone** | 7 × 3 m in front of the main canvas, with its own projector and overhead tracking cameras |
 
 #### Extending the installation
 
@@ -297,7 +298,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 
 - **LED lights in the shape of branches** run along the corridor.
 - They start **in the middle, in front of the main entrance**, and grow outward in two directions: one branch toward **Hall 4**, one toward **Hall 5**.
-- They are **simple branches** in the same line style as the network in Hall 4: one long stem of fine threads with side branches that split and taper to single threads at their tips. The stem is fullest at the entrance and thins out toward each hall.
+- They are **simple branches** in the same line style as the network in Hall 4: one long stem with side branches that split toward their tips. The stem is thickest at the entrance and gets thinner toward each hall.
 - Like the network, they are **white light** and calm.
 
 ![A branch on the corridor wall, starting at the main entrance and growing toward Hall 4](img/renders/corridor_to_hall4.jpg)
@@ -326,7 +327,7 @@ The corridor links the two halls. Here the network leaves the floor and becomes 
 
 ![Hall 5 seen from the entrance](img/renders/hall5_entrance.jpg)
 
-![The three raised canvases, framed by plants](img/renders/hall5_screen.jpg)
+![The three raised canvases](img/renders/hall5_screen.jpg)
 
 Hall 5 carries an **echo of the network**. Visitors who followed the signal through the corridor find the same calm network again, this time standing up in front of them.
 
