@@ -130,6 +130,9 @@ def clump(name, blades, flowers):
 		for i in range(5):
 			e = i * 6.283 / 5; p = lambda rr, ee, z: bm.verts.new(top + tilt @ V((math.cos(ee) * rr, math.sin(ee) * rr, z)))
 			bm.faces.new((p(0, 0, 0), p(size * .8, e - .45, .004), p(size, e, .006), p(size * .8, e + .45, .004))).material_index = 1
+	for f in bm.faces:                                      # the web bake reads the normal side: everything looks up
+		f.normal_update()
+		if f.normal.z < 0: f.normal_flip()
 	me = D.meshes.new(name); bm.to_mesh(me); bm.free()
 	me.materials.append(mat('Flower_Leaf', (.035, .085, .03), .6)); me.materials.append(mat('Flower_Petal_White', (.8, .8, .76), .7))
 	return me

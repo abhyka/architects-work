@@ -242,6 +242,10 @@ def prep():
 	bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
 	bpy.ops.object.make_single_user(object=True, obdata=True, material=False)
 	bpy.ops.object.convert(target='MESH')        # applies modifiers, realizes instances
+	for bed in ('south-a', 'south-b', 'north-a', 'north-b'):       # ~80 flower clumps per bed -> one object (draw calls)
+		cl = [o for o in renderable_meshes() if o.name.startswith('flower-%s-' % bed)]
+		if cl:
+			select(cl); bpy.ops.object.join(); vl.objects.active.name = 'flowers-' + bed
 	objs = [o for o in renderable_meshes() if o.type == 'MESH']
 	select(objs)
 	bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
