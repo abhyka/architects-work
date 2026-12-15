@@ -35,7 +35,7 @@ html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 
   <h1>Organic Connections · venue</h1>
   <div id="views"></div>
   <label>Exposure <input id="exposure" type="range" min="0.2" max="3" step="0.05" value="1"></label>
-  <label>Bloom <input id="bloom" type="range" min="0" max="2" step="0.05" value="0.6"></label>
+  <label>Bloom <input id="bloom" type="range" min="0" max="1.5" step="0.05" value="0.3"></label>
   <label>Baked light <input id="lmgain" type="range" min="0" max="3" step="0.05" value="1"></label>
   <label id="playRow">Videos <button id="play">pause</button></label>
   <div class="hint" id="liveHint">Click a keystone (or hold 1 2 3 4) to touch it · click the zone floor: a visitor walks there</div>
@@ -102,7 +102,9 @@ function setView(v) {
 const MSAA = renderer.getPixelRatio() >= 2 ? 0 : 4;
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: MSAA }));
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.6, 0.45, 1.0);
+// only real light sources bloom (threshold above the brightest lit surface), small radius: a wide radius on
+// half-res buffers gave blocky, rectangular halos and a grey veil over the whole image
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.3, 0.15, 1.6);
 const bloomSetSize = bloom.setSize.bind(bloom);
 bloom.setSize = (w, h) => bloomSetSize(Math.round(w / 2), Math.round(h / 2));   // half-res bloom: ~20 ms -> a few ms at 2048 px
 composer.addPass(bloom);
@@ -163,7 +165,8 @@ const ledMaterial = new THREE.ShaderMaterial({
     void main() {
       float clock = fract(uTime / 6.0);                  // one wave every 6 s from the entrance
       float x = vU / 18.0 - (-0.55 + 1.55 * clock);      // u = metres along the branch
-      gl_FragColor = vec4(vec3(1.0, 0.96, 0.9) * 5.0 * ramp(x), 1.0);
+      float p = (ramp(x) - B) / (1.0 - B);              // 0 between pulses, 1 at the pulse
+      gl_FragColor = vec4(vec3(1.0, 0.96, 0.9) * (2.4 + 10.0 * p), 1.0);   // steady LED glow, pulse on top
     }`,
 });
 
@@ -181,22 +184,72 @@ function bakedMaterial(src, kind, lm) {
   const name = src.name || '';
   const common = { side: src.side, transparent: src.transparent, opacity: src.opacity, alphaTest: src.alphaTest };
   if (name.startsWith('LED_Strip')) return ledMaterial;
-  if (name === 'Globe_Opal_White') return new THREE.MeshBasicMaterial({ color: new THREE.Color(0.75, 0.71, 0.66).multiplyScalar(2) });
+  if (name === 'Globe_Opal_White') return globeMaterial;
   if (name.startsWith('HallLight_RoundLED')) return new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.2, 3.5) });
   if (name.startsWith('HallLight_Tube')) return new THREE.MeshBasicMaterial({ color: new THREE.Color(3.5, 3, 2.4) });
   if (name === 'Hall_ExitSign_Green') return new THREE.MeshBasicMaterial({ color: new THREE.Color(0.03, 0.55, 0.16) });
   if (kind === 'lm' && lightmaps[lm]) {
-    const m = new THREE.MeshBasicMaterial({ ...common, map: src.map, color: baseColor(src), lightMap: lightmaps[lm], lightMapIntensity: Math.PI });
+    const m = pbrMaterial(src, common, { lightMap: lightmaps[lm], lightMapIntensity: Math.PI });
     lmMaterials.push(m);
     return m;
   }
   if (kind === 'vc') {
-    const m = new THREE.MeshBasicMaterial({ ...common, map: src.map, color: baseColor(src).multiplyScalar(VC_SCALE), vertexColors: true });
-    m.userData.vcBase = m.color.clone();
+    const m = pbrMaterial(src, common, {}, true);
     lmMaterials.push(m);
     return m;
   }
   return src;
+}
+
+// The bake carries the diffuse light. These materials add what it can't: the model's roughness, metalness and
+// normal maps, with reflections from a capture of the venue itself (envFor). Diffuse light from the
+// environment is switched off so the baked light isn't counted twice. 'vc' meshes read their baked light
+// from the vertex colours (irradiance / VC_SCALE) instead of a lightmap.
+const pbrMaterials = [];
+function pbrMaterial(src, common, extra, vc = false) {
+  const m = new THREE.MeshStandardMaterial({ ...common, map: src.map, color: baseColor(src),
+    roughness: src.roughness, metalness: src.metalness, normalMap: src.normalMap || null,
+    normalScale: src.normalScale ? src.normalScale.clone() : undefined, envMapIntensity: ENV_GAIN, ...extra });
+  m.userData.vcGain = { value: VC_SCALE * Math.PI };
+  m.onBeforeCompile = sh => {
+    sh.uniforms.vcGain = m.userData.vcGain;
+    if (vc) {
+      sh.vertexShader = 'attribute vec4 color;\nvarying vec3 vIrr;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vIrr = color.rgb;');
+      sh.fragmentShader = 'varying vec3 vIrr;\n' + sh.fragmentShader;
+    }
+    sh.fragmentShader = 'uniform float vcGain;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>',
+      '#include <lights_fragment_maps>\n' + (vc ? '  irradiance += vIrr * vcGain;\n' : '') + '  iblIrradiance = vec3(0.0);');
+  };
+  m.customProgramCacheKey = () => vc ? 'baked-vc' : 'baked-lm';
+  pbrMaterials.push(m);
+  return m;
+}
+const ENV_GAIN = 1.0;
+const globeMaterial = new THREE.ShaderMaterial({      // opal glass globe: bright core, softer toward the rim
+  vertexShader: `varying vec3 vN; varying vec3 vV;
+    void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+  fragmentShader: `varying vec3 vN; varying vec3 vV;
+    void main() { float f = max(dot(normalize(vN), normalize(vV)), 0.0);
+      gl_FragColor = vec4(vec3(0.75, 0.71, 0.66) * (0.9 + 2.2 * pow(f, 1.6)), 1.0); }`,
+});
+
+// reflections: one capture per area (Hall 4, corridor, Hall 5) from the middle of it, after the materials are set
+function captureEnvironments() {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+  const cam = new THREE.CubeCamera(0.05, 200, rt);
+  scene.add(cam);
+  const areas = { hall4: [-4.5, 2.0, 2.3], corridor: [44.0, 2.0, 2.5], hall5: [68.0, 2.2, 2.5] };
+  const env = {};
+  for (const [k, p] of Object.entries(areas)) { cam.position.set(...p); cam.update(renderer, scene); env[k] = pmrem.fromCubemap(rt.texture).texture; }
+  scene.remove(cam); rt.dispose(); pmrem.dispose();
+  const box = new THREE.Box3(), c = new THREE.Vector3();
+  scene.traverse(o => {
+    if (!o.isMesh || !pbrMaterials.includes(o.material)) return;
+    box.setFromObject(o).getCenter(c);
+    const area = c.x < 24.9 ? 'hall4' : c.x < 63.2 ? 'corridor' : 'hall5';
+    o.material.envMap = env[area]; o.material.needsUpdate = true;
+  });
 }
 
 function bakeInfo(o) {
@@ -244,6 +297,7 @@ gltf.scene.traverse(o => {
   if (kind === 'lm' && !o.geometry.attributes.uv1) console.warn('no lightmap UV on', o.name);
 });
 scene.add(gltf.scene);
+captureEnvironments();
 console.log('venue meshes', stats, 'lightmaps', [...lmNames]);
 // ------------------------------------------------------------------ live study + keystone touch
 // floor point (x, z) -> the surface's (u, v) (v from the image top = the back of the canvas), from three corners
@@ -327,7 +381,7 @@ document.getElementById('lmgain').oninput = e => {
   const g = +e.target.value;
   for (const m of lmMaterials) {
     if (m.lightMap) m.lightMapIntensity = Math.PI * g;
-    else if (m.userData.vcBase) m.color.copy(m.userData.vcBase).multiplyScalar(g);
+    else if (m.userData.vcGain) m.userData.vcGain.value = VC_SCALE * Math.PI * g;
   }
 };
 const playBtn = document.getElementById('play');
