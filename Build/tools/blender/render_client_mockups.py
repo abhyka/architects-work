@@ -39,7 +39,8 @@ S = {  # name: (cam TD xyz, look TD xyz, time s, hfov)
  'visual_touch_two': ((1.2, 3.2, 2.33), (-6.3, 0.0, 2.33), T, 62),
  'visual_tracking': ((1.2, 3.2, 2.33), (-6.3, 0.0, 2.33), T, 62),
  # jury presentation, slide 4 (16 Dec 2026): 2:1 pictures, 2400 x 1200 (RES=2400x1200)
- 'jury_hall4': ((-0.4, 2.7, 2.33), (-7.5, 1.6, 2.33), T, 70),
+ 'jury_hall4': ((0.0, 4.1, 2.33), (-6.55, 0.0, 2.33), T, 57),
+ 'jury_hall4_no_flowers': ((0.0, 4.1, 2.33), (-6.55, 0.0, 2.33), T, 57),
  'jury_hall4_side': ((-2.0, 2.6, -1.0), (-7.4, 1.5, 2.7), T, 78),
  'jury_corridor': ((44.6, 1.7, 4.3), (55.0, 2.0, 0.5), 3.4, 74),
  'jury_corridor_front': ((44.2, 1.8, 5.9), (44.2, 1.95, 0.0), 2.7, 120),
@@ -102,16 +103,19 @@ PEOPLE['fill']((2.2, -2.3, 2.6), (-3, -2.3, 0.9), power=45.0)
 STATE = {'hero': 'two_stones', 'zone_visitors': 'visitors', 'visual_touch_one': 'one_stone', 'visual_touch_two': 'two_stones', 'visual_tracking': 'visitors'}
 WHO = {'hero': ('visitor-k1', 'visitor-k4', 'people-fill'), 'visual_touch_one': ('visitor-k1', 'people-fill'), 'visual_touch_two': ('visitor-k1', 'visitor-k4', 'people-fill'),
        'zone_visitors': ('visitor-zone', 'people-fill'), 'visual_tracking': ('visitor-zone', 'people-fill')}
-for n in ('jury_hall4', 'jury_hall4_side'): STATE[n] = 'two_stones'      # no visitors in the jury pictures (Halim)
+for n in ('jury_hall4', 'jury_hall4_no_flowers', 'jury_hall4_side'): STATE[n] = 'two_stones'      # no visitors in the jury pictures (Halim)
 GAIN = 1.8                                               # the idle network is faint in a still seen from far away; in motion it reads
 for m in ('projection-v10-canvas', 'projection-v10-zone'):
     for nd in bpy.data.materials[m].node_tree.nodes:
         if 'Emission Strength' in nd.inputs: nd.inputs['Emission Strength'].default_value *= GAIN
         elif nd.type == 'EMISSION': nd.inputs['Strength'].default_value *= GAIN
 still('projection-v10-hall5', STATES + '7x7_canvas_four_stones.jpg')     # Hall 5 plays a recording with simulated touches
+BEDS = [o for o in s.objects if not o.hide_render and ('flower' in o.name.lower() or any('flower' in c.name.lower() for c in o.users_collection))]
+print('BEDS', [o.name for o in BEDS])
 if SHOTS == ['all']: SHOTS = [n for n in S]
 for n in SHOTS:
     floor(STATE.get(n, 'idle')); show(*WHO.get(n, ()))
+    for o in BEDS: o.hide_render = n.endswith('no_flowers')
     c, l, t, fov = S[n]
     cam.location = td(*c); tgt.location = td(*l); cam.data.angle = math.radians(fov)
     s.frame_set(1 + round(t * 60))
