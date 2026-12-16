@@ -74,11 +74,11 @@ ARCHITECT@WORK runs in more than 30 countries, each with a different hall and bu
 
 | | Size | Contents |
 |---|---|---|
-| **Main canvas (one zone)** | 7 m wide × about 4.4 m deep | at least 4 keystones; at least 1 projector above |
-| **Interaction zone** | 7 m wide × about 4.4 m deep, in front of the main canvas and sharing one long edge with it | at least 1 projector above; overhead tracking |
-| **Together** | about **7 × 8.8 m** of floor | plus the awareness zone around it **[to confirm: how much free space around it]** |
+| **Main canvas (one zone)** | 7 m wide × 4 m deep | at least 4 keystones; at least 1 projector above |
+| **Interaction zone** | 7 m wide × 3 m deep, in front of the main canvas and sharing one long edge with it | at least 1 projector above; overhead tracking |
+| **Together** | **7 × 7 m** of floor | plus the awareness zone around it **[to confirm: how much free space around it]** |
 
-The zone size comes from one projector image: from a rig at **5 m**, a lens with a **throw ratio of about 0.7** (distance ÷ image width: 5 m ÷ 7 m ≈ 0.71) projects an image **7 m wide**. Projectors have a 16:10 image, so 7 m wide is about 4.4 m deep **[to confirm: the exact depth with the chosen projector and lens]**.
+The zone size comes from one projector image: from a rig at **5 m**, a lens with a **throw ratio of about 0.7** (distance ÷ image width: 5 m ÷ 7 m ≈ 0.71) projects an image **7 m wide**. Projectors have a 16:10 image, so 7 m wide is about 4.4 m deep, enough for the 4 m main canvas **[to confirm: the exact depth with the chosen projector and lens]**.
 
 ### 4.2 The rules
 

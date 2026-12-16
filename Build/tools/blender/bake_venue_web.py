@@ -9,8 +9,9 @@ Stages (each opens the previous stage's file):
            emit  things that glow (globes, LEDs, lamps, exit sign, opal stones) -> not baked
            video projection surfaces -> not baked, video texture in the viewer
   bake   web/venue_bake_prep.blend -> web/venue_bake.blend + web/assets/lm_*.exr
-         Cycles 'Diffuse' bake, light only (direct + indirect, no surface colour), so the
-         viewer multiplies it with the full-resolution textures.  --samples N (default 64)
+         Cycles 'Diffuse' bake with the surface colour (direct + indirect + colour, 15 Dec 2026): the
+         viewer shows the baked result as it is, so Blender's node-built colours (wall noise, bump,
+         leaves, stand colours) arrive exactly; reflections are added in the viewer.  --samples N (default 64)
   export web/venue_bake.blend -> web/assets/venue.glb (Draco), objects carry extras:
          bake = lm|vc|emit|video, lm = atlas name; vertex colours = irradiance / VC_SCALE
 
@@ -37,7 +38,7 @@ os.makedirs(WEB, exist_ok=True); os.makedirs(ASSETS, exist_ok=True)
 
 EMIT_MATS = {'Globe_Opal_White', 'Hall_ExitSign_Green', 'HallLight_RoundLED_Cool', 'HallLight_Tube_Warm',
 	'LED_Strip_White_Pulse'}                 # Stone_Prism_Opal (hanging stones) is lit glass: baked
-VIDEO_MATS = set()          # Hall 5: the video sits on projection-hall5-screen, the displays are baked
+VIDEO_MATS = {'projection-v10-hall5'}   # Hall 5: the three canvases (hall5-canvases, 15 Dec) carry the projection video
 DENSITY_SCALE = {'keystone-': 10.0}   # name prefix -> lightmap density factor (keystone relief comes from its normal map)
 VC_DENSITY = 30.0          # faces per m2 above which an object gets vertex colours instead of a lightmap
 VC_FACES = 20000           # or more faces than this
@@ -45,7 +46,7 @@ TEXELS_PER_M = arg('--density', 40.0)   # lightmap resolution (40 px/m = 2.5 cm)
 ATLAS = arg('--atlas', 4096)
 ATLAS_FILL = 0.55          # share of an atlas that islands really cover after packing
 PROJ_GLOW = 0.01           # bake only: average linear brightness of the v10 videos
-VC_SCALE = 8.0             # vertex colours store irradiance / VC_SCALE (glTF colours are 0..1)
+VC_SCALE = 8.0             # vertex colours store the baked diffuse light / VC_SCALE (glTF colours are 0..1)
 
 s = bpy.context.scene
 vl = bpy.context.view_layer
@@ -103,13 +104,26 @@ FILL = [
 	(63.5, 82.4, 16.8, 19.8),        # Hall 5, south end
 ]
 FILL_Y = 7.5
+# Expo wash (15 Dec, Halim: "the expo area looks pitch black"): a soft overhead light over the open hall floor,
+# with a 2 m margin around the installation (canvas + zone) and the space in front of the Hall 5 canvases
+# kept out, so the projections keep their contrast.
+WASH = [
+	(-20.0, -11.4, -9.3, 13.9),      # Hall 4, west of the installation
+	(1.9, 24.5, -9.3, 13.9),         # Hall 4, east (toward the corridor)
+	(-11.4, 1.9, -9.3, -3.2),        # Hall 4, north of the installation
+	(-11.4, 1.9, 7.8, 13.9),         # Hall 4, south of it
+	(63.5, 82.6, -19.8, -3.0),       # Hall 5, north of the canvases
+	(63.5, 82.6, 9.0, 16.8),         # Hall 5, south
+	(74.5, 82.6, -3.0, 9.0),         # Hall 5, behind the canvases
+	(37.6, 50.6, 6.2, 31.6),         # entrance hall (16 Dec 2026, Halim: "it is pitch black")
+]
+WASH_W_PER_M2 = arg('--wash', 6.0)      # 0 = no wash
+WASH_DIM = {0: 0.3, 2: 0.3, 3: 0.3, 7: 1.8}   # around the Hall 4 installation: dimmer, so the projection leads (15 Dec 2026)
 FILL_W_PER_M2 = arg('--fill', 5.0)     # 0 = no fill light
 
 
 def add_fill():
-	if FILL_W_PER_M2 <= 0:
-		return
-	for i, (x0, x1, z0, z1) in enumerate(FILL):
+	for i, (x0, x1, z0, z1) in enumerate(FILL if FILL_W_PER_M2 > 0 else []):
 		ld = bpy.data.lights.new('web-fill-%d' % i, 'AREA')
 		ld.shape = 'RECTANGLE'; ld.size = x1 - x0; ld.size_y = z1 - z0
 		ld.energy = FILL_W_PER_M2 * ld.size * ld.size_y
@@ -118,6 +132,92 @@ def add_fill():
 		o.location = ((x0 + x1) / 2, -(z0 + z1) / 2, FILL_Y)   # area lights point down (-Z) by default
 		s.collection.objects.link(o)
 	print('FILL', len(FILL), 'area lights,', FILL_W_PER_M2, 'W/m2', flush=True)
+	for i, (x0, x1, z0, z1) in enumerate(WASH if WASH_W_PER_M2 > 0 else []):
+		ld = bpy.data.lights.new('web-wash-%d' % i, 'AREA')
+		ld.shape = 'RECTANGLE'; ld.size = x1 - x0; ld.size_y = z1 - z0
+		ld.energy = WASH_W_PER_M2 * ld.size * ld.size_y * WASH_DIM.get(i, 1.0)
+		ld.color = (1.0, 0.88, 0.74)
+		o = bpy.data.objects.new(ld.name, ld)
+		o.location = ((x0 + x1) / 2, -(z0 + z1) / 2, FILL_Y)
+		s.collection.objects.link(o)
+	print('WASH', len(WASH), 'area lights,', WASH_W_PER_M2, 'W/m2', flush=True)
+
+
+SOFT_BLEND = arg('--soft-blend', 0.75)   # web bake only: spot edges at least this soft (stand spots were .35)
+SOFT_SIZE = arg('--soft-size', 0.30)     # and light sources at least this big (m), for soft shadows (were 5 cm)
+
+
+# the building's rooms (trim_venue.py KEEP): x0, y0, x1, y1
+ROOMS = [(-24.0, -17.0, 24.85, 12.0), (24.85, -5.39, 63.22, 0.17), (36.86, -32.34, 51.28, -5.39), (63.22, -20.0, 86.0, 23.0)]
+FACE_INWARD = ['hall-walls']     # room shells whose faces must look into the building (the bake reads the normal side)
+
+
+def face_inward():
+	"""hall-walls was modelled with most faces pointing out of the building, so the bake measured the dark
+	outside (0.007) while Cycles renders the inside grey. Flip every face that looks out: a ray along its normal
+	hits nothing, one against it hits the building."""
+	import bmesh
+	dg = bpy.context.evaluated_depsgraph_get()
+	for name in FACE_INWARD:
+		o = bpy.data.objects.get(name)
+		if not o: continue
+		mw = o.matrix_world; nm = mw.to_3x3().inverted().transposed()
+		bm = bmesh.new(); bm.from_mesh(o.data); flip = []
+		for f in bm.faces:
+			c = mw @ f.calc_center_median(); n = (nm @ f.normal).normalized()
+			# by the rooms first: a ray from the entrance hall's outer wall hits Hall 5, so it looked 'inside' (16 Dec)
+			fwd, back = (any(x0 < q.x < x1 and y0 < q.y < y1 for x0, y0, x1, y1 in ROOMS) for q in (c + n * 0.3, c - n * 0.3))
+			if fwd == back:
+				fwd = s.ray_cast(dg, c + n * 0.01, n, distance=300)[0]
+				back = s.ray_cast(dg, c - n * 0.01, -n, distance=300)[0]
+			if not fwd and back: flip.append(f); print('INWARD face', f.index, [round(v, 1) for v in c], flush=True)
+		if flip:
+			bmesh.ops.reverse_faces(bm, faces=flip)
+			bm.to_mesh(o.data); o.data.update()
+		bm.free()
+		print('INWARD', name, 'flipped', len(flip), 'faces', flush=True)
+
+
+def flip_inside_out(objs):
+	"""Closed shapes whose normals point inward (mirrored or badly modelled, e.g. the white stand walls): the bake
+	measures the normal side, so they came out black. A closed part with a negative volume is inside out: flip it."""
+	import bmesh
+	for o in objs:
+		if kind_of(o) == 'emit' or o.name.startswith('led-branch'): continue   # they glow, nothing is baked on them: leave as modelled
+		bm = bmesh.new(); bm.from_mesh(o.data); bm.faces.ensure_lookup_table()
+		seen = set(); flip = []; parts = 0
+		for f0 in bm.faces:
+			if f0.index in seen: continue
+			part = []; stack = [f0]; seen.add(f0.index); closed = True
+			while stack:
+				f = stack.pop(); part.append(f)
+				for e in f.edges:
+					if len(e.link_faces) != 2: closed = False
+					for g in e.link_faces:
+						if g.index not in seen: seen.add(g.index); stack.append(g)
+			if not closed: continue
+			c = part[0].verts[0].co.copy(); vol = 0.0
+			for f in part:
+				v = f.verts
+				for i in range(1, len(v) - 1): vol += (v[0].co - c).dot((v[i].co - c).cross(v[i + 1].co - c)) / 6
+			if vol < -1e-7: flip += part; parts += 1
+		if flip:
+			bmesh.ops.reverse_faces(bm, faces=flip); bm.to_mesh(o.data); o.data.update()
+			print('FLIPPED', o.name, parts, 'parts', len(flip), 'faces', mats_of(o), flush=True)
+		bm.free()
+
+
+def soften_lights():
+	"""The hall's spots have hard edges and tiny sources (fine in a still, harsh in a walk-around). Soften them
+	for the viewer's bake only; the Blender files keep their own lights."""
+	n = 0
+	for o in s.objects:
+		if o.type != 'LIGHT' or o.hide_render or o.data.type != 'SPOT':
+			continue
+		L = o.data
+		if L.spot_blend < SOFT_BLEND or L.shadow_soft_size < SOFT_SIZE:
+			L.spot_blend = max(L.spot_blend, SOFT_BLEND); L.shadow_soft_size = max(L.shadow_soft_size, SOFT_SIZE); n += 1
+	print('SOFT', n, 'spots softened to blend', SOFT_BLEND, 'size', SOFT_SIZE, flush=True)
 
 
 # ======================================================================== prep
@@ -126,6 +226,8 @@ def prep():
 	for n in ('walk-haze',):                         # the quality pass's haze box would fog the bake
 		if n in bpy.data.objects: bpy.data.objects.remove(bpy.data.objects[n])
 	add_fill()
+	soften_lights()
+	face_inward()
 	objs = renderable_meshes()
 	for o in objs:
 		o.hide_set(False); o.hide_viewport = False; o.hide_select = False
@@ -146,9 +248,14 @@ def prep():
 	bpy.ops.object.parent_clear(type='CLEAR_KEEP_TRANSFORM')
 	bpy.ops.object.make_single_user(object=True, obdata=True, material=False)
 	bpy.ops.object.convert(target='MESH')        # applies modifiers, realizes instances
+	for bed in ('south-a', 'south-b', 'north-a', 'north-b'):       # ~80 flower clumps per bed -> one object (draw calls)
+		cl = [o for o in renderable_meshes() if o.name.startswith('flower-%s-' % bed)]
+		if cl:
+			select(cl); bpy.ops.object.join(); vl.objects.active.name = 'flowers-' + bed
 	objs = [o for o in renderable_meshes() if o.type == 'MESH']
 	select(objs)
 	bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+	flip_inside_out(objs)
 
 	report = []
 	for o in objs:
@@ -284,7 +391,7 @@ def bake():
 		select(group)
 		print('BAKE', name, len(group), 'objects ...', flush=True)
 		t = time.time()
-		bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='IMAGE_TEXTURES', use_clear=True, margin=8, use_selected_to_active=False)
+		bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='IMAGE_TEXTURES', use_clear=True, margin=8, use_selected_to_active=False)
 		print('BAKE', name, 'done %.0f s' % (time.time() - t), flush=True)
 		for sl, m in restore: sl.material = m
 		for c in copies.values(): bpy.data.materials.remove(c)
@@ -304,7 +411,7 @@ def bake():
 	select(vcs)
 	print('BAKE vertex colours', len(vcs), 'objects ...', flush=True)
 	t = time.time()
-	bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}, target='VERTEX_COLORS', use_selected_to_active=False)
+	bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='VERTEX_COLORS', use_selected_to_active=False)
 	print('BAKE vertex colours done %.0f s' % (time.time() - t), flush=True)
 	import array
 	for o in vcs:
@@ -337,7 +444,7 @@ def export():
 					sl.material = m
 	import shutil                                     # the videos sit next to the glb
 	shutil.copy2(os.path.join(THESIS, 'Build', 'config', 'venue_materials.json'), os.path.join(ASSETS, 'materials.json'))  # colour stand-ins for node-built materials
-	for f in ('v10_canvas_7x4.mp4', 'v10_zone_7x5.mp4'):
+	for f in ('v10_canvas_7x4.mp4', 'v10_zone_7x5.mp4', 'hall5_td_7x4_web.mp4'):
 		src = os.path.join(THESIS, 'Blender', 'projection', f)
 		if os.path.exists(src): shutil.copy2(src, os.path.join(ASSETS, f))
 	out = os.path.join(ASSETS, 'venue.glb')
@@ -376,7 +483,7 @@ def denoise():
 	ng.links.new(dn.outputs[0], out.inputs[0])
 	ds.compositing_node_group = ng
 	bpy.context.window.scene = ds
-	for f in sorted(glob.glob(os.path.join(ASSETS, 'lm_[0-9][0-9].exr'))):
+	for f in sorted(glob.glob(os.path.join(ASSETS, arg('--only', 'lm_[0-9][0-9]') + '.exr'))):
 		raw = f.replace('.exr', '_raw.exr')
 		shutil.copy2(f, raw)
 		im = bpy.data.images.load(raw, check_existing=False)
@@ -388,8 +495,49 @@ def denoise():
 		print('DENOISE', os.path.basename(f), '%dx%d' % tuple(im.size), '%.0f s' % (time.time() - t), flush=True)
 
 
+# ======================================================================== rebake
+def rebake():
+	"""Bake objects again into their finished atlases (venue_bake.blend): rebake --object hall-walls (or several names
+	with commas) --samples N, then denoise (--only lm_XX) and export. Everything else in the atlases stays.
+	--outward: first turn the keystones as keystones_outward.py did in the model."""
+	face_inward()
+	if '--outward' in sys.argv:
+		from mathutils import Matrix
+		src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'keystones_outward.py')).read()
+		lib = {}; exec(src[:src.index('S = [')], lib)                  # its centre() and facing()
+		bodies = [bpy.data.objects[f'keystone-0{k}-body'] for k in (1, 2, 3, 4)]
+		mids = [lib['centre'](b)[0] for b in bodies]; mid = (mids[0] + mids[1] + mids[2] + mids[3]) / 4
+		for b, c in zip(bodies, mids):
+			a = math.atan2(c.y - mid.y, c.x - mid.x) - math.radians(lib['facing'](b))
+			for part in ('body', 'base', 'sensor-lid'):                # no parents in the bake file: each part by itself
+				o = bpy.data.objects[b.name.replace('body', part)]
+				o.matrix_world = Matrix.Translation(c) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation(-c) @ o.matrix_world
+			bpy.context.view_layer.update(); print('OUTWARD', b.name, 'faces %.0f deg' % lib['facing'](b), flush=True)
+	s.render.engine = 'CYCLES'; s.cycles.device = 'GPU'; s.cycles.samples = arg('--samples', 64); s.cycles.use_denoising = False
+	s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
+	objs = [bpy.data.objects[n] for n in arg('--object', 'hall-walls').split(',')]
+	for name in sorted({o['bake_lm'] for o in objs}):
+		group = [o for o in objs if o['bake_lm'] == name]; f = os.path.join(ASSETS, name + '.exr')
+		img = bpy.data.images.load(f.replace('.exr', '_raw.exr'), check_existing=False); old = []
+		for o in group:
+			o.hide_set(False); o.hide_select = False; o.data.uv_layers['lightmap'].active = True
+			for sl in o.material_slots:
+				old.append((sl, sl.material)); c = sl.material.copy()
+				n = c.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; c.node_tree.nodes.active = n; sl.material = c
+		select(group); t = time.time()
+		bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='IMAGE_TEXTURES', use_clear=False, margin=4, use_selected_to_active=False)
+		for sl, m in old: sl.material = m
+		for o in group: o.data.uv_layers[0].active = True
+		st = s.render.image_settings; st.file_format = 'OPEN_EXR'; st.color_depth = '16'; st.exr_codec = 'ZIP'; st.color_mode = 'RGB'
+		img.save_render(f, scene=s); bpy.data.images.remove(img)
+		print('REBAKE', name, [o.name for o in group], 'done %.0f s' % (time.time() - t), flush=True)
+	bpy.ops.wm.save_mainfile()
+
+
 if STAGE == 'prep':
 	prep()
+elif STAGE == 'rebake':
+	rebake()
 elif STAGE == 'bake':
 	bake()
 elif STAGE == 'export':

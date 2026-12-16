@@ -131,7 +131,7 @@ def person(name, pos, facing, pose='stand', clothes='charcoal', reach_to=None, s
     return body
 
 
-def lid_point(stone, direction, inset=0.12):
+def lid_point(stone, direction, inset=0.05):
     """A point on a keystone's top, `inset` m in from its centre along `direction` (x, y); and the centre."""
     o = bpy.data.objects[f'keystone-0{stone}-sensor-lid']
     bb = [o.matrix_world @ Vector(c) for c in o.bound_box]

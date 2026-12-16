@@ -514,7 +514,7 @@ Each step works on its own, so the installation can stop at any step and still b
 - the minimum area on the real floor: confirm the projection size per zone with the client and facility manager;
 - Ethernet with PoE for the keystones: decided for the show, but the board program doesn't support the Ethernet module yet; cabling to be decided if the project is built (Section 7.7);
 - the scale model for the jury (17 December): its size, and the projector set up and aligned on the day (Section 4.9);
-- the keystone positions in the venue model are provisional until the final placement blueprint;
+- the keystone positions in the venue model follow the placement rules (15 December), but haven't been tried on a real floor yet;
 - the software limits for a larger build: 4 keystones and 3 zone stones per network, one zone per file, one camera (Section 7.8).
 
 ---

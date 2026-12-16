@@ -20,3 +20,9 @@ desktop.ini
 Build/code/data/networks/**/*.npz
 Build/firmware/keystone_esp32/secrets.h
 Build/config/tracking_calibration.json
+
+# Blender: the models, textures, projection clips and the TD export are in git; these are copies or rebuilt by script
+*.blend1
+Blender/web/
+Blender/render_package/
+Blender/td/venue_*.fbx

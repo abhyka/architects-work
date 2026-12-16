@@ -157,6 +157,8 @@ const CW = 4, CD = 2.5, VH = 0.95;
 // embed mode (14 Dec, the venue viewer viewer/venue): ?embed = canvas + zone straight from above, no panel;
 // ?ks=x,y;x,y;x,y;x,y = keystone floor positions (m) as placed in the venue model. Without parameters: unchanged.
 const QS = new URLSearchParams(location.search), EMBED = QS.has('embed');
+// ?zd = depth of the interaction zone (m, study scale); 3 without it (as network_v10.py)
+const ZD = +QS.get('zd') || 3;
 const KS_FLOOR = QS.get('ks') ? QS.get('ks').split(';').map(p => p.split(',').map(Number))
   : [[0.85, 0.55], [3.1, 0.7], [1.15, 1.9], [3.05, 2.0]];
 // 7 Dec: the keystones hang; their nodes sit at the top of the volume, right under the stones' bottoms
@@ -458,7 +460,7 @@ function generate(seed, dens, nPer, under, edge = 1, zone = 1) {
   let zoneGeo = null, zoneSegs = 0;
   // zone stones (8 Dec, Halim: "add some other keystones outside of the canvas, coming in towards the main canvas"):
   // three hanging stones spread over the zone (left, corridor centre, right), every one branching toward the canvas
-  const Z1z = CD / 2 + 3, ZS = [[-1.3, VH, Z1z - .8], [.1, VH, Z1z - .4], [1.35, VH, Z1z - 1]], ZK = ZS[1];
+  const Z1z = CD / 2 + ZD, ZS = [[-1.3, VH, Z1z - .8], [.1, VH, Z1z - .4], [1.35, VH, Z1z - 1]], ZK = ZS[1];
   if (zone > 0 && docks.length) {
     P = []; D = []; Wt = []; R = []; G = []; DA = []; segs = 0;
     r = mulberry32(seed ^ 0x51ed27);
@@ -1124,11 +1126,12 @@ scene.add(frame);
 // the canvas (generate(), step 8) and drawn with the same material, so it lives by the same lights. Each
 // visitor carries a light at their feet that breathes like the idle lights, a little wider, and never goes
 // fully out while they are there: walking through the zone reveals the network around you.
-const ZONE = {z0: CD / 2, z1: CD / 2 + 3, hx: CW / 2};
+const ZONE = {z0: CD / 2, z1: CD / 2 + ZD, hx: CW / 2};
 const LANES = [-CW / 3, 0, CW / 3];
-const WALK = [[.15, 3.3, 4], [-.2, 2.3, 9], [.25, 2.05, 7], [0, 2.75, 5], [-.1, 1.75, 10], [.1, 4.8, 6]];   // dx from the lane, z, stop (s); the last leaves
-const Z = {W: [0, 1, 2, 3].map(i => ({i, on: false, x: i < 3 ? LANES[i] : 0, z: 4.8, tx: i < 3 ? LANES[i] : 0, tz: 4.8, wi: 0, wt: 0, delay: i * 7,
-  here: 0, pos: [0, .25, 4.8], bp: [.3, 2.2, 4.1, 5.3][i], bk: [1, 1.13, .91, 1.05][i]}))};
+const WALK = [[.15, 3.3, 4], [-.2, 2.3, 9], [.25, 2.05, 7], [0, 2.75, 5], [-.1, 1.75, 10], [.1, 4.8, 6]].map(([dx, z, s]) => [dx, ZD === 3 ? z : CD / 2 + (z - CD / 2) * ZD / 3, s]);
+const ZOUT = WALK[5][1];   // dx from the lane, z, stop (s); the last leaves
+const Z = {W: [0, 1, 2, 3].map(i => ({i, on: false, x: i < 3 ? LANES[i] : 0, z: ZOUT, tx: i < 3 ? LANES[i] : 0, tz: ZOUT, wi: 0, wt: 0, delay: i * 7,
+  here: 0, pos: [0, .25, ZOUT], bp: [.3, 2.2, 4.1, 5.3][i], bk: [1, 1.13, .91, 1.05][i]}))};
 const inZone = w => w.on && w.z < ZONE.z1 && w.z > ZONE.z0 - .05;
 // helpers: the zone outline and where the people stand
 const zoneLines = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([[-2, ZONE.z0], [2, ZONE.z0], [2, ZONE.z1], [-2, ZONE.z1]].map(([x, z]) => new THREE.Vector3(x, 0, z))),
@@ -1144,10 +1147,10 @@ function zoneUpdate(dt, T) {
       else { const st = WALK[w.wi % WALK.length]; w.tx = LANES[i] + st[0]; w.tz = st[1];
         if (Math.hypot(w.tx - w.x, w.tz - w.z) < .02) { w.wt += dt; if (w.wt > st[2]) { w.wi++; w.wt = 0; } } }
     }
-    if (!w.on) w.tz = 4.8;
+    if (!w.on) w.tz = ZOUT;
     const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz), sp = Math.min(d, .7 * dt);
     if (d > 1e-4) { w.x += dx / d * sp; w.z += dz / d * sp; }
-    if (!w.on && i < 3 && w.z > 4.7) { w.wi = 0; w.wt = 0; w.x = w.tx = LANES[i]; }
+    if (!w.on && i < 3 && w.z > ZOUT - .1) { w.wi = 0; w.wt = 0; w.x = w.tx = LANES[i]; }
     // the light: follows the feet a little behind, eases in as they enter, breathes, eases out as they leave
     w.here = ease(w.here, inZone(w) ? 1 : 0, inZone(w) ? 1.2 : .8, dt);
     w.pos = lerp3(w.pos, [w.x, .28, Math.max(w.z, ZONE.z0 - .1)], 1 - Math.exp(-dt * 2));
@@ -1194,7 +1197,7 @@ function fitOrtho() {
   const a = innerWidth / innerHeight, hh = Math.max(1.3, 2.06 / a);
   ortho.aspect = a; ortho.updateProjectionMatrix();
   topH = hh / Math.tan(ortho.fov * Math.PI / 360);          // height where the floor canvas fills the view
-  zoneH = Math.max(2.85, 2.1 / a) / Math.tan(ortho.fov * Math.PI / 360);   // canvas + zone (5.5 m deep)
+  zoneH = Math.max((CD + ZD) / 2 + .1, 2.1 / a) / Math.tan(ortho.fov * Math.PI / 360);   // canvas + zone (5.5 m deep)
 }
 function placeTop(T) {
   const dr = +$('drift').value, zc = VIEW === 'zone' ? (ZONE.z1 - CD / 2) / 2 : 0;
@@ -1301,7 +1304,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   if (cam === persp) return;
   const fh = new THREE.Vector3();                                    // the zone: your visitor walks to the click
   if (ray.ray.intersectPlane(floor0, fh) && fh.z > ZONE.z0 && fh.z < ZONE.z1 && Math.abs(fh.x) < ZONE.hx) {
-    const w = Z.W[3]; if (!w.on) { w.x = fh.x; w.z = 4.8; } w.on = true; w.tx = fh.x; w.tz = fh.z;
+    const w = Z.W[3]; if (!w.on) { w.x = fh.x; w.z = ZOUT; } w.on = true; w.tx = fh.x; w.tz = fh.z;
   }
 }, true);
 addEventListener('pointerup', () => { if (mouseK >= 0) { release(mouseK); mouseK = -1; controls.enabled = cam === persp; } });
