@@ -20,12 +20,21 @@ Sources, combined (any of them touching = touched):
              Close the Arduino Serial Monitor first:
              only one program can hold the port. Off by default for the same reason.
 
+Reconnect (16 Dec 2026): a board that is unplugged and plugged in again leaves its Serial DAT on
+the dead connection, without a warning. When a board's port is there but has been silent for
+SILENT seconds, _reconnect closes and reopens its Serial DAT (same as Serial off / on).
+
 Promoted: Tick() (every frame), Touched (list of touched ids), Reset(), SerialLine(text, src)
 (called by serial_callbacks for every received line), SerialValues (id -> 0..1 strength),
 SerialEvents (last touched / released lines from the board, for debugging).
 """
 
+import os
 import random
+
+SERIALS = ('serial_keystones', 'serial_keystones2')
+SILENT = 4.0            # s without any line before a board counts as dead (it prints 4 lines per second)
+CLOSED = 0.5            # s the port stays closed before it opens again
 
 
 class TouchExt:
@@ -44,6 +53,9 @@ class TouchExt:
         self.serial_touch = {}    # port -> {id -> 0/1}, last /keystone/<id>/touch line per cable
         self.SerialValues = {}    # id -> 0..1, last /keystone/<id>/value line
         self.SerialEvents = []    # last 20 'K1 TOUCHED' / 'K1 released ...' lines, with time
+        self.reopen_at = {}       # Serial DAT -> when to open it again (while closed by _reconnect)
+        self.tried = {}           # Serial DAT -> when it was last opened
+        self._openAll()
         self.serial_seen = {}     # port -> self.time of its last line of any kind (boards print 4/s)
         self._write([])
 
@@ -84,6 +96,7 @@ class TouchExt:
             touched |= self._random(ids, dt)
         if p.Osc.eval():
             touched |= self._osc(ids)
+        self._reconnect(p.Serial.eval())
         for src in list(self.serial_touch):           # per board (1 Dec: one keystone per board)
             if p.Serial.eval() and self.time - self.serial_seen.get(src, -1e9) < 2.0:
                 touched |= {k for k in ids if self.serial_touch[src].get(k)}
@@ -131,6 +144,35 @@ class TouchExt:
                 if name.endswith(k + '/touch') and ch.eval() > 0.5:
                     out.add(k)
         return out
+
+    # ------------------------------------------------------------ reconnect
+
+    def _openAll(self):
+        for n in SERIALS:                              # back to 'active follows the Serial toggle'
+            o = self.ownerComp.op(n)
+            if o is not None and o.par.active.mode != ParMode.EXPRESSION:
+                o.par.active.mode = ParMode.EXPRESSION
+
+    def _reconnect(self, on):
+        for n in SERIALS:
+            o = self.ownerComp.op(n)
+            if o is None:
+                continue
+            if n in self.reopen_at:                    # closed a moment ago: open it again
+                if self.time >= self.reopen_at[n]:
+                    del self.reopen_at[n]
+                    self.tried[n] = self.time
+                    o.par.active.mode = ParMode.EXPRESSION
+                continue
+            last = max(self.serial_seen.get(n, 0.0), self.tried.get(n, 0.0))
+            if not on:
+                self.tried[n] = self.time              # Serial just switched on: give it SILENT seconds
+            elif self.time - last > SILENT:
+                self.tried[n] = self.time
+                if os.path.exists(o.par.port.eval()):  # no board on this port: nothing to open
+                    o.par.active = False
+                    self.reopen_at[n] = self.time + CLOSED
+                    self.SerialEvents = (self.SerialEvents + ['%.1f  %s silent: reconnecting' % (self.time, n)])[-20:]
 
     # ------------------------------------------------------------ output
 
