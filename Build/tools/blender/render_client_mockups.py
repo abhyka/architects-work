@@ -38,6 +38,12 @@ S = {  # name: (cam TD xyz, look TD xyz, time s, hfov)
  'visual_touch_one': ((1.2, 3.2, 2.33), (-6.3, 0.0, 2.33), T, 62),
  'visual_touch_two': ((1.2, 3.2, 2.33), (-6.3, 0.0, 2.33), T, 62),
  'visual_tracking': ((1.2, 3.2, 2.33), (-6.3, 0.0, 2.33), T, 62),
+ # jury presentation, slide 4 (16 Dec 2026): 2:1 pictures, 2400 x 1200 (RES=2400x1200)
+ 'jury_hall4': ((-0.4, 2.7, 2.33), (-7.5, 1.6, 2.33), T, 70),
+ 'jury_hall4_side': ((-2.0, 2.6, -1.0), (-7.4, 1.5, 2.7), T, 78),
+ 'jury_corridor': ((44.6, 1.7, 4.3), (55.0, 2.0, 0.5), 3.4, 74),
+ 'jury_corridor_front': ((44.2, 1.8, 5.9), (44.2, 1.95, 0.0), 2.7, 120),
+ 'jury_hall5': ((61.8, 1.7, 2.54), (73.27, 2.35, 2.54), T, 58),
  'pulse_1': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 1.9, 65),
  'pulse_2': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 3.2, 65),
  'pulse_3': ((45.5, 1.7, 4.6), (33.0, 2.0, 0.2), 4.5, 65),
@@ -48,6 +54,7 @@ for o in (cam, tgt): o.animation_data_clear()
 s.camera = cam; cam.data.sensor_fit = 'HORIZONTAL'
 s.render.use_compositing = False
 s.render.resolution_percentage = PCT
+if 'RES' in os.environ: s.render.resolution_x, s.render.resolution_y = map(int, os.environ['RES'].split('x'))
 s.render.engine = 'CYCLES'; s.cycles.device = 'GPU'
 prefs = bpy.context.preferences.addons['cycles'].preferences
 prefs.compute_device_type = 'METAL'; prefs.get_devices()
@@ -95,6 +102,7 @@ PEOPLE['fill']((2.2, -2.3, 2.6), (-3, -2.3, 0.9), power=45.0)
 STATE = {'hero': 'two_stones', 'zone_visitors': 'visitors', 'visual_touch_one': 'one_stone', 'visual_touch_two': 'two_stones', 'visual_tracking': 'visitors'}
 WHO = {'hero': ('visitor-k1', 'visitor-k4', 'people-fill'), 'visual_touch_one': ('visitor-k1', 'people-fill'), 'visual_touch_two': ('visitor-k1', 'visitor-k4', 'people-fill'),
        'zone_visitors': ('visitor-zone', 'people-fill'), 'visual_tracking': ('visitor-zone', 'people-fill')}
+for n in ('jury_hall4', 'jury_hall4_side'): STATE[n] = 'two_stones'      # no visitors in the jury pictures (Halim)
 GAIN = 1.8                                               # the idle network is faint in a still seen from far away; in motion it reads
 for m in ('projection-v10-canvas', 'projection-v10-zone'):
     for nd in bpy.data.materials[m].node_tree.nodes:
