@@ -147,6 +147,8 @@ SOFT_BLEND = arg('--soft-blend', 0.75)   # web bake only: spot edges at least th
 SOFT_SIZE = arg('--soft-size', 0.30)     # and light sources at least this big (m), for soft shadows (were 5 cm)
 
 
+# the building's rooms (trim_venue.py KEEP): x0, y0, x1, y1
+ROOMS = [(-24.0, -17.0, 24.85, 12.0), (24.85, -5.39, 63.22, 0.17), (36.86, -32.34, 51.28, -5.39), (63.22, -20.0, 86.0, 23.0)]
 FACE_INWARD = ['hall-walls']     # room shells whose faces must look into the building (the bake reads the normal side)
 
 
@@ -163,9 +165,12 @@ def face_inward():
 		bm = bmesh.new(); bm.from_mesh(o.data); flip = []
 		for f in bm.faces:
 			c = mw @ f.calc_center_median(); n = (nm @ f.normal).normalized()
-			fwd = s.ray_cast(dg, c + n * 0.01, n, distance=300)[0]
-			back = s.ray_cast(dg, c - n * 0.01, -n, distance=300)[0]
-			if not fwd and back: flip.append(f)
+			# by the rooms first: a ray from the entrance hall's outer wall hits Hall 5, so it looked 'inside' (16 Dec)
+			fwd, back = (any(x0 < q.x < x1 and y0 < q.y < y1 for x0, y0, x1, y1 in ROOMS) for q in (c + n * 0.3, c - n * 0.3))
+			if fwd == back:
+				fwd = s.ray_cast(dg, c + n * 0.01, n, distance=300)[0]
+				back = s.ray_cast(dg, c - n * 0.01, -n, distance=300)[0]
+			if not fwd and back: flip.append(f); print('INWARD face', f.index, [round(v, 1) for v in c], flush=True)
 		if flip:
 			bmesh.ops.reverse_faces(bm, faces=flip)
 			bm.to_mesh(o.data); o.data.update()
@@ -478,7 +483,7 @@ def denoise():
 	ng.links.new(dn.outputs[0], out.inputs[0])
 	ds.compositing_node_group = ng
 	bpy.context.window.scene = ds
-	for f in sorted(glob.glob(os.path.join(ASSETS, 'lm_[0-9][0-9].exr'))):
+	for f in sorted(glob.glob(os.path.join(ASSETS, arg('--only', 'lm_[0-9][0-9]') + '.exr'))):
 		raw = f.replace('.exr', '_raw.exr')
 		shutil.copy2(f, raw)
 		im = bpy.data.images.load(raw, check_existing=False)
@@ -490,8 +495,33 @@ def denoise():
 		print('DENOISE', os.path.basename(f), '%dx%d' % tuple(im.size), '%.0f s' % (time.time() - t), flush=True)
 
 
+# ======================================================================== rebake
+def rebake():
+	"""Bake one object again into its finished atlas (venue_bake.blend, after face_inward): rebake --object hall-walls
+	--samples N, then denoise --only lm_XX and export. Everything else in the atlas stays."""
+	import shutil
+	face_inward()
+	o = bpy.data.objects[arg('--object', 'hall-walls')]; name = o['bake_lm']; f = os.path.join(ASSETS, name + '.exr')
+	img = bpy.data.images.load(f.replace('.exr', '_raw.exr'), check_existing=False)
+	s.render.engine = 'CYCLES'; s.cycles.device = 'GPU'; s.cycles.samples = arg('--samples', 64); s.cycles.use_denoising = False
+	s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
+	o.hide_set(False); o.hide_select = False; o.data.uv_layers['lightmap'].active = True
+	old = [sl.material for sl in o.material_slots]
+	for sl in o.material_slots:
+		c = sl.material.copy(); n = c.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; c.node_tree.nodes.active = n; sl.material = c
+	select([o]); t = time.time()
+	bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='IMAGE_TEXTURES', use_clear=False, margin=4, use_selected_to_active=False)
+	for sl, m in zip(o.material_slots, old): sl.material = m
+	o.data.uv_layers[0].active = True
+	st = s.render.image_settings; st.file_format = 'OPEN_EXR'; st.color_depth = '16'; st.exr_codec = 'ZIP'; st.color_mode = 'RGB'
+	img.save_render(f, scene=s); bpy.data.images.remove(img)
+	bpy.ops.wm.save_mainfile(); print('REBAKE', o.name, name, 'done %.0f s' % (time.time() - t), flush=True)
+
+
 if STAGE == 'prep':
 	prep()
+elif STAGE == 'rebake':
+	rebake()
 elif STAGE == 'bake':
 	bake()
 elif STAGE == 'export':
