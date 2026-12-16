@@ -497,25 +497,41 @@ def denoise():
 
 # ======================================================================== rebake
 def rebake():
-	"""Bake one object again into its finished atlas (venue_bake.blend, after face_inward): rebake --object hall-walls
-	--samples N, then denoise --only lm_XX and export. Everything else in the atlas stays."""
-	import shutil
+	"""Bake objects again into their finished atlases (venue_bake.blend): rebake --object hall-walls (or several names
+	with commas) --samples N, then denoise (--only lm_XX) and export. Everything else in the atlases stays.
+	--outward: first turn the keystones as keystones_outward.py did in the model."""
 	face_inward()
-	o = bpy.data.objects[arg('--object', 'hall-walls')]; name = o['bake_lm']; f = os.path.join(ASSETS, name + '.exr')
-	img = bpy.data.images.load(f.replace('.exr', '_raw.exr'), check_existing=False)
+	if '--outward' in sys.argv:
+		from mathutils import Matrix
+		src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'keystones_outward.py')).read()
+		lib = {}; exec(src[:src.index('S = [')], lib)                  # its centre() and facing()
+		bodies = [bpy.data.objects[f'keystone-0{k}-body'] for k in (1, 2, 3, 4)]
+		mids = [lib['centre'](b)[0] for b in bodies]; mid = (mids[0] + mids[1] + mids[2] + mids[3]) / 4
+		for b, c in zip(bodies, mids):
+			a = math.atan2(c.y - mid.y, c.x - mid.x) - math.radians(lib['facing'](b))
+			for part in ('body', 'base', 'sensor-lid'):                # no parents in the bake file: each part by itself
+				o = bpy.data.objects[b.name.replace('body', part)]
+				o.matrix_world = Matrix.Translation(c) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Translation(-c) @ o.matrix_world
+			bpy.context.view_layer.update(); print('OUTWARD', b.name, 'faces %.0f deg' % lib['facing'](b), flush=True)
 	s.render.engine = 'CYCLES'; s.cycles.device = 'GPU'; s.cycles.samples = arg('--samples', 64); s.cycles.use_denoising = False
 	s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
-	o.hide_set(False); o.hide_select = False; o.data.uv_layers['lightmap'].active = True
-	old = [sl.material for sl in o.material_slots]
-	for sl in o.material_slots:
-		c = sl.material.copy(); n = c.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; c.node_tree.nodes.active = n; sl.material = c
-	select([o]); t = time.time()
-	bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='IMAGE_TEXTURES', use_clear=False, margin=4, use_selected_to_active=False)
-	for sl, m in zip(o.material_slots, old): sl.material = m
-	o.data.uv_layers[0].active = True
-	st = s.render.image_settings; st.file_format = 'OPEN_EXR'; st.color_depth = '16'; st.exr_codec = 'ZIP'; st.color_mode = 'RGB'
-	img.save_render(f, scene=s); bpy.data.images.remove(img)
-	bpy.ops.wm.save_mainfile(); print('REBAKE', o.name, name, 'done %.0f s' % (time.time() - t), flush=True)
+	objs = [bpy.data.objects[n] for n in arg('--object', 'hall-walls').split(',')]
+	for name in sorted({o['bake_lm'] for o in objs}):
+		group = [o for o in objs if o['bake_lm'] == name]; f = os.path.join(ASSETS, name + '.exr')
+		img = bpy.data.images.load(f.replace('.exr', '_raw.exr'), check_existing=False); old = []
+		for o in group:
+			o.hide_set(False); o.hide_select = False; o.data.uv_layers['lightmap'].active = True
+			for sl in o.material_slots:
+				old.append((sl, sl.material)); c = sl.material.copy()
+				n = c.node_tree.nodes.new('ShaderNodeTexImage'); n.image = img; c.node_tree.nodes.active = n; sl.material = c
+		select(group); t = time.time()
+		bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='IMAGE_TEXTURES', use_clear=False, margin=4, use_selected_to_active=False)
+		for sl, m in old: sl.material = m
+		for o in group: o.data.uv_layers[0].active = True
+		st = s.render.image_settings; st.file_format = 'OPEN_EXR'; st.color_depth = '16'; st.exr_codec = 'ZIP'; st.color_mode = 'RGB'
+		img.save_render(f, scene=s); bpy.data.images.remove(img)
+		print('REBAKE', name, [o.name for o in group], 'done %.0f s' % (time.time() - t), flush=True)
+	bpy.ops.wm.save_mainfile()
 
 
 if STAGE == 'prep':
