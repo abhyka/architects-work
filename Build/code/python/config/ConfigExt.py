@@ -1,7 +1,7 @@
 """ConfigExt.py - /config/ConfigExt (extension on the config COMP, global shortcut op.Config)
 
 Step 0: one place that knows the venue. Loads config/venue_poc.json (the PoC: canvas
-4 x 2.5 m + interaction zone 4 x 3 m) and fills the tables every feature reads (see
+4 x 2.29 m + interaction zone 4 x 1.71 m = the 7 x 7 m layout at 4/7 scale) and fills the tables every feature reads (see
 docs/contracts.md). The old venue versions (Barebones, Baseline, Best Case, Hall 5) were
 removed 9 Dec 2026 (in git history); a new venue = a new JSON in the same format + VENUE.
 

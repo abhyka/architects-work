@@ -11,7 +11,8 @@ with its defaults (Halim, 8 Dec). Two jobs:
      seg_g   growth clock, u at start, u at end, 2 x kind + rnd
    RGBA32F, 1024 wide, texel i = segment i. The interaction zone (study step 8, 9 Dec) follows the canvas in
    the same textures: segments nCanvas .. nCanvas + nZone (table_info rows 'segments' / 'zone'); geo_zone +
-   mat_zone draw them for the zone projector (render_zone -> null_out_zone). Bake (pulse) runs network_v10.generate() in TD's Python
+   mat_zone draw them in the same render as the canvas (16 Dec: one camera over the whole floor, cropped
+   into null_out_v10 and null_out_zone, so the two sections meet without a seam). Bake (pulse) runs network_v10.generate() in TD's Python
    (~3.5 s) for the Seed / Connections / Hyphae / Bottom branches pars, saves and loads it.
 
 2. STATE (every frame, Tick from execute_tick): the study's tick() - touch (hold, flash, ripples,
@@ -108,6 +109,7 @@ class V10Ext:
         self.mid = self._meetPoints(P[:nC * 2], D[:nC * 2])
         self.VH = float(self.KS[0][1])
         self.CW, self.CD = _gen().venue(self.ownerComp.par.Venue.eval())[:2]
+        self.ZD = _gen().zone_args(self.ownerComp.par.Venue.eval())['ZD']
         self.Info = {'segments': nC, 'zone': nZ, 'file': os.path.relpath(full, project.folder), 'pairD': self.pairD}
         info = self.ownerComp.op('table_info')
         if info is not None:
@@ -141,7 +143,7 @@ class V10Ext:
         p = self.ownerComp.par
         cw, cd, vh, ks = g.venue(p.Venue.eval())
         net = g.generate(int(p.Seed), float(p.Hyphae), int(p.Connections), float(p.Bottombranches), KS=ks, VH=vh, CW=cw, CD=cd, edge=float(p.Edgereach),
-                         zone=float(p.Zonenetwork))
+                         zone=float(p.Zonenetwork), **g.zone_args(p.Venue.eval()))
         out = os.path.join(project.folder, 'code', 'data', 'networks', 'v10', '%s_seed%d.npz' % (p.Venue.eval(), int(p.Seed)))
         g.save_npz(net, out, dict(venue=p.Venue.eval(), seed=int(p.Seed), dens=float(p.Hyphae), conn=int(p.Connections), under=float(p.Bottombranches), edge=float(p.Edgereach), zone=float(p.Zonenetwork)))
         p.Network = os.path.relpath(out, project.folder)
@@ -264,11 +266,11 @@ class V10Ext:
         return vis
 
     def _zoneVisitors(self, vis, cw, cd, dt, T):
-        """The study's zoneUpdate: each person in the interaction zone (z cd/2 .. cd/2 + 3) carries a light at
+        """The study's zoneUpdate: each person in the interaction zone (z cd/2 .. cd/2 + its depth) carries a light at
         their feet (slots 14-17) that follows them a little behind, eases in as they enter, breathes like the
         idle lights and eases out as they leave. Returns the positions of the people in the zone."""
         p = self.ownerComp.par
-        z0, z1 = cd / 2, cd / 2 + 3
+        z0, z1 = cd / 2, cd / 2 + getattr(self, 'ZD', 3.0)
         for i in [i for i in self.slot if i not in vis]:
             del self.slot[i]
         free = [s for s in range(4) if s not in self.slot.values() and self.vis[s]['here'] < .02]
@@ -415,7 +417,7 @@ class V10Ext:
         f, ph = L['f'], L['ph']
         return [math.sin(t * f[0] + ph[0]) * 1.5 + math.sin(t * f[3] * 2.1 + ph[3]) * .35,
                 .42 + math.sin(t * f[1] + ph[1]) * .3 + math.sin(t * f[4] * 1.7 + ph[4]) * .08,
-                math.sin(t * f[2] + ph[2]) * .9 + math.sin(t * f[5] * 2.3 + ph[5]) * .2]
+                (math.sin(t * f[2] + ph[2]) * .9 + math.sin(t * f[5] * 2.3 + ph[5]) * .2) * getattr(self, 'CD', 2.5) / 2.5]   # over the canvas's whole depth
 
     def _growUpdate(self, dt):
         p = self.ownerComp.par
@@ -443,24 +445,20 @@ class V10Ext:
             self.gt[k] = min(tgt, old + sp * dt) if tgt > old else max(tgt, old - sp * .6 * dt)
 
     def _camera(self, T):
-        """The study's projector view: perspective, 30 deg vertical, high enough that the canvas fills
-        the view, drifting slowly (View drift) so high threads shift against low ones."""
+        """The projector view: one perspective camera (30 deg vertical) over the middle of the whole floor, canvas +
+        interaction zone, exactly to its edges, drifting slowly (View drift) so high threads shift against low ones.
+        crop_canvas / crop_zone cut its image into the two sections. (Until 16 Dec 2026 each section had its own
+        camera with a 5 cm margin: a 10 cm black gap at the seam.)"""
         dr = float(self.ownerComp.par.Viewdrift)
         x, z = math.sin(T * .045) * dr, math.sin(T * .031 + 1) * dr * .7
-        cd = getattr(self, 'CD', 2.5)
-        # canvas (cam_top, centred on the canvas) and zone (cam_zone, over the 4 x 3 m zone in front of it; the
-        # canvas edge at the top of the image, as seen from the canvas)
-        for cn, rn, half, zc in (('cam_top', 'render_v10', 1.3, 0.0), ('cam_zone', 'render_zone', 1.55, cd / 2 + 1.5)):
-            cam = self.ownerComp.op(cn)
-            if cam is None:
-                continue
-            res = self.ownerComp.op(rn)
-            a = res.width / max(1, res.height) if res is not None else 1.6
-            hh = max(half, 2.06 / a)
-            H = hh / math.tan(math.radians(15))
-            cam.par.tx, cam.par.ty, cam.par.tz = x, H, zc + z
-            cam.par.rx = -90 + math.degrees(math.atan(.8 * z / H))
-            cam.par.rz = math.degrees(math.atan(-.8 * x / H))
+        cam = self.ownerComp.op('cam_top')
+        if cam is None:
+            return
+        zd = getattr(self, 'ZD', 3.0)
+        H = (getattr(self, 'CD', 2.5) + zd) / 2 / math.tan(math.radians(15))
+        cam.par.tx, cam.par.ty, cam.par.tz = x, H, zd / 2 + z
+        cam.par.rx = -90 + math.degrees(math.atan(z / H))      # keeps aiming at the floor's middle, so its edges stay put
+        cam.par.rz = math.degrees(math.atan(-x / H))
 
     def OnCookState(self, scriptOp):
         n = scriptOp.name[len('script_'):]
