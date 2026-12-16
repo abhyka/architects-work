@@ -113,7 +113,7 @@ still('projection-v10-hall5', STATES + '7x7_canvas_four_stones.jpg')     # Hall 
 BEDS = [o for o in s.objects if not o.hide_render and ('flower' in o.name.lower() or any('flower' in c.name.lower() for c in o.users_collection))]
 print('BEDS', [o.name for o in BEDS])
 if SHOTS == ['all']: SHOTS = [n for n in S]
-for n in SHOTS:
+for n in [n for n in SHOTS if n != 'none']:     # 'none' = only set the scene up (jury_cameras.py)
     floor(STATE.get(n, 'idle')); show(*WHO.get(n, ()))
     for o in BEDS: o.hide_render = n.endswith('no_flowers')
     c, l, t, fov = S[n]
