@@ -91,9 +91,18 @@ def venue(name='poc'):
     return cw, cd, vh, ks
 
 
+def zone_args(name='poc'):
+    """generate()'s interaction zone settings from config/venue_<name>.json: depth ZD, the zone stones' distances from
+    the zone's front edge ZF, and BL, how far (m) the canvas / zone branches meet scattered around the border."""
+    with open(os.path.join(ROOT, 'config', 'venue_%s.json' % name)) as fh:
+        t = json.load(fh)['tracked_area']
+    return dict(ZD=float(t['h']), ZF=tuple(t.get('zone_stones_from_front', (.8, .4, 1.0))), BL=float(t.get('seam_blend', 0)))
+
+
 # ------------------------------------------------------------ generate (the study's generate())
 
-def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.5, edge=1.0, zone=1.0):
+def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.5, edge=1.0, zone=1.0, ZD=3.0, ZF=(.8, .4, 1.0), BL=0.0):
+    # ZD, ZF, BL: see zone_args(); the defaults are the study's (bit for bit the same network)
     if KS is None:
         KS = [[x - CW / 2, VH, y - CD / 2] for x, y in [(0.85, 0.55), (3.1, 0.7), (1.15, 1.9), (3.05, 2.0)]]
     XB, ZB = CW / 2 + .05, CD / 2 + .05            # the study: |x| > 2.05, |z| > 1.3 ends a walk
@@ -177,7 +186,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         s['F'] = F
 
     P, D, Wt, R, G, DA = [], [], [], [], [], []
-    st = dict(segs=0, rr=0.0, gC=0.0, gK=0, gU=0.0, gDA=None, zlo=-ZB, zhi=ZB)   # zlo / zhi: where walkers stop in depth (the zone: in front)
+    st = dict(segs=0, rr=0.0, gC=0.0, gK=0, gU=0.0, gDA=None, zlo=-ZB, zhi=ZB + BL)   # zlo / zhi: where walkers stop in depth (the zone: in front)
     rg = mulberry32((seed ^ 0x5bd1e995) & M32)
 
     def seg(p0, p1, d0, d1, w0, w1, u0=None, u1=None):
@@ -368,6 +377,9 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                         u -= CW
                         bx, bz = -hx, CD / 2 - u
             bx, bz = min(hx, max(-hx, bx)), min(hz, max(-hz, bz))
+            front = bz > hz - 1e-6           # front border: carries on into the zone - low, calm, no fade (9 Dec)
+            if front and BL > 0:             # meet scattered around the border, not in one row on it (no random draws)
+                bz = hz + BL * ((t * .618034) % 1 * 1.6 - .6)
             # the nearest band point (seen from the top) with enough of its band's growth still ahead to grow
             # the reach at the band's own pace (else its front shoots out like a spark); the nearest if none
             ps, ia, L0, ps2, ia2, L2 = strands[0], 0, 1e9, strands[0], 0, 1e9
@@ -390,7 +402,6 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
             ofs = r() * 50
             hEnd = .06 + math.pow(r(), 1.2) * .75
             m = 1 + math.floor(r() * 2)
-            front = bz > hz - 1e-6           # front border: carries on into the zone - low, calm, no fade (9 Dec)
             for j in range(m):
                 lane = ((j + .5) / m - .5) * 2 * (.08 + .08 * r()) * L0
                 h0 = min(.9, max(.06, hEnd + (r() - .5) * .2))
@@ -410,7 +421,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                     p = [A[0] + (bx - A[0]) * sv + side[0] * lat, y, A[2] + (bz - A[2]) * sv + side[2] * lat]
                     nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs)
                     p = add(p, mul(nz, .07 * env))
-                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(CD / 2, max(-CD / 2, p[2]))]
+                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(CD / 2 + (BL if front else 0), max(-CD / 2, p[2]))]
                     pts.append(p)
                 arc = [0.0]
                 for i in range(1, len(pts)):
@@ -438,13 +449,13 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
 
     PC, DC, WC, RC, GC, DAC, segsC = P, D, Wt, R, G, DA, st['segs']
 
-    # 8. the interaction zone (study step 8, 8 Dec): the tracked area in front of the canvas (z CD/2 .. CD/2 + 3)
+    # 8. the interaction zone (study step 8, 8 Dec): the tracked area in front of the canvas (z CD/2 .. CD/2 + ZD; the study: ZD = 3)
     # gets three hanging zone stones (left, corridor centre, right) and the canvas's kind of network: bands from
     # each stone through 1-2 knots to the docks (the edge reaches' ends on the canvas's front border), bands
     # between the zone stones, explorers and low roots. Its own arrays and random streams, so the canvas above
     # is unchanged; network distances carry on from the docks. Returned as net['zone'].
-    Z1 = CD / 2 + 3
-    ZS = [[-1.3, VH, Z1 - .8], [.1, VH, Z1 - .4], [1.35, VH, Z1 - 1]]
+    Z1 = CD / 2 + ZD
+    ZS = [[-1.3, VH, Z1 - ZF[0]], [.1, VH, Z1 - ZF[1]], [1.35, VH, Z1 - ZF[2]]]
     zout = None
     if zone > 0 and docks:
         P, D, Wt, R, G, DA = [], [], [], [], [], []
@@ -455,7 +466,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
         for sv in ZS:
             sv[0] += (r() - .5) * .2
             sv[2] += (r() - .5) * .2
-        st['zlo'], st['zhi'] = CD / 2 - .1, Z1
+        st['zlo'], st['zhi'] = CD / 2 - .1 - BL, Z1
 
         def band(A, B, m, looseA, looseB, dOf, uOf):
             L0 = math.hypot(B[0] - A[0], B[2] - A[2])
@@ -494,7 +505,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                     p = [Aj[0] + (Bj[0] - Aj[0]) * t + side[0] * lat, y, Aj[2] + (Bj[2] - Aj[2]) * t + side[2] * lat]
                     nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs)
                     p = add(p, mul(nz, .07 * env))
-                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(Z1, max(CD / 2 - .06, p[2]))]
+                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(Z1, max(CD / 2 - .06 - BL, p[2]))]
                     pts.append(p)
                 arc = [0.0]
                 for i in range(1, len(pts)):
@@ -562,7 +573,7 @@ def generate(seed=7, dens=1.0, nPer=7, under=1.0, KS=None, VH=.95, CW=4.0, CD=2.
                     p = [bx + side[0] * lat, y, bz + side[2] * lat]
                     nz = noise(p[0] * 1.6 + ofs, p[1] * 1.6 + o2, p[2] * 1.6 + ofs)
                     p = add(p, mul(nz, .07 * env))
-                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(Z1, max(CD / 2 - .06, p[2]))]
+                    p = [min(CW / 2, max(-CW / 2, p[0])), min(VH, max(.06, p[1])), min(Z1, max(CD / 2 - .06 - BL, p[2]))]
                     pts.append(p)
                 arc = [0.0]
                 for i in range(1, len(pts)):
@@ -685,7 +696,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     cw, cd, vh, ks = venue(a.venue)
     t0 = time.time()
-    net = generate(a.seed, a.dens, a.conn, a.under, KS=ks, VH=vh, CW=cw, CD=cd, edge=a.edge, zone=a.zone)
+    net = generate(a.seed, a.dens, a.conn, a.under, KS=ks, VH=vh, CW=cw, CD=cd, edge=a.edge, zone=a.zone, **zone_args(a.venue))
     out = a.out or os.path.join(ROOT, 'code', 'data', 'networks', 'v10', '%s_seed%d.npz' % (a.venue, a.seed))
     save_npz(net, out, dict(venue=a.venue, seed=a.seed, dens=a.dens, conn=a.conn, under=a.under, edge=a.edge, zone=a.zone, VH=vh, CW=cw, CD=cd))
     print('%s: %d strands + %d edge reaches, %dk segments, zone %dk, %.1f s' % (os.path.relpath(out, ROOT), net['strands'], net['reach'], net['segs'] // 1000,
