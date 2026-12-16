@@ -417,7 +417,7 @@ class V10Ext:
         f, ph = L['f'], L['ph']
         return [math.sin(t * f[0] + ph[0]) * 1.5 + math.sin(t * f[3] * 2.1 + ph[3]) * .35,
                 .42 + math.sin(t * f[1] + ph[1]) * .3 + math.sin(t * f[4] * 1.7 + ph[4]) * .08,
-                math.sin(t * f[2] + ph[2]) * .9 + math.sin(t * f[5] * 2.3 + ph[5]) * .2]
+                (math.sin(t * f[2] + ph[2]) * .9 + math.sin(t * f[5] * 2.3 + ph[5]) * .2) * getattr(self, 'CD', 2.5) / 2.5]   # over the canvas's whole depth
 
     def _growUpdate(self, dt):
         p = self.ownerComp.par

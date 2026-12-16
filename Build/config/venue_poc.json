@@ -1,12 +1,12 @@
 {
   "version": "poc",
   "hall": "PoC test floor",
-  "source": "Halim, 25 Nov 2026: proof-of-concept size. The interaction zone is set by one Kinect v1 at 5 m height tracking at 4 m distance (57 x 43 deg -> about 4.3 x 3.2 m at 4 m, about 3.6 x 2.6 m at adult head height). 3 Dec 2026: main canvas 4 x 2.5 m = 16:10, the overhead projector's aspect (NP-M311W, 1280 x 800); keystones moved with it. 16 Dec 2026: the approved 7 x 7 m layout at 4/7 scale: canvas 7 x 4 m -> 4 x 2.29 m, interaction zone 7 x 3 m -> 4 x 1.71 m (was 4 x 2.5 + 4 x 3), keystones at the client document's zigzag positions",
+  "source": "Halim, 25 Nov 2026: proof-of-concept size. The interaction zone is set by one Kinect v1 at 5 m height tracking at 4 m distance (57 x 43 deg -> about 4.3 x 3.2 m at 4 m, about 3.6 x 2.6 m at adult head height). 3 Dec 2026: main canvas 4 x 2.5 m = 16:10, the overhead projector's aspect (NP-M311W, 1280 x 800); keystones moved with it. 16 Dec 2026: the approved 7 x 7 m layout at 4/7 scale: canvas 7 x 4 m -> 4 x 2.29 m, interaction zone 7 x 3 m -> 4 x 1.71 m (was 4 x 2.5 + 4 x 3), keystones at the client document's zigzag positions. 16 Dec 2026, trial: projection area 65 x 80 cm (4 m here = 65 cm): zone keeps 7 x 3 proportions, the main canvas is longer; the 7 x 7 m setup is venue_poc_7x7.json",
   "units": "metres",
   "coordinates": "floor space: x = across the 4 m width, y = depth from the back wall (0) toward the visitors; origin = back-left corner of the main canvas",
   "space": {
     "width": 4.0,
-    "depth": 4.0
+    "depth": 4.923
   },
   "surfaces": [
     {
@@ -15,22 +15,22 @@
       "x": 0.0,
       "y": 0.0,
       "w": 4.0,
-      "h": 2.2875,
-      "output_w": 1280,
-      "output_h": 732,
+      "h": 3.2115,
+      "output_w": 1040,
+      "output_h": 835,
       "projectors": 1,
       "layers": "loop, network",
-      "note": "keystones live here; 7 x 4 m at 4/7 scale; outer edges fade out (output Vignette)"
+      "note": "keystones live here; 65 x 52 cm of the 65 x 80 cm projection; outer edges fade out (output Vignette)"
     },
     {
       "name": "tracked_area",
       "kind": "floor",
       "x": 0.0,
-      "y": 2.2875,
+      "y": 3.2115,
       "w": 4.0,
-      "h": 1.7125,
-      "output_w": 1280,
-      "output_h": 548,
+      "h": 1.7115,
+      "output_w": 1040,
+      "output_h": 445,
       "projectors": 1,
       "layers": "feet",
       "note": "interaction zone: people are tracked here (Kinect) and get the feet visuals"
@@ -38,9 +38,9 @@
   ],
   "tracked_area": {
     "x": 0.0,
-    "y": 2.2875,
+    "y": 3.2115,
     "w": 4.0,
-    "h": 1.7125,
+    "h": 1.7115,
     "note": "interaction zone = Kinect depth tracking area",
     "zone_stones_from_front": [
       0.75,
@@ -53,7 +53,7 @@
     {
       "id": "K1",
       "x": 0.86,
-      "y": 0.51,
+      "y": 0.72,
       "height": 0.95,
       "size": 0.25,
       "label": "K1"
@@ -61,7 +61,7 @@
     {
       "id": "K2",
       "x": 3.03,
-      "y": 0.83,
+      "y": 1.17,
       "height": 0.95,
       "size": 0.25,
       "label": "K2"
@@ -69,7 +69,7 @@
     {
       "id": "K3",
       "x": 0.91,
-      "y": 1.69,
+      "y": 2.37,
       "height": 0.95,
       "size": 0.25,
       "label": "K3"
@@ -77,7 +77,7 @@
     {
       "id": "K4",
       "x": 3.17,
-      "y": 1.97,
+      "y": 2.77,
       "height": 0.95,
       "size": 0.25,
       "label": "K4"
