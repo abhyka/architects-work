@@ -1197,7 +1197,7 @@
   - **Still to do:** TouchDesigner (`venue_poc.json`, the projection clips, the FBX) has the old layout.
 
 - **Keystone firmware cleaned up (15 Dec 2026, Halim).** Removed: the LED strip + corridor code, the test button, the `led_pin_test` sketch (all switched off; in git history). 407 -> 304 lines, no NeoPixel library needed. README rewritten for one pad per board. Touch rules unchanged.
-  - **Checked:** compiles for K1 and K4; old and new sketch print exactly the same messages on 5 simulated hours of random pad readings. **Flashed 16 Dec 2026** (port …9111 = K4, port …8491 = K1, as before). K4: touch confirmed by Halim. K1: steady at +0.00 untouched, touch test still open.
+  - **Checked:** compiles for K1 and K4; old and new sketch print exactly the same messages on 5 simulated hours of random pad readings. **Flashed 16 Dec 2026** (port …9111 = K4, port …8491 = K1, as before). Touch confirmed by Halim on both, one board at a time; holding both together not tested yet.
   - **Open:** `WEAK_PEAK` .60 comes from bare foil (hand +3.7). A hand through a coating that reads less lets go after 8 s: measure the coated stone, then tune (README, "Tuning for a new material"). K1 may still run the build without `RELEASE_MS`: reflash both.
 
 - **Interaction zone = 3 m deep (15 Dec 2026, Halim).** Canvas 7 x 4 + zone 7 x 3 = 7 x 7 m of projection, now the same in the drawings, `installation-document.md`, `project-doc.md` and the venue model.
