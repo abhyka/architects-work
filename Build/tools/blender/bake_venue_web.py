@@ -115,9 +115,10 @@ WASH = [
 	(63.5, 82.6, -19.8, -3.0),       # Hall 5, north of the canvases
 	(63.5, 82.6, 9.0, 16.8),         # Hall 5, south
 	(74.5, 82.6, -3.0, 9.0),         # Hall 5, behind the canvases
+	(37.6, 50.6, 6.2, 31.6),         # entrance hall (16 Dec 2026, Halim: "it is pitch black")
 ]
 WASH_W_PER_M2 = arg('--wash', 6.0)      # 0 = no wash
-WASH_DIM = {0: 0.3, 2: 0.3, 3: 0.3}   # around the Hall 4 installation: dimmer, so the projection leads (15 Dec 2026)
+WASH_DIM = {0: 0.3, 2: 0.3, 3: 0.3, 7: 1.8}   # around the Hall 4 installation: dimmer, so the projection leads (15 Dec 2026)
 FILL_W_PER_M2 = arg('--fill', 5.0)     # 0 = no fill light
 
 
