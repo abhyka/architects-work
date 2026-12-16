@@ -109,7 +109,7 @@ for m in ('projection-v10-canvas', 'projection-v10-zone'):
     for nd in bpy.data.materials[m].node_tree.nodes:
         if 'Emission Strength' in nd.inputs: nd.inputs['Emission Strength'].default_value *= GAIN
         elif nd.type == 'EMISSION': nd.inputs['Strength'].default_value *= GAIN
-still('projection-v10-hall5', STATES + '7x7_canvas_four_stones.jpg')     # Hall 5 plays a recording with simulated touches
+exec(open(BUILD + '/tools/blender/hall5_td_video.py').read(), {'__file__': BUILD + '/tools/blender/hall5_td_video.py'})     # Hall 5 plays the TD recording
 BEDS = [o for o in s.objects if not o.hide_render and ('flower' in o.name.lower() or any('flower' in c.name.lower() for c in o.users_collection))]
 print('BEDS', [o.name for o in BEDS])
 if SHOTS == ['all']: SHOTS = [n for n in S]
