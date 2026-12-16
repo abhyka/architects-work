@@ -444,7 +444,7 @@ def export():
 					sl.material = m
 	import shutil                                     # the videos sit next to the glb
 	shutil.copy2(os.path.join(THESIS, 'Build', 'config', 'venue_materials.json'), os.path.join(ASSETS, 'materials.json'))  # colour stand-ins for node-built materials
-	for f in ('v10_canvas_7x4.mp4', 'v10_zone_7x5.mp4'):
+	for f in ('v10_canvas_7x4.mp4', 'v10_zone_7x5.mp4', 'hall5_touches_7x4.mp4'):
 		src = os.path.join(THESIS, 'Blender', 'projection', f)
 		if os.path.exists(src): shutil.copy2(src, os.path.join(ASSETS, f))
 	out = os.path.join(ASSETS, 'venue.glb')

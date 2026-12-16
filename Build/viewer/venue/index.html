@@ -164,6 +164,10 @@ if (LIVE) {                                             // one image (canvas + z
   canvasTex = videoTexture('v10_canvas_7x4.mp4');
   zoneTex = videoTexture('v10_zone_7x5.mp4');
 }
+// Hall 5 plays its own recording (16 Dec): simulated touches, two to four stones held at a time. It is not linked to Hall 4
+// (client document 5.1). Recorded from the study with the venue's stone positions, 48 s, loops without a jump.
+const hall5Tex = videoTexture('hall5_touches_7x4.mp4');
+hall5Tex.generateMipmaps = true; hall5Tex.minFilter = THREE.LinearMipmapLinearFilter;   // no shimmer from the corridor
 
 // ------------------------------------------------------------------ corridor LED signal
 const ledUniforms = { uTime: { value: 0 } };
@@ -402,10 +406,11 @@ gltf.scene.traverse(o => {
   const src = o.material;
   if (kind === 'video') {          // projection-canvas / -zone, and hall5-canvases (three panels, 15 Dec) with the canvas image
     const isZone = /zone/.test(o.name) || /zone/.test(o.parent?.name || '');
+    const isHall5 = /hall5/.test(o.name) || /hall5/.test(o.parent?.name || '');
     // as in Blender: a very dark lit surface (spot pools from the bake) + the video as emission
     const m = pbrMaterial({ name: 'video', color: new THREE.Color(PROJ_ALBEDO, PROJ_ALBEDO, PROJ_ALBEDO), roughness: 1, metalness: 0 },
       { side: THREE.DoubleSide },   // the Hall 5 screen plane faces away from the visitor; Blender draws both sides
-      { emissive: 0xffffff, emissiveMap: isZone ? zoneTex : canvasTex, emissiveIntensity: 1, envMapIntensity: 0,
+      { emissive: 0xffffff, emissiveMap: isHall5 ? hall5Tex : isZone ? zoneTex : canvasTex, emissiveIntensity: 1, envMapIntensity: 0,
         ...(lightmaps[info.lm] ? { lightMap: lightmaps[info.lm], lightMapIntensity: 1 } : {}) });
     lmMaterials.push(m);
     o.material = m;
@@ -522,7 +527,7 @@ if (!LIVE) playBtn.onclick = () => {
   for (const v of videos) paused ? v.play() : v.pause();
   playBtn.textContent = paused ? 'pause' : 'play';
 };
-if (!LIVE) addEventListener('pointerdown', () => { for (const v of videos) if (v.paused && playBtn.textContent === 'pause') v.play().catch(() => {}); }, { once: true });
+addEventListener('pointerdown', () => { for (const v of videos) if (v.paused && playBtn.textContent === 'pause') v.play().catch(() => {}); }, { once: true });
 
 // WASD walking on the floor plane, Q/E up/down
 const keys = new Set();
@@ -555,17 +560,26 @@ const ROOMS = [   // [x0, x1, y0, y1, z0, z1] in metres (glTF / TD coordinates)
   [63.2, 86.0, 0, 10.1, -23.0, 20.0],       // Hall 5
   [36.9, 51.3, 0, 10.0, 5.4, 32.3],         // side room off the corridor
 ].map(([x0, x1, y0, y1, z0, z1]) => new THREE.Box3(new THREE.Vector3(x0 + MARGIN, y0 + MARGIN, z0 + MARGIN), new THREE.Vector3(x1 - MARGIN, y1 - MARGIN, z1 - MARGIN)));
-// the corridor (ceiling 4.5 m) reaches into both halls and into the side room's doorway, so the boxes touch
-ROOMS.push(new THREE.Box3(new THREE.Vector3(24.9 - MARGIN, MARGIN, -0.2 + MARGIN), new THREE.Vector3(63.2 + MARGIN, 4.5 - MARGIN, 5.4 - MARGIN)));
-ROOMS.push(new THREE.Box3(new THREE.Vector3(36.9 + MARGIN, MARGIN, 5.4 - 2 * MARGIN), new THREE.Vector3(51.3 - MARGIN, 4.5 - MARGIN, 5.4 + 2 * MARGIN)));
-const tmpP = new THREE.Vector3(), best = new THREE.Vector3();
-// p moved outside the building: it stops at the walls of the room(s) it was in (prev), never jumps to another room
+// the corridor (ceiling 4.5 m) reaches into both halls, so the boxes touch. Its sides are the velvet curtains, not the
+// walls behind them (16 Dec): the folds reach z 0.10 and 5.08. The way to the side room is the gap between the two
+// curtains on that side (x 41.4 .. 47.0).
+const CURTAIN = { z0: 0.10, z1: 5.08, gap0: 41.41, gap1: 47.0 };
+ROOMS.push(new THREE.Box3(new THREE.Vector3(24.9 - MARGIN, MARGIN, CURTAIN.z0 + MARGIN), new THREE.Vector3(63.2 + MARGIN, 4.5 - MARGIN, CURTAIN.z1 - MARGIN)));
+ROOMS.push(new THREE.Box3(new THREE.Vector3(CURTAIN.gap0 + MARGIN, MARGIN, CURTAIN.z1 - 2 * MARGIN), new THREE.Vector3(CURTAIN.gap1 - MARGIN, 4.5 - MARGIN, 5.4 + 2 * MARGIN)));
+const tmpP = new THREE.Vector3(), best = new THREE.Vector3(), cur = new THREE.Vector3(), stepV = new THREE.Vector3();
+// p moved: follow the way from prev in short steps, so a fast move can't skip through a curtain or a wall. Outside, each
+// step stops at the walls of the room(s) it was in, never in another room.
 function keepInside(p, prev) {
-  if (ROOMS.some(b => b.containsPoint(p))) { prev.copy(p); return false; }
-  let rooms = ROOMS.filter(b => b.containsPoint(prev)); if (!rooms.length) rooms = ROOMS;
-  let bd = Infinity;
-  for (const b of rooms) { b.clampPoint(p, tmpP); const d = tmpP.distanceToSquared(p); if (d < bd) { bd = d; best.copy(tmpP); } }
-  p.copy(best); prev.copy(p); return true;
+  const n = Math.min(400, Math.max(1, Math.ceil(p.distanceTo(prev) / 0.25)));
+  stepV.subVectors(p, prev).divideScalar(n); cur.copy(prev); let hit = false;
+  for (let i = 0; i < n; i++) {
+    let rooms = ROOMS.filter(b => b.containsPoint(cur)); if (!rooms.length) rooms = ROOMS;
+    cur.add(stepV); if (ROOMS.some(b => b.containsPoint(cur))) continue;
+    let bd = Infinity; hit = true;
+    for (const b of rooms) { b.clampPoint(cur, tmpP); const d = tmpP.distanceToSquared(cur); if (d < bd) { bd = d; best.copy(tmpP); } }
+    cur.copy(best);
+  }
+  if (hit) p.copy(cur); prev.copy(p); return hit;
 }
 const prevCam = new THREE.Vector3(1.5, 1.7, 2.3), prevTarget = new THREE.Vector3(-7, 0.6, 2.3);   // inside Hall 4
 

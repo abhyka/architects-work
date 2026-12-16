@@ -100,7 +100,7 @@ for m in ('projection-v10-canvas', 'projection-v10-zone'):
     for nd in bpy.data.materials[m].node_tree.nodes:
         if 'Emission Strength' in nd.inputs: nd.inputs['Emission Strength'].default_value *= GAIN
         elif nd.type == 'EMISSION': nd.inputs['Strength'].default_value *= GAIN
-still('projection-v10-hall5', STATES + '7x7_canvas_two_stones.jpg')      # Hall 5 plays a recording with simulated touches
+still('projection-v10-hall5', STATES + '7x7_canvas_four_stones.jpg')     # Hall 5 plays a recording with simulated touches
 if SHOTS == ['all']: SHOTS = [n for n in S]
 for n in SHOTS:
     floor(STATE.get(n, 'idle')); show(*WHO.get(n, ()))
