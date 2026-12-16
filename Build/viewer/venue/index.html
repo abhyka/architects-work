@@ -165,8 +165,8 @@ if (LIVE) {                                             // one image (canvas + z
   zoneTex = videoTexture('v10_zone_7x5.mp4');
 }
 // Hall 5 plays its own recording (16 Dec): simulated touches, two to four stones held at a time. It is not linked to Hall 4
-// (client document 5.1). Recorded from the study with the venue's stone positions, 48 s, loops without a jump.
-const hall5Tex = videoTexture('hall5_touches_7x4.mp4');
+// (client document 5.1). Recorded from TouchDesigner (main canvas only), 48 s, loops without a jump.
+const hall5Tex = videoTexture('hall5_td_7x4_web.mp4');
 hall5Tex.generateMipmaps = true; hall5Tex.minFilter = THREE.LinearMipmapLinearFilter;   // no shimmer from the corridor
 
 // ------------------------------------------------------------------ corridor LED signal
